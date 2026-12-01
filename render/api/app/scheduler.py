@@ -181,6 +181,21 @@ def _cards_key(row) -> tuple:
     return (row.event_id, row.market_key, row.line, row.side)
 
 
+def _one_saves_alert_per_keeper(rows: list) -> list:
+    """At most one goalkeeper-saves alert per keeper per game per sweep: his
+    best edge (cards/saves.py). Paddy prices every N from 1 to 12, so one
+    keeper can carry half a dozen value lines at once. The rest are still
+    marked notified by the caller, so they do not alert on a later sweep."""
+    best: dict = {}
+    for r in rows:
+        if r.market_key.startswith("keeper_saves_"):
+            key = (r.event_id, r.market_key)
+            if key not in best or r.edge > best[key].edge:
+                best[key] = r
+    return [r for r in rows if not r.market_key.startswith("keeper_saves_")
+            or best[(r.event_id, r.market_key)] is r]
+
+
 def sweep_cards(cards_client, notifier=None) -> int:
     """One cards/corners sweep: fetch, value, alert on new value. Returns rows.
 
@@ -203,7 +218,7 @@ def sweep_cards(cards_client, notifier=None) -> int:
         # kept, cards/history.py); the alerts and their dedupe see only the
         # lines at or above the alert floor.
         from .cards import history
-        priced = price_events(events, history.FLOOR)
+        priced = price_events(events, history.FLOOR, sweep=True)
         rows = [r for r in priced if r.edge >= settings.cards_min_edge]
         from .cards import fit_store
         fit_store.save()                          # the fits, kept across a restart
@@ -260,6 +275,8 @@ def sweep_cards(cards_client, notifier=None) -> int:
     # had before ttl_cache.py.
     for key in [k for k in _cards_notified if k not in seen]:
         del _cards_notified[key]
+
+    fresh = _one_saves_alert_per_keeper(fresh)
 
     # Alerts stay off until the feed has been proven against real prices —
     # a value tool that alerts before anyone has checked it trains trust it has
@@ -349,7 +366,8 @@ def paddy_health(notifier=None) -> list[str]:
     anything. Never allowed to break the daily job."""
     try:
         from .cards import most, saves
-        lines = health.report(saves=len(saves.STORE), most=len(most.STORE))
+        lines = health.report(saves=len(saves.STORE), keeper=len(saves.PADDY_STORE),
+                              most=len(most.STORE))
         # The instance has 512 MB and has been restarted for memory before:
         # the resident size belongs in the morning post, not only in diagnostics.
         from .diagnostics import rss_mb

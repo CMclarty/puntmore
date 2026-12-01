@@ -47,6 +47,11 @@ from dataclasses import dataclass
 # and pub endpoints; getMarketPrices then polls their prices every few seconds.
 # A response matching this after a market-tab click is what "loaded" means.
 _PP_MARKET_LIST = r"/smspp/(event-page|pub)/v\d+"
+# A match page's first event-page (on arrival, before any click) names every
+# market of its first tab, the goalkeeper saves among them (26 Nov 2026
+# capture); a tab keeps it (capture.py, `first`) so pp_most can still name
+# them once the ring has rolled past it.
+_PP_EVENT_PAGE = r"/smspp/event-page/v\d+"
 # Paddy prices its betslip at every page load; the response lists what is in it
 # ("betCombinations"). Seen on 12 Nov 2026 with a selection nobody chose in it.
 _PP_BETSLIP = r"/transactional/v\d+/implyBets"
@@ -61,6 +66,7 @@ class Site:
     block_means_cooloff: bool   # True: stop the site and wait for `resume`
                                 # False: back off and retry on its own
     market_list: str | None = None   # URL regex: a market tab's markets arrived
+    keep_first: str | None = None    # URL regex: the payload a tab keeps for its life (capture.py)
     betslip: str | None = None       # URL regex: the page pricing its betslip (never meant to hold anything)
     betslip_not: str | None = None   # URL regex: the same call when it is NOT the betslip
     # CSS: shown on the site's page only to a logged-out visitor, for a site
@@ -72,7 +78,8 @@ class Site:
 # The keys are the sites; behaviour.py has the same ones under "Limits, per site".
 SITES = {
     "paddypower": Site(needs_login=False, block_means_cooloff=True,
-                       market_list=_PP_MARKET_LIST, betslip=_PP_BETSLIP,
+                       market_list=_PP_MARKET_LIST, keep_first=_PP_EVENT_PAGE,
+                       betslip=_PP_BETSLIP,
                        betslip_not=_PP_BETSLIP_NOT),
     "bookiebashing": Site(needs_login=True, block_means_cooloff=False),
     # Its members page (reload-offers-dashboard) answers a logged-out visit at the

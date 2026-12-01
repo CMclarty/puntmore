@@ -60,7 +60,7 @@ Run `puntmore aw26 board --at "<placed_at as printed>" --match "<Home v Away>"`.
 
 Find the leg's game. A team name on the slip can differ from the board's (the slip printed "Cardiff Metropolitan"): when one name differs, match on the other team and the kickoff.
 
-In that game, find the bet with the leg's kind as `market`, the same `line` and the same `side` (the board's `side` is lower case, like the leg's). For a team leg the board's `market` is `team_corners` or `team_cards` and its `pick` names the team. The board's `saves` is the match total, so a goalkeeper leg is never found.
+In that game, find the bet with the leg's kind as `market`, the same `line` and the same `side` (the board's `side` is lower case, like the leg's). For a team leg the board's `market` is `team_corners` or `team_cards` and its `pick` names the team. The board carries no goalkeeper saves bets yet (Bookie Bashing's saves fairs are per goalkeeper since 1 Dec 2026; Paddy's own goalkeeper prices are not on the board yet), so a goalkeeper leg is never found.
 
 - Found: add `fair_odds` = its `fair`, `fixture_id` = the game's `event_id`, and `kickoff` = the game's `commence_time`. Never use the board's `odds`.
 - Not found, unsure, `[]`, or the command errors: add `"fair_assumed": true` and no `fair_odds` or `fixture_id`.

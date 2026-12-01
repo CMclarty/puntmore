@@ -62,6 +62,7 @@ through the pacer and the hosts rule, but not the budget or quiet hours
 back-off (Runner._ask).
 """
 import collections
+import contextlib
 import dataclasses
 import json
 import random
@@ -167,6 +168,8 @@ class Runner:
         self.served_said: dict[str, float] = {}       # site -> cool-off `since` already alerted
         self.next_open: dict[str, float] = {}         # target -> earliest next match-tab open
         self.pacer = schedule.Pacer()                 # spacing between page loads
+        self.spent: dict[str, float] = {}             # this tick: step -> seconds (slow_tick)
+        self._inner: list[float] = []                 # ... time spent in steps inside a step
         # The pacer lives in memory; a request's last load is in the guard, so
         # a restart straight after one still keeps the gap (ask.py).
         for site in SITES:
@@ -463,6 +466,10 @@ class Runner:
         return self._open(target, key, url, now)[0]
 
     def _open(self, target, key, url, now, requested=False) -> tuple[Tab | None, str | None]:
+        with self._timed(f"{_step(key)}: load"):
+            return self._open_page(target, key, url, now, requested)
+
+    def _open_page(self, target, key, url, now, requested=False) -> tuple[Tab | None, str | None]:
         """The load itself, once its gate has said yes (_load's: the pacer,
         the guard, the hosts; _ask_read's for a request): spaced, recorded
         with the guard (`requested`: a request's load, ask.py, outside the
@@ -475,7 +482,8 @@ class Runner:
         try:
             if tab is None:
                 page = self.ctx.new_page()
-                cap = Capture(page, self.run_dir / _safe(key), self.budget)
+                cap = Capture(page, self.run_dir / _safe(key), self.budget,
+                              keep_first=SITES[site].keep_first if site in SITES else None)
                 tab = Tab(target, url, page, cap, now)
                 self.tabs[key] = tab
                 resp = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
@@ -527,7 +535,34 @@ class Runner:
         return tab, None
 
     # --- the tick -----------------------------------------------------------
+    @contextlib.contextmanager
+    def _timed(self, step):
+        """Count the wall time of one step of the tick under its name. A step
+        inside a step (a request's load) is counted once, under its own name."""
+        began = time.monotonic()
+        self._inner.append(0.0)
+        try:
+            yield
+        finally:
+            took = time.monotonic() - began
+            inner = self._inner.pop()
+            self.spent[step] = self.spent.get(step, 0.0) + took - inner
+            if self._inner:
+                self._inner[-1] += took
+
     def tick(self, now=None):
+        """One pass of the loop; a pass that took SLOW_TICK_S or longer says
+        where the time went (slow_tick)."""
+        began = time.monotonic()
+        self.spent, self._inner = {}, []
+        try:
+            self._tick(now)
+        finally:
+            said = slow_tick(self.spent, time.monotonic() - began)
+            if said:
+                print(said, flush=True)
+
+    def _tick(self, now=None):
         now = now or time.time()
         self._reload_behaviour(now)
         self._reload_targets(now)
@@ -543,7 +578,8 @@ class Runner:
             if why and not why.startswith("backing off"):
                 self._close_site(site)
 
-        self._check_open(now)
+        with self._timed("open pages checked"):
+            self._check_open(now)
         live = []
         for t in self.targets:
             if self._paused(t.site, now):
@@ -562,12 +598,13 @@ class Runner:
         self._sweep(live, now)
         for t in schedule.order(live, self._wanting(live, now), lambda site: self._left(site, now),
                                 self.next_kickoff):
-            if t.mode == "fetch":
-                self._tick_fetch(t, now)
-            elif t.matches:
-                self._tick_matches(t, now)
-            else:
-                self._tick_page(t, t.name, t.url, now)
+            with self._timed(f"{t.name}: its turn"):
+                if t.mode == "fetch":
+                    self._tick_fetch(t, now)
+                elif t.matches:
+                    self._tick_matches(t, now)
+                else:
+                    self._tick_page(t, t.name, t.url, now)
 
         for key, tab in list(self.tabs.items()):
             # A paused site's tab stays open (to log in over VNC) but is not
@@ -577,7 +614,8 @@ class Runner:
             if self.tabs.get(key) is not tab:
                 continue
             if not self._paused(tab.target.site, now) and tab.target.site not in self.login_pending:
-                self._parse(tab, now)
+                with self._timed(f"{_step(key)}: read"):
+                    self._parse(tab, now)
         try:
             self._watch_rows(live, now)
         except Exception as exc:                # an alert's bookkeeping never ends a tick
@@ -586,7 +624,8 @@ class Runner:
             self._watch_betslip(now)
         except Exception as exc:
             print(f"betslip watch: {exc.__class__.__name__}: {exc}", flush=True)
-        self._requests(now)
+        with self._timed("requests"):
+            self._requests(now)
         self._heartbeat(now)
         self._report(now)
 
@@ -1187,6 +1226,10 @@ class Runner:
         return None
 
     def _open_market_tabs(self, t, tab, now):
+        with self._timed(f"{_step(tab.url)}: market tabs"):
+            self._click_market_tabs(t, tab, now)
+
+    def _click_market_tabs(self, t, tab, now):
         """Click the in-page market tabs, so the page fetches the markets we
         want - on arrival, then about every `click.every_s`, since the page keeps
         refreshing only the tab on screen. Each click goes through the
@@ -1197,6 +1240,11 @@ class Runner:
         navigates counts as a load."""
         feed = re.compile(SITES[t.site].market_list or r"$^")
         page, cap = tab.page, tab.capture
+        # Chrome only draws the tab in front, and a tab behind another answers
+        # each pointer move about once a second: clicking two market tabs on
+        # one took 175 s on 1 Dec 2026, against 21-23 s on a page just loaded
+        # (which is in front), and held the whole loop.
+        browser.to_front(page)
         browser.dismiss_consent(page)       # a banner drawn after the load's own try
         for name in t.matches.market_tabs:
             if not self.guard.can_load(t.site, now, quiet_applies=_quiet_applies(t.site),
@@ -1722,6 +1770,30 @@ class Runner:
     def close_all(self):
         for key in list(self.tabs):
             self._close(key)
+
+
+SLOW_TICK_S = 60          # a pass of the loop this long says where its time went
+SLOW_TICK_STEPS = 6
+
+
+def _step(key) -> str:
+    """A tab's key or address, short enough for a log line: the job's name,
+    or the last part of a page's path (never its query)."""
+    key = str(key).split("?", 1)[0].rstrip("/")
+    return key.rsplit("/", 1)[-1] if "//" in key else key
+
+
+def slow_tick(spent: dict, took: float) -> str | None:
+    """The line said for a pass of the loop that took SLOW_TICK_S or longer:
+    its longest steps, longest first, and what no step accounts for."""
+    if took < SLOW_TICK_S:
+        return None
+    steps = sorted(((s, n) for n, s in spent.items() if s >= 1), reverse=True)
+    parts = [f"{n} {s:.0f} s" for s, n in steps[:SLOW_TICK_STEPS]]
+    rest = took - sum(s for s, _ in steps[:SLOW_TICK_STEPS])
+    if rest >= 1:
+        parts.append(f"the rest {rest:.0f} s")
+    return f"slow tick: {took:.0f} s - " + ", ".join(parts)
 
 
 def _inside(kickoff: float, now: float, within_h: float) -> bool:
