@@ -45,6 +45,7 @@ class TTLCache:
         self._maxsize = maxsize
         self._data: OrderedDict = OrderedDict()
         self.writes = 0          # every `set`, so a saver can tell it changed
+        self.evicted = 0         # live entries pushed out by the size ceiling
 
     def __len__(self) -> int:
         return len(self._data)
@@ -80,6 +81,7 @@ class TTLCache:
             del self._data[k]
         while len(self._data) > self._maxsize:
             self._data.popitem(last=False)   # oldest touched
+            self.evicted += 1
 
     def peek(self, key):
         """The value for `key` if not expired by the cache's OWN ttl, without

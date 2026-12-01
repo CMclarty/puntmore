@@ -855,27 +855,54 @@ Pinnacle's fair reference, joined on the same fixture id.
   OddsPapi** (which has no saves market; `saves_value` reads no OddsPapi
   market). The Paddy sweep's parser posts them in the same batches as the
   "most" rows to `/api/paddy/most-prices`, `market: "keeper_saves"`, `side`,
-  `team`, `n`, `price` (the route's rows are a union on `market`). Each keeper
-  row is validated on its own (`MostBatchIn._keeper_rows_one_by_one`): one that
-  fails (`side` not home | away, `n` outside 1..15, a price outside 1..1000; a
-  keeper's 10+ was seen at 126, past the most rows' 100), has an unreadable
-  kick-off, or whose `team` is not its `side`'s team by `team_similarity` is
-  named in `rejected` and never costs the batch its other rows. A most row that
-  fails, or an unknown `market`, is a 422 for the post, as before. Held in
-  `saves.PADDY_STORE` with `most.STORE`'s
-  36 h and 5,000 entries. `saves_value` joins each Paddy price to a sweep
+  `team`, `n`, `price` (the route's rows are a union on `market`), resent every
+  minute. **One post is never refused whole for a keeper row**
+  (`MostBatchIn._rows_one_by_one`): a keeper row that fails validation (`side`
+  not home | away, `n` outside 1..15, a price outside 1..1000; a keeper's 10+
+  was seen at 126, past the most rows' 100), a row with any other `market` (or
+  none, or not an object), an unreadable kick-off, or a keeper whose `team` is
+  not his `side`'s is named in `rejected` and the rest are stored. Only a most
+  row that fails (any `market` starting `most_`) is a 422 for the post, as
+  before, or a list over `MAX_BATCH_ROWS` (10,000, either route).
+  **The team-vs-side check** (both routes, `/saves-fair` rows too):
+  `twoup/tracker.selection_agrees`, the team at 0.80 against its own side and
+  strictly higher than against the other, never equality ("Betis" is "Real
+  Betis"); "Manchester City" posted as the away side of City v United scores
+  0.81 against United and is refused.
+  **Freshness** (`cards/saves.py`): every entry carries `received`, stamped by
+  each post that carries it, and nothing is priced off a Paddy price older
+  than `PADDY_MAX_AGE_S` (15 min; the Scraper refuses its own older) or a fair
+  older than `FAIR_MAX_AGE_S` (2 h; the fair reader takes many minutes to get
+  round a 72-hour window), so a price that stops being sent leaves the board.
+  The stores' 36 h TTLs only bound memory; each holds 20,000 entries (72 hours
+  of games at 16 lines, with room), evictions counted. **The most rows do not
+  have this yet**: a most price not resent stays priceable for 36 h.
+  **The join** (`saves_value`): each fresh Paddy price is joined to a sweep
   fixture as `most_value` does (both names at 0.80, kick-off within 12 h, best
-  match per keeper and N) and takes `fair_for_keeper` on the FIXTURE's names,
-  same side, line n − 0.5: Paddy's and Bookie Bashing's names are each matched
-  to OddsPapi's, never to each other. Over only (Paddy sells no Under). Edge =
-  Paddy / fair − 1, a row at the minimum edge like any market, Paddy's board
-  only (`feed.price_events`). Market key `keeper_saves_home | _away` (the
-  feed's `market` is `saves`, `side` Over, `line` n − 0.5), pick "Brentford
-  keeper 4+ saves" with the fixture's team name (`feed.describe`). A fair with
-  no Paddy price makes no `fairs` entry: the board shows saves by default, so
-  hundreds of fair-only keeper lines would bury it. `/paddy/diagnostics` →
-  `saves`: Paddy prices and fairs held, and the last pass's `matched`,
-  `paired`, `rows` and up to five `unmatched` games. The reader
+  match per keeper and N), and the fair is `fair_for_keeper` on the FIXTURE's
+  names, same side, line n − 0.5: Paddy's and Bookie Bashing's names are each
+  matched to OddsPapi's, never to each other. An entry that scores as well or
+  better the other way round (its home against the fixture's away) is never
+  joined; an unreadable kick-off joins nothing; between equal scores (a
+  kick-off moved across midnight is stored under both days) the newest
+  received wins. Over only (Paddy sells no Under). Edge = Paddy / fair − 1, a
+  row at the minimum edge like any market, Paddy's board only
+  (`feed.price_events`); an edge above +100% (`MAX_PLAUSIBLE_EDGE`) is a
+  misread, never a row, counted `implausible`. **A saves row is shown only for
+  a Paddy price from 1.1 to 10, inclusive** (`MIN_PADDY_ODDS`, `MAX_PADDY_ODDS`;
+  the register, 1 Dec 2026): one outside is still stored but never a row or an
+  alert, counted `outside_odds_limits`. Market key `keeper_saves_home |
+  _away` (the feed's `market` is `saves`, `side` Over, `line` n − 0.5), pick
+  "Brentford keeper 4+ saves" with the fixture's team name (`feed.describe`).
+  The sweep alerts at most one saves line per keeper per game per pass, his
+  best edge (`scheduler._one_saves_alert_per_keeper`). A fair with no Paddy
+  price makes no `fairs` entry: the board shows saves by default, so hundreds
+  of fair-only keeper lines would bury it. `/paddy/diagnostics` → `saves`
+  (`saves.status`): each store's size, oldest and newest age and evictions,
+  and the Paddy SWEEP's last pass (never a page's): stale entries skipped,
+  `matched`, `paired`, `outside_odds_limits`, `implausible`, `rows` (at the
+  sweep's floor),
+  `value_rows` (at the board's minimum edge) and up to five `unmatched` games. The reader
   (`scraper/parsers/bb_saves.py`, 26 Oct 2026) DRIVES Bookie Bashing's Bet
   Builder — "BB Player/Team Stats" → "BB xSaves", one block with Player = one
   team (that team's keeper), each N typed in turn, fair read off "Total Odds"

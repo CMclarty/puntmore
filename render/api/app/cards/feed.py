@@ -1,8 +1,7 @@
 """The Paddy (cards & corners) value feed — importable without FastAPI.
 
-Moved out of routers/cards.py (Oct 2026) so the router, /state, the scheduler,
-and the cross-tool value feed (app/value/) all call one
-implementation. Same behaviour as before the move.
+Moved out of routers/cards.py (Oct 2026) so the router, /state, the scheduler
+and the cross-tool value feed (app/value/) all call one implementation.
 """
 from ..schemas import CardFeedItem, CardFeedBet, CardFeedFair
 from .laddered import compute_laddered_value
@@ -11,22 +10,29 @@ from .oddspapi import BOOK_LABELS, PADDY_POWER
 from .saves import saves_value
 
 
-def price_events(events, min_edge, book=PADDY_POWER):
-    """Value rows from joined events: every line `book` (Paddy Power, or
-    William Hill for Hills) quotes, priced off Pinnacle's fitted ladder (or the
-    team split, or Pinnacle's own rung where nothing fits — cards/laddered.py).
-    One entry point so the router, the feed and the scheduler cannot diverge."""
+def price_events(events, min_edge, book=PADDY_POWER, sweep=False):
+    """Value rows from joined events, for `book` (Paddy Power, or William Hill
+    for Hills). One entry point, so the router, the feed and the scheduler
+    cannot diverge.
+
+    - Every line the book quotes, priced off Pinnacle's fitted ladder, the
+      team split, or Pinnacle's own rung where nothing fits (cards/laddered.py).
+    - Paddy Power only, since the Scraper reads paddypower.com and its prices
+      must never sit on another book: "most corners / cards" (Paddy's price
+      from the Scraper, the fair from the team split, cards/most.py) and
+      goalkeeper saves (Paddy's price from the Scraper, Bookie Bashing's fair,
+      cards/saves.py).
+
+    `sweep`: this is the Paddy sweep's pass (scheduler.sweep_cards), the one
+    whose saves counts /paddy/diagnostics reports.
+    """
     rows = compute_laddered_value(events, min_edge, book)
-    # Paddy's only: the Scraper reads paddypower.com, so its prices must never
-    # sit on another book. "Most corners / cards": Paddy's price from the
-    # Scraper, the fair from the team split (cards/most.py). Goalkeeper saves:
-    # Paddy's price from the Scraper, the fair Bookie Bashing's, not
-    # Pinnacle's (cards/saves.py).
     if book == PADDY_POWER:
         rows += most_value(events, min_edge)
-        rows += saves_value(events, min_edge)
+        rows += saves_value(events, min_edge, record=sweep)
     rows.sort(key=lambda r: r.edge, reverse=True)
     return rows
+
 
 PRIME_CHUNK = 4
 
@@ -282,25 +288,6 @@ def diagnose(client) -> dict:
         "fit_cache": fit_store.status(),
     }
     if book == PADDY_POWER:
-        out["saves"] = saves_status()
+        from . import saves
+        out["saves"] = saves.status()      # goalkeeper saves (cards/saves.py)
     return out
-
-
-def saves_status() -> dict:
-    """Goalkeeper saves (cards/saves.py): what the Scraper has posted and is
-    held now, and what the last pricing pass made of it. `matched`: Paddy
-    prices joined to a sweep fixture; `paired`: of those, with Bookie
-    Bashing's fair for that keeper at that line; `rows`: cleared the pass's
-    `min_edge`; `unmatched`: up to five games Paddy priced that no fixture
-    matched (a team name the alias table does not fold, or no such fixture)."""
-    from . import saves
-    run = dict(saves.LAST_RUN)
-    return {
-        "paddy_prices_held": len(saves.PADDY_STORE),
-        "fairs_held": len(saves.STORE),
-        "matched": run.get("matched", 0),
-        "paired": run.get("paired", 0),
-        "rows": run.get("rows", 0),
-        "min_edge": run.get("min_edge"),
-        "unmatched": run.get("unmatched", []),
-    }

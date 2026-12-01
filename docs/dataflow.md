@@ -87,16 +87,21 @@ saves leg not on it is recorded with an assumed fair.
      price) proves the price arrived. A fair-only entry in the match's `fairs` does not: it shows
      whenever no outcome clears the minimum edge, whether or not the price arrived
      (`cards/most.py::most_value`, `cards/feed.py::build_feed`). Paddy's goalkeeper saves
-     prices ride in the same posts (`market` `keeper_saves`); one out of range, or whose `team`
-     is not its `side`, is named in `rejected`. `/api/paddy/saves-fair`: Bookie Bashing's fairs,
-     one goalkeeper's line each (a row with no `side`, the old match total, is answered in
-     `rejected`, "match total: no longer used"). A saves bet on the feed (`market` `saves`, pick
+     prices ride in the same posts (`market` `keeper_saves`); one that fails validation, or
+     whose `team` is not its `side`, is named in `rejected`, as is a row of any other market.
+     `/api/paddy/saves-fair`: Bookie Bashing's fairs, one goalkeeper's line each (a row with no
+     `side`, the old match total, is answered in `rejected`, "match total: no longer used", and
+     so is one whose `team` is not its `side`). A saves bet on the feed (`market` `saves`, pick
      "Brentford keeper 4+ saves", `odds` Paddy's, `fair` Bookie Bashing's) proves both halves
-     arrived and joined; there is no fair-only saves entry, so no bet does not say which half
-     is missing. `GET /api/paddy/diagnostics` → `saves` does: Paddy prices and fairs held, then
-     the last pass's `matched` (a Paddy price joined to a sweep fixture), `paired` (with a fair
-     for that keeper at that line), `rows` (cleared the minimum edge) and up to five
-     `unmatched` games, usually a team name spelt differently (`cards/saves.py`). The proof of
+     arrived, are fresh (Paddy's under 15 minutes old, the fair under 2 hours) and joined;
+     there is no fair-only saves entry, so no bet does not say which half is missing.
+     `GET /api/paddy/diagnostics` → `saves` does: each store's size and the age of its oldest
+     and newest entry, then the Paddy sweep's last pass: entries skipped as stale, `matched`
+     (a Paddy price joined to a sweep fixture), `paired` (with a fair for that keeper at that
+     line), `outside_odds_limits` (Paddy's price below 1.1 or above 10: stored, never
+     shown), `implausible` (an edge above +100%, taken for a misread), `rows`, `value_rows`
+     and up to five `unmatched` games, usually a team name spelt differently or a derby
+     posted the wrong way round (`cards/saves.py`). The proof of
      a post is the 2xx in the daemon's journal ("sent N row(s), Render answered …"); a file in
      `done/prices/` was handled, and the journal says how.
 - **What one Scraper job did (paused, failed, delivered, went quiet):** its own log,

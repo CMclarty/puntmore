@@ -464,6 +464,7 @@ The older product decisions, settled while the coupon tracker was built.
   11 Nov 2026: "The saves prices come from paddy and bookiebashing, oddspapi has nothing to
   deal with it". The window is the Games setting: Callum, 1 Dec 2026, "It should only scrape
   for games in the next 72 hours" (`games.within_h` set to 72 that day).
+  Callum, 1 Dec 2026: "set a limit of 10 odds as the upper limit and 1.1 as the lowest".
 
 ### Design
 

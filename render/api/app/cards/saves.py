@@ -16,15 +16,32 @@ with no side is the old match total: the ingest refuses it.
 
 PADDY'S PRICE. Read off Paddy's match page by the Paddy sweep's parser and
 posted in the same batches as the "most" rows, to /api/paddy/most-prices
-(market `keeper_saves`: side, team, n, price). Kept in PADDY_STORE with the
-most rows' freshness and size (cards/most.py: 36 h, 5,000 entries).
+(market `keeper_saves`: side, team, n, price), and resent every minute.
+
+FRESHNESS. Every stored entry carries `received`, stamped on every post that
+carries it. Nothing is priced off a Paddy price older than PADDY_MAX_AGE_S
+(15 min; the Scraper itself refuses older) or a fair older than
+FAIR_MAX_AGE_S (2 h; the fair reader takes many minutes to get round every
+game in its 72-hour window), so a price that stops being sent leaves the
+board. The stores' own TTLs only bound memory.
 
 THE JOIN (`saves_value`). Each Paddy price is joined to a sweep fixture as
 most.py joins its Scraper rows (`team_similarity` at MIN_TEAM_SIMILARITY on
 both names, within KICKOFF_TOLERANCE_HOURS); the fair is `fair_for_keeper` on
-that fixture's names, the same side, at line n - 0.5. Over only: Paddy sells
+that fixture's names, the same side, at line n - 0.5. Paddy's, Bookie
+Bashing's and OddsPapi's names are never compared for equality. An entry that
+scores as well or better the other way round (its home against the fixture's
+away) is never joined: "Manchester City" and "Manchester United" score 0.81,
+so a derby posted the wrong way round would otherwise join straight. An
+unreadable kick-off joins nothing. Where two entries score the same for one
+keeper and N (a kick-off moved across midnight is stored under both days),
+the newest received wins. Over only: Paddy sells
 "N or more" alone, there is no Under to bet. Edge = Paddy / fair - 1, a row
-when it clears the minimum edge, Paddy's board only. The row's market key is
+when it clears the minimum edge, Paddy's board only. An edge above
+MAX_PLAUSIBLE_EDGE (+100%) is taken for a misread: never a row, counted as
+`implausible`. A row is shown only for a Paddy price from MIN_PADDY_ODDS (1.1)
+to MAX_PADDY_ODDS (10), inclusive (Callum, 1 Dec 2026); one outside is stored
+but never a row, counted as `outside_odds_limits`. The row's market key is
 `keeper_saves_<side>` (the feed's `market` is "saves") and the feed's pick
 reads "Brentford keeper 4+ saves", the team as the fixture names it
 (cards/feed.py::describe). A fair with no Paddy price makes no entry.
@@ -33,24 +50,45 @@ The fair price is taken as given — it is already de-vigged — so a row's
 "pinnacle_odds" and "fair_odds" are both the Bookie Bashing figure and its
 margin is 0. Where only one side is sent, the other is its complement.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from ..config import settings
 from ..normalise import team_similarity
 from ..ttl_cache import TTLCache
 from .value import CardValueRow, _market_label
 
-# A fair price outlives the game it is for by long enough to settle the
-# feed, never longer. 36h covers a price read the day before kickoff.
+# The stores' TTLs bound memory only: what is PRICED is decided by the
+# freshness limits below. 36h outlives any game a price was read for.
 FAIR_TTL = 36 * 3600
-# Hundreds of games a weekend at a handful of lines each; a hard ceiling
-# stops a runaway local script filling memory (ttl_cache.py).
-FAIR_MAXSIZE = 5000
+PADDY_TTL = 36 * 3600
+# Priced only while this fresh (seconds since the post that last carried it).
+# The Scraper resends Paddy's prices every minute and refuses its own older
+# than 15 minutes; Bookie Bashing's reader takes many minutes to get round
+# every game in its 72-hour window.
+PADDY_MAX_AGE_S = 15 * 60
+FAIR_MAX_AGE_S = 2 * 3600
+# 72 hours of games, each two keepers at about eight lines (16 a game), with
+# headroom; a hard ceiling stops a runaway script filling memory
+# (ttl_cache.py). Evictions are counted in /paddy/diagnostics.
+FAIR_MAXSIZE = 20000
+PADDY_MAXSIZE = 20000
 # Same bar the coupon tracker uses to accept a fuzzy team match.
 MIN_TEAM_SIMILARITY = 0.80
 # A fair price is for the game on that DAY: never join one to a fixture
 # more than this far from the kickoff it was sent with.
 KICKOFF_TOLERANCE_HOURS = 12
+# A keeper's price twice its fair is a misread, not a bet.
+MAX_PLAUSIBLE_EDGE = 1.0
+# A saves row is shown only for a Paddy price in this range, inclusive
+# (Callum, 1 Dec 2026: "set a limit of 10 odds as the upper limit and 1.1 as
+# the lowest"). A price outside it is still stored, never shown or alerted.
+MIN_PADDY_ODDS = 1.1
+MAX_PADDY_ODDS = 10.0
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 @dataclass
@@ -63,6 +101,7 @@ class FairSaves:
     over: float      # fair decimal odds
     under: float
     team: str = ""   # the keeper's team as Bookie Bashing's builder names it
+    received: datetime = field(default_factory=_utcnow)   # the last post carrying it
 
 
 STORE = TTLCache(ttl=FAIR_TTL, maxsize=FAIR_MAXSIZE)
@@ -78,15 +117,13 @@ class PaddyKeeper:
     team: str        # the keeper's team as Paddy names it ("" if not sent)
     n: int           # "n or more saves"
     price: float     # Paddy's decimal odds
+    received: datetime = field(default_factory=_utcnow)   # the last post carrying it
 
 
-# The most rows' freshness and size (cards/most.py STORE): a Paddy price older
-# than a most row may be is not used. Not imported: most.py imports this module.
-PADDY_TTL = 36 * 3600
-PADDY_MAXSIZE = 5000
 PADDY_STORE = TTLCache(ttl=PADDY_TTL, maxsize=PADDY_MAXSIZE)
 
-# What the last `saves_value` did, for /paddy/diagnostics (cards/feed.py::diagnose).
+# What the Paddy sweep's last pass did, for /paddy/diagnostics (`status`).
+# Written by the sweep alone (saves_value(record=True)), never a page.
 LAST_RUN: dict = {}
 
 
@@ -104,13 +141,17 @@ def complete(over: float | None, under: float | None) -> tuple[float, float] | N
     return (one, other) if over else (other, one)
 
 
-def store(entries: list[FairSaves]) -> None:
+def store(entries: list[FairSaves], now: datetime | None = None) -> None:
+    now = now or _utcnow()
     for e in entries:
+        e.received = now
         STORE.set((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.line), e)
 
 
-def store_paddy(entries: list[PaddyKeeper]) -> None:
+def store_paddy(entries: list[PaddyKeeper], now: datetime | None = None) -> None:
+    now = now or _utcnow()
     for e in entries:
+        e.received = now
         PADDY_STORE.set((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e)
 
 
@@ -125,16 +166,23 @@ def _parse_time(raw: str) -> datetime | None:
 def _best_match(home: str, away: str, start: datetime | None, entries, key) -> dict:
     """Per `key(entry)`, the entry whose teams best match `home` and `away`
     (both at MIN_TEAM_SIMILARITY or better) within KICKOFF_TOLERANCE_HOURS of
-    `start`."""
+    `start`. Nothing without a kick-off. An entry that scores as well or
+    better the other way round cannot be told from its reverse and is never
+    joined. Equal scores: the newest received wins."""
+    if start is None:
+        return {}
     best: dict = {}
     for e in entries:
-        if start and abs((e.kickoff - start).total_seconds()) > KICKOFF_TOLERANCE_HOURS * 3600:
+        if abs((e.kickoff - start).total_seconds()) > KICKOFF_TOLERANCE_HOURS * 3600:
             continue
         score = min(team_similarity(e.home, home), team_similarity(e.away, away))
         if score < MIN_TEAM_SIMILARITY:
             continue
+        if min(team_similarity(e.home, away), team_similarity(e.away, home)) >= score:
+            continue
         k = key(e)
-        if k not in best or score > best[k][0]:
+        if (k not in best or score > best[k][0]
+                or (score == best[k][0] and e.received > best[k][1].received)):
             best[k] = (score, e)
     return {k: e for k, (_, e) in best.items()}
 
@@ -142,8 +190,9 @@ def _best_match(home: str, away: str, start: datetime | None, entries, key) -> d
 def fair_for_keeper(home: str, away: str, kickoff: datetime | str, side: str,
                     entries=None) -> dict[float, FairSaves]:
     """One goalkeeper's fair lines, by line (N - 0.5): the game matched by
-    both names (MIN_TEAM_SIMILARITY) and the kick-off within
-    KICKOFF_TOLERANCE_HOURS, the keeper by his side."""
+    `_best_match` (both names, the kick-off within KICKOFF_TOLERANCE_HOURS;
+    an unreadable kick-off matches nothing), the keeper by his side. Every
+    entry given, fresh or not: `saves_value` filters by age first."""
     entries = STORE.values() if entries is None else entries
     start = _parse_time(kickoff) if isinstance(kickoff, str) else kickoff
     if start is not None and start.tzinfo is None:
@@ -154,36 +203,54 @@ def fair_for_keeper(home: str, away: str, kickoff: datetime | str, side: str,
 
 def _paddy_for(event: dict, entries) -> dict[tuple[str, int], PaddyKeeper]:
     """Paddy's keeper prices for one fixture, by (side, n): best team match,
-    on the right day — most.py::_paddy_for's rule."""
+    on the right day — most.py::_paddy_for's rule, with `_best_match`'s
+    reverse and tie rules."""
     return _best_match(event.get("home_team", ""), event.get("away_team", ""),
                        _parse_time(event.get("commence_time", "")), entries,
                        key=lambda e: (e.side, e.n))
 
 
-def saves_value(events: list[dict], min_edge: float, prices=None,
-                fairs=None) -> list[CardValueRow]:
+def _age_s(e, now: datetime) -> float:
+    return (now - e.received).total_seconds()
+
+
+def saves_value(events: list[dict], min_edge: float, prices=None, fairs=None, *,
+                now: datetime | None = None, record: bool = False) -> list[CardValueRow]:
     """Value rows for Paddy's "keeper to make N or more saves" prices that have
-    Bookie Bashing's fair for that keeper at line N - 0.5. Over only. Paddy
-    Power's board only: the caller (feed.price_events) sees to that."""
+    Bookie Bashing's fair for that keeper at line N - 0.5. Over only, fresh
+    prices only (PADDY_MAX_AGE_S, FAIR_MAX_AGE_S), Paddy's price from
+    MIN_PADDY_ODDS to MAX_PADDY_ODDS, never an edge above
+    MAX_PLAUSIBLE_EDGE. Paddy Power's board only: the caller
+    (feed.price_events) sees to that. `record`: the sweep's pass, which
+    alone writes LAST_RUN."""
+    now = now or _utcnow()
     prices = PADDY_STORE.values() if prices is None else prices
     fairs = STORE.values() if fairs is None else fairs
+    fresh_prices = [p for p in prices if _age_s(p, now) <= PADDY_MAX_AGE_S]
+    fresh_fairs = [f for f in fairs if _age_s(f, now) <= FAIR_MAX_AGE_S]
     rows: list[CardValueRow] = []
     matched: set[int] = set()
-    paired = 0
-    for event in events if prices else []:
+    paired = implausible = outside = 0
+    for event in events if fresh_prices else []:
         home, away = event.get("home_team", ""), event.get("away_team", "")
         by_side: dict[str, dict[float, FairSaves]] = {}
-        for (side, n), quote in _paddy_for(event, prices).items():
+        for (side, n), quote in _paddy_for(event, fresh_prices).items():
             matched.add(id(quote))
             if side not in by_side:
                 by_side[side] = fair_for_keeper(home, away, event.get("commence_time", ""),
-                                                side, fairs)
+                                                side, fresh_fairs)
             line = n - 0.5
             fair = by_side[side].get(line)
             if fair is None:
                 continue
             paired += 1
+            if not MIN_PADDY_ODDS <= quote.price <= MAX_PADDY_ODDS:
+                outside += 1
+                continue
             edge = round(quote.price / fair.over - 1, 4)
+            if edge > MAX_PLAUSIBLE_EDGE:
+                implausible += 1
+                continue
             if edge < min_edge:
                 continue
             market_key = f"keeper_saves_{side}"
@@ -204,10 +271,49 @@ def saves_value(events: list[dict], min_edge: float, prices=None,
                 edge=edge,
                 basis="saves",
             ))
-    unmatched = sorted({f"{p.home} v {p.away}" for p in prices if id(p) not in matched})
-    LAST_RUN.clear()
-    LAST_RUN.update(paddy_prices=len(prices), fairs=len(fairs), matched=len(matched),
-                    paired=paired, rows=len(rows), min_edge=min_edge,
-                    unmatched=unmatched[:5])
+    if record:
+        unmatched = sorted({f"{p.home} v {p.away}" for p in fresh_prices
+                            if id(p) not in matched})
+        LAST_RUN.clear()
+        LAST_RUN.update(
+            at=now.isoformat(), paddy_prices=len(prices), fairs=len(fairs),
+            stale_paddy=len(prices) - len(fresh_prices), stale_fairs=len(fairs) - len(fresh_fairs),
+            matched=len(matched), paired=paired, outside_odds_limits=outside,
+            implausible=implausible, rows=len(rows),
+            value_rows=sum(r.edge >= settings.cards_min_edge for r in rows),
+            min_edge=min_edge, unmatched=unmatched[:5])
     rows.sort(key=lambda r: r.edge, reverse=True)
     return rows
+
+
+def _ages(entries, now: datetime) -> dict | None:
+    ages = [_age_s(e, now) for e in entries]
+    return {"oldest": round(max(ages)), "newest": round(min(ages))} if ages else None
+
+
+def status(now: datetime | None = None) -> dict:
+    """/paddy/diagnostics' `saves`: what is held now (sizes, the ages of the
+    oldest and newest entry, evictions by the size ceiling) and the sweep's
+    last pass (LAST_RUN): stale entries skipped, Paddy prices `matched` to a
+    sweep fixture, `paired` with a fair for that keeper at that line,
+    `outside_odds_limits` (Paddy's price below MIN_PADDY_ODDS or above
+    MAX_PADDY_ODDS), `implausible` (an edge above +100%), `rows` priced at the sweep's floor
+    and `value_rows` at the board's minimum edge, and up to five fresh
+    `unmatched` games (a team name the alias table does not fold, a derby
+    posted the wrong way round, or no such fixture)."""
+    now = now or _utcnow()
+    paddy, fairs = PADDY_STORE.values(), STORE.values()
+    run = dict(LAST_RUN)
+    return {
+        "paddy_prices_held": len(paddy), "fairs_held": len(fairs),
+        "paddy_age_s": _ages(paddy, now), "fairs_age_s": _ages(fairs, now),
+        "paddy_max_age_s": PADDY_MAX_AGE_S, "fair_max_age_s": FAIR_MAX_AGE_S,
+        "evicted": {"paddy": PADDY_STORE.evicted, "fairs": STORE.evicted},
+        "last_pass_at": run.get("at"),
+        "stale_paddy": run.get("stale_paddy", 0), "stale_fairs": run.get("stale_fairs", 0),
+        "matched": run.get("matched", 0), "paired": run.get("paired", 0),
+        "outside_odds_limits": run.get("outside_odds_limits", 0),
+        "implausible": run.get("implausible", 0), "rows": run.get("rows", 0),
+        "value_rows": run.get("value_rows", 0), "min_edge": run.get("min_edge"),
+        "unmatched": run.get("unmatched", []),
+    }
