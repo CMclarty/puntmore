@@ -122,6 +122,12 @@ def test_with_render_the_daemon_reads_photos_on_its_own_thread(cfg, monkeypatch,
     daemon.run(live, sleep=lambda s: None)
     assert names[0] == "aw26"
     assert "AW 26 photo loop not started" not in caplog.text
+    # The thread writes its record just after its pass returns, and the daemon does not wait for
+    # it on the way out, so the record may land a moment after `run` returns (it failed 3 runs in
+    # 40 under load, and three times running on CI, 1 Dec 2026).
+    deadline = time.monotonic() + 5
+    while "aw26" not in daemon.last_status(live) and time.monotonic() < deadline:
+        time.sleep(0.01)
     status = daemon.last_status(live)["aw26"]
     assert status["counts"] == {"photo": 5, "outcome": "recorded"} and status["at"] and status["error"] is None
 
