@@ -271,3 +271,18 @@ def test_saves_still_read_after_the_ring_rolls_past_the_arrival_event_page(tmp_p
     assert _saves(pp_most(None, cap)) == {}
     cap._keep("http", PRICES, SAVES_PRICES)
     assert len(_saves(pp_most(None, cap))) == 16
+
+
+def test_a_three_way_runner_with_no_name_is_no_row_for_that_market_only():
+    def unname(value):
+        def fn(body):
+            m = next(m for m in body["attachments"]["markets"].values()
+                     if m["marketType"] == "CORNERS_MATCH_BET")
+            m["runners"][1]["runnerName"] = value                    # the Draw
+        return fn
+    for value in (None, 7):
+        p = [(S0 - 10 + i, *r[1:]) for i, r in enumerate(_payloads())]
+        p[0] = (*p[0][:3], _edit(p[0][3], unname(value)))
+        rows = pp_most(None, _Cap(p + _saves_payloads()), now=S0 + 60)
+        assert {r["market"] for r in rows} == {"most_cards", "keeper_saves"}
+        assert len(_saves(rows)) == 16

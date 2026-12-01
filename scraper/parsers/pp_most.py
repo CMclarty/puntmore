@@ -137,8 +137,8 @@ def pp_most(page, capture, now=None) -> list[dict]:
         got = {}
         for sel, name in m["runners"].items():
             seen = prices.get((mid, sel))
-            if seen is None or now - seen[0] > PRICE_FRESH_S:
-                continue
+            if seen is None or now - seen[0] > PRICE_FRESH_S or not isinstance(name, str):
+                continue                       # a nameless runner: that market is no row
             side = ("home" if name == home else "away" if name == away
                     else "tie" if name.lower() in TIE_NAMES else None)
             if side:
