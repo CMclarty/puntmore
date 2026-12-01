@@ -1,0 +1,100 @@
+/* Live dogs fair prices: the paper theme's tokens (index.css), mono for every number, sized to
+   read at arm's length on an iPhone. Old prices are greyed, never shown as live. */
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 20px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.race {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.track { font-size: 20px; font-weight: 700; color: var(--ink); }
+.off { font-family: var(--font-mono); font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.dummy {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--amber);
+  background: var(--amber-dim);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.age { font-family: var(--font-mono); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.old {
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Inside | Outside, Odds | Evens: each pair a row, the two halves of one race. */
+.fairs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.decimal {
+  font-family: var(--font-mono);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.fraction { font-family: var(--font-mono); font-size: 20px; color: var(--ink); }
+
+.traps { width: 100%; border-collapse: collapse; font-size: 18px; }
+.traps th {
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+  border-bottom: 1px solid var(--line-strong);
+}
+.traps td {
+  padding: 8px;
+  height: 44px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.traps th:first-child, .traps td:first-child { text-align: left; }
+.traps tbody tr:nth-child(even) { background: var(--zebra); }
+
+/* Old: every price greyed, the "Old" mark in red beside the age. */
+.stale .off, .stale .decimal, .stale .fraction, .stale .traps td { color: var(--faint); }

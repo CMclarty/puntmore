@@ -147,6 +147,13 @@ def cmd_daemon(a):
     daemon.run(settings)
 
 
+def cmd_dogslive(a):
+    """Run the live dogs service: fair prices worked on the Hub, posted to Render about once a
+    second (dogslive/service.py). Off unless PUNTMORE_DOGSLIVE=1."""
+    from .dogslive import service
+    sys.exit(service.main(settings))
+
+
 def cmd_finder(a):
     """Finder (docs/finder-spec.md): the new tips HubAI judges, the rows it posts to Render,
     the tips it skips, and the Bet Placer's placed|gone."""
@@ -299,6 +306,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("heartbeat", help="send the daily summary").set_defaults(fn=cmd_heartbeat)
     sub.add_parser("daemon", help="run the daemon: inbox every 30 s, prices every 10 s, tipster mailbox on its own thread").set_defaults(fn=cmd_daemon)
     sub.add_parser("link", help="the same as `daemon` (the name puntmore-link.service runs)").set_defaults(fn=cmd_daemon)
+    sub.add_parser("dogslive", help="run the live dogs service: fair prices posted to Render every second (PUNTMORE_DOGSLIVE=1)").set_defaults(fn=cmd_dogslive)
     w = sub.add_parser("web", help="the Hub Console web page (PUNTMORE_WEB_BIND, default 127.0.0.1:8090)")
     w.add_argument("--bind", help="host:port, overrides PUNTMORE_WEB_BIND"); w.set_defaults(fn=cmd_web)
     up = sub.add_parser("update", help="fast-forward to origin/main, reinstall, restart (puntmore-update.timer)")

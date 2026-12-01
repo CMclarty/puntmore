@@ -750,3 +750,78 @@ class AdminUserOut(BaseModel):
 class AdminUsersOut(BaseModel):
     users: list[AdminUserOut]
     grantable: list[str]             # the tick boxes: enabled tools less `admin`
+
+
+# --- Live dogs fair prices (app/dogslive/, `dogslive` grant; POST on `ingest`) ---
+# The Hub works the prices; Render validates the post, keeps the newest in memory and relays it.
+
+class DogsLiveRace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track: str = Field(min_length=1, max_length=80)
+    off: UTCDatetime                                 # the off time; UTC if no offset
+
+
+class DogsLiveTrap(BaseModel):
+    """One trap's best back and best lay on the win market; `lay` null when none is offered,
+    `back` null when no back price is (the Hub then leaves the trap out of the sums)."""
+    model_config = ConfigDict(extra="forbid")
+    trap: int = Field(ge=1, le=6)
+    back: Optional[float] = Field(default=None, ge=1.01, le=1000)
+    lay: Optional[float] = Field(default=None, ge=1.01, le=1000)
+
+    @model_validator(mode="after")
+    def _lay_not_under_back(self):
+        if self.back is not None and self.lay is not None and self.lay < self.back:
+            raise ValueError("lay is under back")
+        return self
+
+
+class DogsLiveFair(BaseModel):
+    """One group's fair price, worked on the Hub: decimal and fraction ("29/19")."""
+    model_config = ConfigDict(extra="forbid")
+    decimal: float = Field(ge=1, le=10000)
+    fraction: str = Field(pattern=r"^\d{1,5}/\d{1,5}$")
+
+
+class DogsLiveFairs(BaseModel):
+    """The four groups (Inside 1-3, Outside 4-6, Odds 1, 3, 5, Evens 2, 4, 6); a group none of
+    whose traps has a price is null."""
+    model_config = ConfigDict(extra="forbid")
+    inside: Optional[DogsLiveFair]
+    outside: Optional[DogsLiveFair]
+    odds: Optional[DogsLiveFair]
+    evens: Optional[DogsLiveFair]
+
+
+class DogsLiveStateIn(BaseModel):
+    """What the Hub posts: the source ("dummy" while the prices are invented), the race, the
+    traps in the market and the four fair prices, and when the Hub read the prices."""
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    race: DogsLiveRace
+    traps: list[DogsLiveTrap] = Field(max_length=6)
+    fair: DogsLiveFairs
+    priced_at: UTCDatetime
+
+    @model_validator(mode="after")
+    def _each_trap_once(self):
+        numbers = [t.trap for t in self.traps]
+        if len(numbers) != len(set(numbers)):
+            raise ValueError("a trap appears twice")
+        return self
+
+
+class DogsLiveStateOut(DogsLiveStateIn):
+    model_config = ConfigDict(extra="ignore")
+    received_at: datetime                            # when Render took the post (Render's clock)
+
+
+class DogsLiveMessage(BaseModel):
+    """GET /api/dogs-live/state, and each event of the stream: the latest state (null before
+    the Hub's first post since Render started) and Render's clock now."""
+    state: Optional[DogsLiveStateOut]
+    server_time: datetime
+
+
+class DogsLivePostOut(BaseModel):
+    received_at: datetime

@@ -34,10 +34,11 @@ from .time_utils import utcnow
 # `me`, granted to no one else and to no API client. `admin` (25 Nov 2026) is
 # the Users page on `me`: held ONLY by an account whose raw grant is "*", never
 # by name (parse_permissions drops it from a named grant), and never by a key
-# (its routes take a session only: routers/admin.py).
+# (its routes take a session only: routers/admin.py). `dogslive` (1 Dec 2026) is
+# Callum's live dogs fair prices, on `me`; the Hub posts them on `ingest`, not on it.
 ADMIN = "admin"
 ALL_TOOLS = ("coupons", "accabonus", "cards", "hills", "goalscorers", "pnl", "kelly", "boost", "shop",
-             "aw26", "finder", "props", ADMIN)
+             "aw26", "finder", "props", "dogslive", ADMIN)
 
 # Grants that name no page — they exist for machine callers. `value` reads the
 # cross-tool value feed (GET /api/value); `state` is the whole-app snapshot
@@ -356,6 +357,10 @@ def enabled_tools() -> list[str]:
     # ENABLE_PROPS switches the routes and the page off together.
     if settings.enable_props:
         tools.append("props")
+    # Live dogs fair prices (Callum's, on `me`): relayed from the Hub in memory;
+    # ENABLE_DOGSLIVE switches the routes and the page off together.
+    if settings.enable_dogslive:
+        tools.append("dogslive")
     # The Users page (on `me`): always surfaced, held by "*" alone.
     tools.append(ADMIN)
     return tools

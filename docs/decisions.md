@@ -214,6 +214,30 @@ names and no other; older names appear only in `docs/retired.md`.
 - **Finder's sources are Scraper targets** (`site = "generic"`) and the
   tipster mailbox; `hub/` has no browser and no budget of its own. (5 Nov 2026,
   Callum)
+- **Live dogs fair prices** (1 Dec 2026, Callum). A personal tool on `me`:
+  live fair prices for a greyhound race's odd v even and inside v outside trap
+  groups, worked from Betfair's exchange win market by Callum's method (his
+  skill `trap-group-fair-odds`), shown on his iPhone about 2 seconds behind at
+  most. Dummy prices first: "that's fine, can use dummy prices for now". The
+  Betfair reader, when it is built, is a service of its own, separate from the
+  Scraper: "Yeah the scraper needs to be separate. It's. A different use case".
+  Betfair shows old odds to a visitor who is not signed in, so that reader
+  must be signed in (Callum told us this, 1 Dec 2026). The sums are done on the
+  Hub; Render only relays the result, keeps the newest in memory, stores
+  nothing and never loads Betfair. How the reader sits with "every page load
+  lives in the Scraper service" is settled when the reader is designed; slice 1
+  loads no page. The builder's calls, not Callum's: the page reads a
+  Server-Sent Events stream and polls JSON every 2 s while it fails; the Hub
+  posts on the `ingest` grant its key already holds, because a new key grant
+  needs Callum to run a command on Render; the names (`/dogs-live`,
+  `/api/dogs-live/*`, grant `dogslive`, unit `puntmore-dogslive`, flag
+  `PUNTMORE_DOGSLIVE`), kept apart from the Dogs P&L ledger; one race at a
+  time; prices shown as old when nothing has arrived for 5 s, they are over
+  5 s old, or the connection is down; the Hub sends the same state again every
+  3 s; the service is off until `PUNTMORE_DOGSLIVE=1`. Where the skill's
+  printed example and its code differ (Inside 3/2 printed, 29/19 from the
+  code), the code is followed until Callum says which.
+  (`hub/puntmore_hub/dogslive/`, `render/api/app/dogslive/`, `docs/dataflow.md`)
 
 ## Scraping conduct
 

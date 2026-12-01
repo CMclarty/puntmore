@@ -218,6 +218,11 @@ class Settings(BaseSettings):
     # grant). Reads the Paddy sweep's boards; its only request is /players for
     # names. Off = no router and no `props` tool in the nav.
     enable_props: bool = True
+    # --- Live dogs fair prices (app/dogslive/) -----------------------------------
+    # Callum's live greyhound fair prices (odd v even, inside v outside), worked on the Hub and
+    # relayed here in memory (`dogslive` grant; the Hub posts on `ingest`). Never loads Betfair,
+    # prices nothing, stores nothing. Off = no routes and no `dogslive` tool in the nav.
+    enable_dogslive: bool = True
     # Global kill switch: GET /api/2up/feed returns no rows (status.killed)
     # and the `2up` source of /api/value returns none (errors["2up"] says
     # killed); /api/2up/diagnostics reports it. An .env change, no code

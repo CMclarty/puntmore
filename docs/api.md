@@ -27,7 +27,8 @@ Grants use one grammar: `*` (everything) or names joined by `+`. Tool grants:
 `coupons`, `accabonus` (365 acca), `cards` (Paddy), `goalscorers` (365
 scorers), `hills`, `pnl`, `kelly`, `boost`, `shop`, `finder` (Finder,
 Callum's tips on `me`, or the main domain while `ME_HOST` is blank: Callum's
-account and his Bet Placer's key only), `props`. `*`
+account and his Bet Placer's key only), `props`, `dogslive` (live dogs fair
+prices on `me`, 1 Dec 2026). `*`
 includes `finder`, so a key or account issued to anyone but Callum never
 carries `*`, only named grants. `admin` (the Users page, 25 Nov 2026) is held
 only by an account whose grant is exactly `*`: it is never granted by name (a
@@ -35,7 +36,8 @@ grant naming it gets nothing for it, and the key CLI refuses it) and no key can
 use it. Machine grants: `value` (every source on
 `/api/value`), `state` (`/api/state`), `ingest` (the write paths, used by
 Scraper control to post the Scraper's prices, by the Bookie Bashing script,
-by HubAI, and by the Bet Placer for its Finder status). A key holding a
+by HubAI, by the Bet Placer for its Finder status, and by the Hub's live dogs
+service for `POST /api/dogs-live/state`). A key holding a
 grant name that no longer exists is granted nothing for it.
 
 **The Bet Placer's key** (register, 6 Nov 2026) carries `accabonus`, `cards`,
@@ -185,6 +187,8 @@ All paths are under `/api`. "Grant" is what a key (or user) needs.
 | AW 26 (`aw26`) | `GET /aw26/summary`, `GET /aw26/slips`, `POST /aw26/slips/record`, `PATCH /aw26/slips/{id}`, `DELETE /aw26/slips/{id}`, `GET /aw26/slips/{id}/image`, `POST /aw26/selections/{leg_id}/result` | Callum's slips: a day's figures and selections, a day's slips, record one, correct one or set its legs' results, delete one, a slip's photo, one result for a selection on every slip |
 | AW 26 photos (`aw26`) | `POST /aw26/photos`, `GET /aw26/photos`, `POST /aw26/photos/{id}/take`, `/fail`, `/resend`, `GET /aw26/photos/{id}/image`, `DELETE /aw26/photos/{id}` | the queue of slip photos waiting for the Hub |
 | Props (`props`) | `GET /props/feed?min_edge=`, `GET /props/diagnostics` | Callum's player props list (17 Nov 2026): Paddy Power's player lines priced against Pinnacle's two sides for the same player, statistic and number. One item per fixture, soonest first: `{event_id, match, home, away, commence_time, priced_at, best_value, bets: [{player, player_id, stat, n, pick, odds, fair, value, pinnacle_margin}]}`, `n` meaning "`n` or more". `diagnostics` counts, per statistic, Paddy's selections, Pinnacle's two-sided ones, the matched and why the rest were not (`no_fair_player`, `no_fair_line`, `fair_one_sided`, `fair_crossed`, `unnamed`), with a one-line `verdict`. No API client is granted it |
+| Live dogs (`dogslive`) | `GET /dogs-live/stream`, `GET /dogs-live/state` | live dogs fair prices relayed from the Hub (1 Dec 2026; below): Server-Sent Events, and the same message as JSON |
+| Live dogs ingest (`ingest`, key only) | `POST /dogs-live/state` | the Hub's live dogs service posting the latest state, about once a second (below) |
 | shop (`shop`) | `GET /shop`, `POST /shop/visits`, `DELETE /shop/visits[/{id}]` | per-caller route |
 | Users (a `*` session only) | `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/{username}`, `DELETE /admin/users/{username}` | the accounts (25 Nov 2026; below) |
 | diagnostics (`*`, or `state`) | `GET/DELETE /diagnostics/errors` | error ring buffer |
@@ -349,6 +353,43 @@ board says "not yet refreshed" until the next post refills it. A row whose
 bet365 price (`seen_at` less `updated_s`) is older than
 `TWOUP_BB_ROW_MAX_AGE_S` (600) when the board is composed is dropped from it
 and counted. Render never loads the tracker.
+
+### Live dogs fair prices (`/api/dogs-live/*`, 1 Dec 2026)
+
+Callum's live greyhound fair prices, odd v even and inside v outside, worked on the Hub from a
+race's win market (`hub/puntmore_hub/dogslive/`) and relayed by Render. Render keeps only the
+newest state, in memory with the time it arrived: no table, nothing priced, no page loaded. A
+restart loses it, and the Hub's next post (within about a second) fills it again. Off with
+`ENABLE_DOGSLIVE=false` (no routes, no tool).
+
+`POST /dogs-live/state` takes the `ingest` grant, key only (`SAVES_INGEST_KEY` or a client
+granted `ingest`; a session never counts). It is `ingest` rather than its own grant because the
+Hub's key already holds `ingest`, and a new key grant needs Callum to run a command on Render
+(the builder's call, 1 Dec 2026). The Hub sends it about once a second when anything changed,
+and the same state again at least every 3 s:
+
+```
+{"source": "dummy",                                   // a short lowercase name; "dummy" = invented prices
+ "race": {"track": "Dummy Park", "off": "2026-12-01T19:04:00Z"},
+ "traps": [{"trap": 1, "back": 8.2, "lay": 8.8},      // the traps in the market, each once, 1 to 6
+           {"trap": 5, "back": 17.5, "lay": null}],   // lay null: none offered; back may be null too
+ "fair": {"inside": {"decimal": 2.52, "fraction": "29/19"},   // a group with no priced trap: null
+          "outside": {...}, "odds": {...}, "evens": {...}},
+ "priced_at": "<ISO UTC>"}                            // when the Hub read the prices
+```
+
+Every key is required and an unknown one is a 422, as is a price outside 1.01 to 1000, a lay
+under its back, a trap twice or a fraction not written `n/d`. A `priced_at` more than 120 s
+ahead of Render's clock is a 422 saying so. The newest post wins. The answer is
+`{"received_at"}`.
+
+`GET /dogs-live/state` (`dogslive`) answers `{"state": <the post, plus "received_at"> | null,
+"server_time"}`: null before the Hub's first post since Render started. `server_time` is
+Render's clock, so the page measures the prices' age on Render's clock, not the phone's.
+`GET /dogs-live/stream` (`dogslive`) is Server-Sent Events: `retry: 2000`, then a `data:` line
+with that same message at once, another with each new state as it arrives, and a comment line
+(`: keep-alive`) after 15 s with nothing new. The page uses the stream and polls the JSON route
+every 2 s while the stream fails.
 
 ### Finder (`/api/finder/*`, Nov 2026)
 
@@ -566,6 +607,7 @@ decides otherwise.
 | value feed | `render/api/app/value/service.py`, `render/api/app/routers/value.py` |
 | Finder | `render/api/app/finder/rows.py`, `render/api/app/routers/finder.py` |
 | Props | `render/api/app/props/` (`model.py`, `service.py`), `render/api/app/routers/props.py` |
+| Live dogs | `render/api/app/dogslive/store.py`, `render/api/app/routers/dogslive.py` |
 | AW 26 | `render/api/app/aw26/` (`offers.py`, `photos.py`, `record.py`, `selections.py`, `service.py`), `render/api/app/routers/aw26.py` |
 | per-tool services | `render/api/app/cards/feed.py`, `render/api/app/twoup/feed.py`, `render/api/app/coupons/service.py`, `render/api/app/pnl/service.py`, `render/api/app/shop/service.py` (+ the existing `cards/`, `goalscorers/` packages) |
 | response models | `render/api/app/schemas.py` |

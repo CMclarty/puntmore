@@ -9,6 +9,7 @@ from app.security import require_user, user_permissions
 NO_MODEL = {
     ("GET", "/pnl/{category}/bets.csv"),
     ("GET", "/aw26/slips/{slip_id}/image"),
+    ("GET", "/dogs-live/stream"),            # Server-Sent Events
     ("GET", "/openapi.json"),
     ("GET", "/docs"),
 }

@@ -75,6 +75,18 @@ homage to the bookmaker. What Callum asked for, piece by piece; keep it:
 (`props.js::VALUE_FLOOR`), with pills for the statistic, the kick-off window and max odds. No
 offer switch, no bet log, no results: none was asked for.
 
+## Live dogs (`pages/DogsLivePage.jsx`, 1 Dec 2026)
+At `/dogs-live` on `me`, apart from the Dogs P&L ledger (`/pnl/dogs`). What was asked for and
+nothing else: the race (track, off), the four fair prices (Inside, Outside, Odds, Evens) as
+decimal and fraction, large enough to read on an iPhone, the six traps' back and lay, how old the
+prices are, a "Dummy prices" label whenever the state's `source` is `dummy`, and old prices
+greyed and marked "Old" when nothing has arrived for more than 5 s, the prices are over 5 s old
+or the connection is down. It reads `EventSource('/api/dogs-live/stream')` and polls
+`/api/dogs-live/state` every 2 s while the stream fails, in place of `useAutoRefresh`; the age
+is measured on Render's clock (`server_time`). Helpers in `dogsLive.js`, pinned by
+`dogsLive.test.js`. The service worker leaves the stream to the browser (`public/sw.js`). The
+5 s rule, the layout and the stream are the builder's calls (1 Dec 2026), not Callum's.
+
 ## AW 26's look (`pages/Aw26Page.jsx`, Callum, 9 Nov 2026)
 - It carries the Paddy board's styling by importing `CardsPage.module.css`.
 - The headline is profit, not EV: "an all time profit", because "I need to

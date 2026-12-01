@@ -33,7 +33,9 @@ from .store import Store, iso, parse_iso, utcnow
 
 REMOTE = "origin"
 BRANCH = "main"
-UNITS = ("puntmore-link.service", "puntmore-web.service", "puntmore-heartbeat.timer")
+# puntmore-dogslive.service (live dogs prices) is restarted only where it is enabled, like the rest.
+UNITS = ("puntmore-link.service", "puntmore-web.service", "puntmore-heartbeat.timer",
+         "puntmore-dogslive.service")
 # The Scraper (scraper/) on the Hub's desktop. Restarted only when a pull changes scraper/: a
 # restart closes and reopens every kept-open page, and those loads come out of the sites'
 # budgets. (A pending update whose diff is not known restarts it too.)
