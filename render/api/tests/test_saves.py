@@ -205,6 +205,30 @@ def test_a_derby_reversed_by_either_source_joins_nothing():
     assert saves.saves_value([city_v_united], 0.0, prices=[straight_p], fairs=[reversed_f]) == []
 
 
+@pytest.mark.parametrize("home, away", [
+    ("Manchester City", "Manchester United"),
+    ("Man City", "Man Utd"),
+    ("Sheffield United", "Sheffield Wednesday"),
+])
+def test_a_derby_stored_the_wrong_way_round_on_an_agreeing_side_joins_nothing(home, away):
+    """Only the orientation is wrong: stored as away v home, side "home" and
+    the team that IS that entry's home side, so every other check passes.
+    Joined straight, the away keeper's prices would price the home keeper."""
+    event = _event(home=home, away=away)
+    rev_p = _paddy(home=away, away=home, side="home", team=away, price=2.5)
+    rev_f = _fair(home=away, away=home, side="home", over=2.0)
+    ok_p = _paddy(home=home, away=away, side="home", team=home, price=2.5)
+    ok_f = _fair(home=home, away=away, side="home", over=2.0)
+    assert saves.saves_value([event], 0.0, prices=[rev_p], fairs=[ok_f]) == []
+    assert saves.saves_value([event], 0.0, prices=[ok_p], fairs=[rev_f]) == []
+    assert saves.saves_value([event], 0.0, prices=[rev_p], fairs=[rev_f]) == []
+    assert saves.fair_for_keeper(home, away, KO, "home", [rev_f]) == {}
+    # The straight pair still prices: the check refuses the reverse only.
+    if saves.team_similarity(home, away) >= saves.MIN_TEAM_SIMILARITY:
+        assert saves.fair_for_keeper(home, away, KO, "home", [ok_f])
+    assert len(saves.saves_value([event], 0.0, prices=[ok_p], fairs=[ok_f])) == 1
+
+
 def test_an_unreadable_kickoff_joins_nothing():
     assert saves.fair_for_keeper("Arsenal", "Chelsea", "not a time", "away", [_fair()]) == {}
     assert saves.saves_value([_event(ko="")], -1.0, prices=[_paddy()], fairs=[_fair()]) == []
@@ -288,6 +312,8 @@ def test_both_stores_hold_72_hours_of_games_and_count_evictions():
     for k in range(5):
         c.set(k, k)
     assert c.evicted == 3
+    c.set_many((k, k) for k in range(5, 8))         # one sweep, same ceiling
+    assert c.evicted == 6 and c.values() == [6, 7]
 
 
 @pytest.fixture
@@ -413,3 +439,52 @@ def test_a_price_outside_the_limits_is_still_stored(client):
          "market": "keeper_saves", "side": "away", "team": "Chelsea", "n": 10, "price": 126.0}]})
     assert r.json() == {"stored": 1, "rejected": []}
     assert [p.price for p in saves.PADDY_STORE.values()] == [126.0]
+
+
+# --- the stores under load ----------------------------------------------------
+
+def test_a_reader_while_a_writer_stores_3000_entries_never_raises():
+    import threading
+    entries = [_fair(home=f"Home {i}", away=f"Away {i}", line=3.5) for i in range(3000)]
+    errors, done = [], threading.Event()
+
+    def read():
+        while not done.is_set():
+            try:
+                saves.STORE.values()
+                saves.STORE.dump()
+                saves.status()
+            except Exception as exc:          # noqa: BLE001 - any is a failure
+                errors.append(exc)
+
+    reader = threading.Thread(target=read)
+    reader.start()
+    try:
+        for i in range(0, 3000, 100):
+            saves.store(entries[i:i + 100])
+    finally:
+        done.set()
+        reader.join()
+    assert errors == [] and len(saves.STORE) == 3000
+
+
+def test_10000_keeper_rows_through_the_route_cost_the_cache_well_under_a_second(client, monkeypatch):
+    import time
+    spent = []
+    real = saves_ingest.store_paddy
+
+    def timed(entries, *a, **k):
+        t = time.perf_counter()
+        real(entries, *a, **k)
+        spent.append(time.perf_counter() - t)
+
+    monkeypatch.setattr(saves_ingest, "store_paddy", timed)
+    rows = [{"home": f"Home {g}", "away": f"Away {g}", "kickoff": "2026-10-18T15:00:00Z",
+             "market": "keeper_saves", "side": side, "team": f"{side.title()} {g}", "n": n,
+             "price": 2.0}
+            for g in range(625) for side in ("home", "away") for n in range(3, 11)]
+    assert len(rows) == 10000
+    r = client.post("/paddy/most-prices", headers={"X-API-Key": "k-123"}, json={"prices": rows})
+    assert r.json() == {"stored": 10000, "rejected": []}
+    assert len(saves.PADDY_STORE) == 10000
+    assert spent and spent[0] < 0.5

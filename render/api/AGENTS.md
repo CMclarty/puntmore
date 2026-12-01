@@ -494,7 +494,12 @@ loads a page, never prices a tip (no OddsPapi request) and never places a bet.
   app had ever priced (~110 KB odds + ~14 KB grid each, measured). That is what
   ran the Render instance out of memory. Use `TTLCache` — it sweeps expired
   entries ON WRITE (a fixture stops being queried once it kicks off, so
-  read-triggered eviction never fires) and has a hard ceiling for bursts. Never
+  read-triggered eviction never fires) and has a hard ceiling for bursts. It
+  is safe between threads (1 Dec 2026): one lock around every mutation and
+  walk, and readers get a copy, since an ingest storing thousands of saves
+  entries while the sweep read `values()` raised "OrderedDict mutated during
+  iteration". A sweep walks every entry, so a batch goes through `set_many`
+  (one sweep per batch; 20,000 single `set`s took ~8 s). Never
   reintroduce a bare dict cache, and never "fall back to the stale value" on a
   fetch failure — holding the last good copy for ever is the leak.
   The same rule covers the request path: uploads are capped
@@ -863,7 +868,9 @@ Pinnacle's fair reference, joined on the same fixture id.
   none, or not an object), an unreadable kick-off, or a keeper whose `team` is
   not his `side`'s is named in `rejected` and the rest are stored. Only a most
   row that fails (any `market` starting `most_`) is a 422 for the post, as
-  before, or a list over `MAX_BATCH_ROWS` (10,000, either route).
+  before, its `loc` naming the row's index in the post (not in the filtered
+  list), or a list over `MAX_BATCH_ROWS` (10,000, either route). Both saves
+  stores take a post through `TTLCache.set_many`.
   **The team-vs-side check** (both routes, `/saves-fair` rows too):
   `twoup/tracker.selection_agrees`, the team at 0.80 against its own side and
   strictly higher than against the other, never equality ("Betis" is "Real

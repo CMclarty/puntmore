@@ -23,6 +23,7 @@ Deliberately not `functools.lru_cache`: these hold values fetched over the
 network with a freshness requirement, and lru_cache has no notion of time.
 """
 from collections import OrderedDict
+import threading
 import time
 
 # Returned by `get` on a miss, so a cached None (a fixture we know has no grid)
@@ -32,18 +33,21 @@ MISS = object()
 
 
 class TTLCache:
-    """Bounded, expiring key/value store. Not thread-safe by design.
+    """Bounded, expiring key/value store, safe between threads.
 
-    Callers here are the scheduler thread and request handlers, and the worst a
-    race can do is a duplicate fetch — the same thing that happens on a miss.
-    A lock would serialise every read through one mutex to prevent an outcome
-    that costs one HTTP call.
+    Callers are the scheduler's threads and request handlers. Every mutation
+    and every walk of the entries holds one lock, and a reader gets a copy:
+    an ingest storing thousands of entries while the sweep read `values()`
+    raised "OrderedDict mutated during iteration" (1 Dec 2026), which costs a
+    sweep or a page. Each call holds the lock only for its own dict work, never
+    across a fetch, so a miss still costs no more than it did.
     """
 
     def __init__(self, ttl: float, maxsize: int):
         self._ttl = ttl
         self._maxsize = maxsize
         self._data: OrderedDict = OrderedDict()
+        self._lock = threading.RLock()
         self.writes = 0          # every `set`, so a saver can tell it changed
         self.evicted = 0         # live entries pushed out by the size ceiling
 
@@ -57,23 +61,38 @@ class TTLCache:
         read but not written (every fetch failing, say) would otherwise hold its
         last contents for ever.
         """
-        entry = self._data.get(key)
-        if entry is None:
-            return MISS
-        stored_at, value = entry
-        if time.monotonic() - stored_at >= (self._ttl if ttl is None else ttl):
-            del self._data[key]
-            return MISS
-        self._data.move_to_end(key)
-        return value
+        with self._lock:
+            entry = self._data.get(key)
+            if entry is None:
+                return MISS
+            stored_at, value = entry
+            if time.monotonic() - stored_at >= (self._ttl if ttl is None else ttl):
+                del self._data[key]
+                return MISS
+            self._data.move_to_end(key)
+            return value
 
     def set(self, key, value) -> None:
+        with self._lock:
+            self._put(key, value, time.monotonic())
+            self._sweep()
+
+    def set_many(self, items) -> None:
+        """`set` for each (key, value), sweeping once for the batch: a sweep
+        walks every entry, so one per write made storing 20,000 take ~8 s."""
+        with self._lock:
+            now = time.monotonic()
+            for key, value in items:
+                self._put(key, value, now)
+            self._sweep()
+
+    def _put(self, key, value, now: float) -> None:
         self.writes += 1
-        self._data[key] = (time.monotonic(), value)
+        self._data[key] = (now, value)
         self._data.move_to_end(key)
-        self._sweep()
 
     def _sweep(self) -> None:
+        """Under the lock."""
         now = time.monotonic()
         # Expired first: it frees the entries nobody wants before falling back
         # to evicting ones that are still live.
@@ -86,23 +105,27 @@ class TTLCache:
     def peek(self, key):
         """The value for `key` if not expired by the cache's OWN ttl, without
         refreshing its position — for deciding which per-read ttl applies."""
-        entry = self._data.get(key)
+        with self._lock:
+            entry = self._data.get(key)
         if entry is None or time.monotonic() - entry[0] >= self._ttl:
             return MISS
         return entry[1]
 
     def values(self) -> list:
-        """Every live value, oldest touched first. Sweeps as it goes, so a
-        cache that is only ever read in bulk still sheds its expired entries."""
-        self._sweep()
-        return [v for _, v in self._data.values()]
+        """Every live value, oldest touched first, as a copy. Sweeps as it
+        goes, so a cache that is only ever read in bulk still sheds its
+        expired entries."""
+        with self._lock:
+            self._sweep()
+            return [v for _, v in self._data.values()]
 
     def dump(self) -> list:
         """[(key, age in seconds, value)] for every live entry, oldest touched
         first: what `load` reads back (cards/fit_store.py)."""
         now = time.monotonic()
-        return [(k, now - at, v) for k, (at, v) in list(self._data.items())
-                if now - at < self._ttl]
+        with self._lock:
+            items = list(self._data.items())
+        return [(k, now - at, v) for k, (at, v) in items if now - at < self._ttl]
 
     def load(self, items) -> int:
         """Put `dump`'s entries back at the age they had. One already past the
@@ -110,13 +133,15 @@ class TTLCache:
         entries added."""
         now = time.monotonic()
         added = 0
-        for key, age, value in items:
-            if age >= self._ttl or key in self._data:
-                continue
-            self._data[key] = (now - age, value)
-            added += 1
-        self._sweep()
+        with self._lock:
+            for key, age, value in items:
+                if age >= self._ttl or key in self._data:
+                    continue
+                self._data[key] = (now - age, value)
+                added += 1
+            self._sweep()
         return added
 
     def clear(self) -> None:
-        self._data.clear()
+        with self._lock:
+            self._data.clear()

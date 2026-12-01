@@ -145,14 +145,16 @@ def store(entries: list[FairSaves], now: datetime | None = None) -> None:
     now = now or _utcnow()
     for e in entries:
         e.received = now
-        STORE.set((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.line), e)
+    STORE.set_many(((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.line), e)
+                   for e in entries)
 
 
 def store_paddy(entries: list[PaddyKeeper], now: datetime | None = None) -> None:
     now = now or _utcnow()
     for e in entries:
         e.received = now
-        PADDY_STORE.set((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e)
+    PADDY_STORE.set_many(((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e)
+                         for e in entries)
 
 
 def _parse_time(raw: str) -> datetime | None:

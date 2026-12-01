@@ -223,3 +223,11 @@ def test_a_mixed_batch_of_3000_rows_is_taken(ingest):
     assert r.status_code == 200, r.text
     assert r.json() == {"stored": 3000, "rejected": []}
     assert len(saves.PADDY_STORE) == 2400 and len(most.STORE.values()) == 600
+
+
+def test_a_bad_most_row_is_named_by_its_index_in_the_post(ingest):
+    r = ingest.post("/paddy/most-prices", headers={"X-API-Key": KEY}, json={"prices": [
+        _keeper(market="keeper_goals"), _keeper(n=99), _most_row(), _most_row(home_price=150)]})
+    assert r.status_code == 422
+    locs = [e["loc"] for e in r.json()["detail"]]
+    assert locs == [["body", "prices", 3, "most_corners", "home_price"]]   # 3, not 1

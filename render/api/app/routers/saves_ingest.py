@@ -133,16 +133,18 @@ class MostBatchIn(BaseModel):
         is a row with any other `market`, or none, or one that is not an
         object. The rest of the post stands."""
         rejected = []
+        origin = None            # kept row -> its index in the post
         rows = data.get("prices") if isinstance(data, dict) else None
         if isinstance(rows, list) and len(rows) <= MAX_BATCH_ROWS:
-            kept = []
-            for raw in rows:
+            kept, origin = [], []
+            for i, raw in enumerate(rows):
                 if not isinstance(raw, dict):
                     rejected.append({"match": "?", "reason": "not a row"})
                     continue
                 market = raw.get("market")
                 if isinstance(market, str) and market.startswith("most_"):
                     kept.append(raw)
+                    origin.append(i)
                 elif market == "keeper_saves":
                     try:
                         PaddyKeeperIn.model_validate(raw)
@@ -153,13 +155,31 @@ class MostBatchIn(BaseModel):
                                          "reason": f"saves: {where}: {err['msg']}"})
                         continue
                     kept.append(raw)
+                    origin.append(i)
                 else:
                     rejected.append({"match": _row_match(raw),
                                      "reason": f"unknown market {market}"})
             data = {**data, "prices": kept}
-        batch = handler(data)
+        try:
+            batch = handler(data)
+        except ValidationError as exc:
+            if origin is None:
+                raise
+            # A most row's 422 names its place in the POST, not in the
+            # filtered list the handler saw.
+            raise ValidationError.from_exception_data(exc.title, [
+                {"type": e["type"], "input": e["input"],
+                 "loc": _original_loc(e["loc"], origin),
+                 **({"ctx": e["ctx"]} if "ctx" in e else {})}
+                for e in exc.errors(include_url=False)]) from None
         batch._rejected = rejected
         return batch
+
+
+def _original_loc(loc: tuple, origin: list[int]) -> tuple:
+    if len(loc) > 1 and loc[0] == "prices" and isinstance(loc[1], int) and loc[1] < len(origin):
+        return ("prices", origin[loc[1]], *loc[2:])
+    return loc
 
 
 @router.post("/most-prices", response_model=IngestOut, dependencies=[Depends(require_ingest_key)])
