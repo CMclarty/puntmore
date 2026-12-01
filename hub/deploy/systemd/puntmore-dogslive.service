@@ -1,0 +1,15 @@
+[Unit]
+Description=Puntmore live dogs prices: fair prices worked on the Hub and posted to Render every second (puntmore dogslive; off unless PUNTMORE_DOGSLIVE=1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/puntmore/hub
+ExecStart=%h/.venvs/puntmore/bin/puntmore dogslive
+# Exits 0 when switched off or Render is not configured, and stays down until restarted.
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

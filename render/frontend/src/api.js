@@ -267,6 +267,9 @@ export const removeHillsBet = (id) => del(`/hills/bets/${id}`)
 export const getPropsFeed = (minEdge = 0) => get(`/props/feed?min_edge=${minEdge}`)
 export const getPropsDiagnostics = () => get('/props/diagnostics')
 
+// Live dogs fair prices (`dogslive`, on Me): the JSON fallback for the stream (dogsLive.js).
+export const getDogsLiveState = () => get('/dogs-live/state')
+
 // First-goalscorer value (bet365 vs de-vigged Pinnacle). Rows are produced by
 // the scheduler near kickoff and stored, so this just reads the current set.
 export const getGoalscorerFeed = () => get('/goalscorers/feed')

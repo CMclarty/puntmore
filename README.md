@@ -37,7 +37,7 @@ It serves **boards**: tool pages, each with a one-way HTTP **feed** of value row
 | **Finder** | the tips board: the tips HubAI has judged; the feed is the ones it offered | `GET /api/finder/feed` |
 
 Beside the boards: the coupon tracker, Hills, and Callum's personal tools (dogs, Virtuals, P&L,
-Kelly, the shop, AW 26, Props, and Users, where Callum manages the accounts). No ledger, no account and no Hub endpoint on Render: the Hub calls
+Kelly, the shop, AW 26, Props, Live dogs, and Users, where Callum manages the accounts). No ledger, no account and no Hub endpoint on Render: the Hub calls
 tools' own routes with a key, as the Hub daemon takes AW 26's slip photos from the tool's queue
 (`/api/aw26/photos`) and HubAI records the slips it reads.
 
@@ -75,13 +75,18 @@ One program on Callum's box, in five parts:
 - **Console** (`puntmore web`): the page that shows every part and carries the control page;
   reachable through a private tunnel.
 
+Beside them, the **live dogs service** (`puntmore dogslive`, 1 Dec 2026): its own service, apart
+from the Scraper, that works live greyhound fair prices (odd v even, inside v outside) on the Hub
+and posts them to Render about once a second for the Live dogs page on `me`. Dummy prices for
+now; off until `PUNTMORE_DOGSLIVE=1`.
+
 ## What runs where
 
 | Directory | Runs on | Deployed by | Updated when |
 |---|---|---|---|
 | `render/api/` + `render/frontend/` | Render, one Docker web service | `render.yaml`; `render/api/Dockerfile` builds the frontend into the API image | a push to `main` that changes `render/` or `render.yaml` |
 | `scraper/` | Hub: the Scraper service, user service `puntmore-scraper` on its own virtual screen, `puntmore-screen` (Docker is the fallback for a box with no screen) | `scraper/deploy/native/`; fallback `.github/workflows/scraper-image.yml` | `puntmore-update.timer`, every 10 min |
-| `hub/` | Hub: the daemon, the Console, HubAI's CLI, the placement engine; systemd user services | `hub/deploy/systemd/` on the box's checkout | `puntmore-update.timer`, every 10 min |
+| `hub/` | Hub: the daemon, the Console, HubAI's CLI, the placement engine, the live dogs service; systemd user services | `hub/deploy/systemd/` on the box's checkout | `puntmore-update.timer`, every 10 min |
 | `clients/python/` | any machine client of the API | from the repo | on demand |
 | `local/` | one-off scripts on the Hub | by hand | — |
 

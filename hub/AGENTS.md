@@ -4,7 +4,7 @@
 intake (the daemon's inbox of the Scraper's drop files, which posts the Scraper's Paddy prices
 on to Render, and its tipster-mailbox poll), HubAI's side (escalations, the Finder CLI and the
 reading of AW 26's slip photos), the placement engine the Bet Placer starts from with its first
-stage (the 2-Up reader, dry-run), and the Console. It runs on Callum's box, never on Render,
+stage (the 2-Up reader, dry-run), the live dogs service, and the Console. It runs on Callum's box, never on Render,
 and is not part of the Render deploy (`.github/workflows/hub-tests.yml` only tests it).
 `docs/decisions.md` is read first and wins; the repo's `CLAUDE.md` applies here too. Read this
 directory's `README.md` before changing anything, and `PROTOCOL.md` before touching the drop
@@ -82,6 +82,22 @@ files.
   account or the kill switch on, a pass does nothing and says so; it never escalates per row,
   and a pass stops between bets if either goes while it runs.
   What it recorded is on the Console's Placement tab.
+- **The live dogs service is its own service** (`dogslive/`, `puntmore dogslive`, unit
+  `puntmore-dogslive.service`; the register, 1 Dec 2026), not part of the daemon and never part
+  of the Scraper. Off unless `PUNTMORE_DOGSLIVE=1`, and it needs `PUNTMORE_RENDER_HTTP` and
+  `PUNTMORE_RENDER_API_KEY` (the key's `ingest` grant); without them it logs why and exits 0.
+  Once a second it reads one race's win market from its price source (`dogslive/source.py`;
+  slice 1 has only the dummy, which invents prices and loads no page), works the four fair
+  prices here (`dogslive/sums.py`, Callum's method from his skill `trap-group-fair-odds`, the
+  skill's code followed exactly) and posts to `POST /api/dogs-live/state` when anything changed,
+  the same state again every 3 s (`HEARTBEAT_S`; the page calls prices old after 5 s). The fair
+  prices are decimal only (Callum, 1 Dec 2026). A failed post is not retried in a loop: the
+  next pass sends whatever is newest, and while posts keep failing the passes back off
+  (`BACKOFF_S`: 1, 2, 5, then 10 s) until one goes through. A refusal is logged with Render's
+  `detail` (the key struck out if it were ever in it); a failing source or post never ends the
+  service, and the key is never logged. A later Betfair reader is a price
+  source of its own, signed in (Betfair shows old odds to a visitor who is not), and is not the
+  Scraper; until the register says otherwise, `hub/` still loads no page.
 - Secrets go in `.env` (git-ignored). Never commit tokens, account details or `sub_clients.yaml`.
 
 ## Where to change what
@@ -98,6 +114,7 @@ files.
 | Add a bookmaker account | `sub_clients.yaml` (see `sub_clients.example.yaml`); the Bet Placer's phone interface will replace it |
 | Change what the 2-Up reader bets on | `puntmore_hub/placement/twoup.py` and `docs/placer-spec.md` in one pull request; its settings in `.env` (`PUNTMORE_PLACER_*`) |
 | Implement real placement | the Bet Placer's phone interface through DeviceFarmer (`docs/placer-spec.md`); today's stub is `puntmore_hub/placement/adapters/phone.py` |
+| Change the live dogs sums or what is posted | `puntmore_hub/dogslive/sums.py` (the sums) or `service.py` (the post), with `docs/api.md` and Render's `app/dogslive/` in one pull request when the payload changes; switch it on with `PUNTMORE_DOGSLIVE=1` in `.env` and the unit enabled |
 | See what the Hub is doing | the Console at http://127.0.0.1:8090 (`puntmore web`, unit `puntmore-web`; code in `puntmore_hub/web/`) |
 | Get a merged change onto the box | nothing: it arrives within 10 minutes via `puntmore-update.timer`; `hub/deploy/update.sh` by hand (README, "Updating the Hub") |
 

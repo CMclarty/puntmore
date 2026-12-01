@@ -47,6 +47,10 @@ self.addEventListener('fetch', e => {
   // happened.
   if (pathname.startsWith('/api/')) {
     if (req.method !== 'GET') return
+    // A Server-Sent Events stream (live dogs prices, /api/dogs-live/stream) is left to the
+    // browser: it never ends, and the "[]" fallback below would read to EventSource as a
+    // broken stream rather than a lost one.
+    if (pathname === '/api/dogs-live/stream') return
     e.respondWith(
       fetch(req).catch(() =>
         new Response('[]', { headers: { 'Content-Type': 'application/json' } })

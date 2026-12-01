@@ -119,6 +119,11 @@ class Settings:
     placer_2up_max_age_s: int = int(os.environ.get("PUNTMORE_PLACER_2UP_MAX_AGE_S", "5700"))
     placer_2up_bet365_max_age_s: int = int(os.environ.get("PUNTMORE_PLACER_2UP_BET365_MAX_AGE_S", "900"))
     placer_flat_stake: float = float(os.environ.get("PUNTMORE_PLACER_FLAT_STAKE", "10.0"))
+    # Live dogs fair prices (dogslive/): its own service, `puntmore dogslive` (unit
+    # puntmore-dogslive.service), which works the fair prices on the Hub and posts them to Render
+    # about once a second on the same Render settings (the key's `ingest` grant). Off unless set;
+    # slice 1 posts dummy prices only.
+    dogslive: bool = _env_bool("PUNTMORE_DOGSLIVE", False)
     # PUNTMORE_ESCALATE_TO_LOCAL_AI is the old name, still read when the new one is unset.
     escalate_to_hubai: bool = _env_bool_first("PUNTMORE_ESCALATE_TO_HUBAI", "PUNTMORE_ESCALATE_TO_LOCAL_AI",
                                               default=True)

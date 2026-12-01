@@ -48,6 +48,7 @@ from .routers import value as value_router
 from .routers import twoup as twoup_router
 from .routers import finder as finder_router
 from .routers import props as props_router
+from .routers import dogslive as dogslive_router
 from . import diagnostics
 
 logger = logging.getLogger("uvicorn.error")
@@ -164,6 +165,9 @@ async def lifespan(app: FastAPI):
     # /api/ready says so.
     from .twoup.tracker import TrackerStore
     app.state.twoup_tracker = TrackerStore()
+    # Live dogs fair prices: the newest state the Hub posted, in memory only.
+    from .dogslive.store import LiveStore
+    app.state.dogslive = LiveStore()
     app.state.twoup_feed = None
     if settings.enable_twoup and oddspapi_client is not None:
         from .twoup.feed import TwoUpFeed
@@ -390,6 +394,12 @@ if settings.enable_finder:
 # player markets, no odds request of its own. Grant and flag both gate it.
 if settings.enable_props:
     app.include_router(props_router.router, dependencies=[Depends(require_tool("props"))])
+# Live dogs fair prices (app/dogslive/): relayed from the Hub, in memory. The page's two reads
+# take the `dogslive` grant and the Hub's post `ingest`, each on the route itself (the stream's
+# guard lets go of its database session before streaming: routers/dogslive.py).
+if settings.enable_dogslive:
+    app.include_router(dogslive_router.router)
+    app.include_router(dogslive_router.ingest_router)
 
 # The cross-tool value feed: `value` grant sees every source, a tool grant its
 # own rows (routers/value.py resolves that itself, through user_permissions).

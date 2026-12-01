@@ -34,10 +34,11 @@ from .time_utils import utcnow
 # `me`, granted to no one else and to no API client. `admin` (25 Nov 2026) is
 # the Users page on `me`: held ONLY by an account whose raw grant is "*", never
 # by name (parse_permissions drops it from a named grant), and never by a key
-# (its routes take a session only: routers/admin.py).
+# (its routes take a session only: routers/admin.py). `dogslive` (1 Dec 2026) is
+# Callum's live dogs fair prices, on `me`; the Hub posts them on `ingest`, not on it.
 ADMIN = "admin"
 ALL_TOOLS = ("coupons", "accabonus", "cards", "hills", "goalscorers", "pnl", "kelly", "boost", "shop",
-             "aw26", "finder", "props", ADMIN)
+             "aw26", "finder", "props", "dogslive", ADMIN)
 
 # Grants that name no page — they exist for machine callers. `value` reads the
 # cross-tool value feed (GET /api/value); `state` is the whole-app snapshot
@@ -356,6 +357,10 @@ def enabled_tools() -> list[str]:
     # ENABLE_PROPS switches the routes and the page off together.
     if settings.enable_props:
         tools.append("props")
+    # Live dogs fair prices (Callum's, on `me`): relayed from the Hub in memory;
+    # ENABLE_DOGSLIVE switches the routes and the page off together.
+    if settings.enable_dogslive:
+        tools.append("dogslive")
     # The Users page (on `me`): always surfaced, held by "*" alone.
     tools.append(ADMIN)
     return tools
@@ -417,6 +422,42 @@ def require_tool(tool: str):
             raise HTTPException(
                 status_code=403, detail="Insufficient permissions"
             )
+
+    return guard
+
+
+def _key_auth_briefly(
+    key: str | None = Depends(presented_key),
+    db: Session = Depends(get_db, scope="function"),
+) -> KeyAuth:
+    return api_key_auth(key, db)
+
+
+def _permissions_briefly(
+    request: Request,
+    auth: KeyAuth = Depends(_key_auth_briefly),
+    db: Session = Depends(get_db, scope="function"),
+) -> str:
+    # The tests' bypass of `user_permissions` (conftest) is honoured here as on
+    # every other route; FastAPI only applies an override where the overridden
+    # function is itself the dependency.
+    override = request.app.dependency_overrides.get(user_permissions)
+    if override is not None:
+        return override()
+    return user_permissions(request, db, auth)
+
+
+def require_tool_briefly(tool: str):
+    """`require_tool` for a response that stays open (a Server-Sent Events
+    stream): the same answers, but its database session is closed when the
+    route function returns, not when the response ends. A yielding dependency
+    is otherwise held for the whole response, so each open stream kept a pooled
+    connection, and 20 of them (pool 5 + overflow 10) hung every signed-in
+    route for 30 s and then failed it (review of PR #95, 1 Dec 2026)."""
+
+    def guard(perms: str = Depends(_permissions_briefly)) -> None:
+        if not has_permission(perms, tool):
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     return guard
 

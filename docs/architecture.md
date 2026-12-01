@@ -24,6 +24,7 @@ flowchart TB
       FINDER["Finder board<br/>Callum's tips, judged on the Hub<br/><i>live on the main domain until ME_HOST is set</i>"]
       PERS["Dogs · Virtuals · P&amp;L · Kelly · shop<br/><i>live on the main domain until ME_HOST is set</i>"]
       AW26["AW 26<br/>Callum's Paddy slips and their photo queue<br/><i>live on the main domain until ME_HOST is set</i>"]
+      DOGSLIVE["Live dogs<br/>fair prices relayed from the Hub, in memory<br/><i>built, dummy prices</i>"]
     end
   end
 
@@ -42,6 +43,7 @@ flowchart TB
       PHONEIF["phone interface<br/><i>to build</i>"]
     end
     CONSOLE["Console<br/>every part, live; the control page<br/><i>built</i>"]
+    DOGSVC["Live dogs service<br/>fair prices worked on the Hub, its own service<br/><i>built, dummy prices, off until PUNTMORE_DOGSLIVE=1</i>"]
   end
 
   SITES["Sites<br/>Paddy Power, tip sources; Bookie Bashing (saves, the Early Payout Tracker)"] -- "pages" --> SVC
@@ -54,6 +56,7 @@ flowchart TB
   AW26 -- "slip photos: the Hub daemon takes one a minute" --> HUBAI
   PADDY -- "GET /api/paddy/board-at" --> HUBAI
   HUBAI -- "POST /api/aw26/slips/record" --> AW26
+  DOGSVC -- "POST /api/dogs-live/state, about once a second" --> DOGSLIVE
   HUBAI <-->|"Telegram: questions, tips asked for by hand"| CALLUM["Callum"]
   PADDY -- "GET /api/paddy/feed" --> STAKE
   T365 -- "GET /api/2up/feed" --> STAKE
@@ -81,6 +84,7 @@ flowchart TB
 | Finder | `finder_rows`, its status machine, `/api/finder/*` (`app/finder/`, `docs/finder-spec.md`) | Render · me | live, Callum only; on the main domain until `ME_HOST` is set |
 | Personal tools | dogs, Virtuals, P&L, Kelly, shop | Render · me | live on the main domain until `ME_HOST` is set |
 | Props | Callum's player props list: Paddy Power's player lines against Pinnacle's, computed per request from the Paddy sweep's OddsPapi boards (`app/props/`), stored nowhere | Render · me | live on the main domain until `ME_HOST` is set; empty until Pinnacle's player props reach the feed |
+| Live dogs | Callum's live greyhound fair prices, odd v even and inside v outside: the Hub's latest state held in memory and relayed to the page as Server-Sent Events (`app/dogslive/`, `/api/dogs-live/*`); stores nothing, prices nothing, never loads Betfair | Render · me | built with dummy prices (1 Dec 2026); on the main domain until `ME_HOST` is set |
 | Users | the accounts, in the database: add a user, pick their tools, remove a user (`app/accounts.py`, `/api/admin/users`); a session whose grant is `*` only, never a key; `AUTH_USERS` only bootstraps an empty database | Render · me | live on the main domain until `ME_HOST` is set |
 | AW 26 | Callum's Paddy terminal slips (`app/aw26/`): the page, the slips HubAI records and the photo queue `aw_photos` the Hub takes from; Render reads no photo | Render · me | live on the main domain until `ME_HOST` is set |
 | Scraper service | `scraper/`, user service `puntmore-scraper`: one real Chrome on its own virtual screen (`puntmore-screen`), its limits and timings one catalogue Callum changes live (`scraper/behaviour.py`) (Docker is the fallback for a box with no screen) | Hub | live |
@@ -88,10 +92,11 @@ flowchart TB
 | HubAI | the Hermes layer: chief of staff on Telegram, specialist profiles, Qwen3.5-122B under llama-server; takes every escalation; judges tips for Finder (`puntmore finder`) and takes a tip Callum asks for on Telegram; reads AW 26's slip photos, which the Hub daemon's AW 26 loop hands it one at a time, and records the slips (`puntmore aw26`, the runbook `hub/deploy/hermes-skills/puntmore-aw26/`) | Hub | live; AW 26 slip reading built, the loop off (`PUNTMORE_AW26_READ`) until proved on real slips; the Finder skill to build |
 | Bet Placer | reads the three feeds, sizes, places through DeviceFarmer, keeps the only book, posts `placed` / `gone` to Finder (`docs/placer-spec.md`); starts from the placement engine in `hub/puntmore_hub/placement/` (dry-run adapter only) | Hub; third parties, 2-Up only | to build |
 | Console | `puntmore web`: a card per part, the kill switch, the Scraper tab; actions behind a token | Hub | built (localhost; the tunnel is to build) |
+| Live dogs service | `puntmore dogslive` (`hub/puntmore_hub/dogslive/`, unit `puntmore-dogslive.service`): its own service, apart from the Scraper; reads a race's win market from a price source, works the four fair prices on the Hub and posts them to Render. Slice 1's only source is the dummy; the signed-in Betfair reader is a later slice and a service of its own | Hub | built, dummy prices; off until `PUNTMORE_DOGSLIVE=1` |
 
 ## What crosses between the boxes
 
-Six HTTP flows and nothing else; no socket, no Hub endpoint on Render.
+Seven HTTP flows and nothing else; no socket, no Hub endpoint on Render.
 
 | Flow | Route | Who | Key |
 |---|---|---|---|
@@ -101,6 +106,8 @@ Six HTTP flows and nothing else; no socket, no Hub endpoint on Render.
 | Feeds down | `GET /api/paddy/feed`, `/api/2up/feed`, `/api/finder/feed` | Bet Placer | its key: `accabonus`, `cards`, `finder`, `ingest` (a third party's: `accabonus`) |
 | Placed / gone up | `POST /api/finder/rows/{tip_id}/status` | Bet Placer, through `puntmore finder status` | ingest key |
 | AW 26 slips | `GET /api/aw26/photos`, `POST /api/aw26/photos/{id}/take`, `GET /api/aw26/photos/{id}/image`, `POST /api/aw26/photos/{id}/fail`, `POST /api/aw26/photos` (a photo sent on Telegram), `GET /api/paddy/board-at`, `POST /api/aw26/slips/record` | the Hub daemon's AW 26 loop takes and downloads a photo; HubAI, through `puntmore aw26`, reads the board and records the slip or fails the photo | the ingest key (`PUNTMORE_RENDER_API_KEY`), also granted `aw26` and `cards` |
+
+| Live dogs prices up | `POST /api/dogs-live/state` | the Hub's live dogs service, about once a second (and the same state again every 3 s) | ingest key (`PUNTMORE_RENDER_API_KEY`) |
 
 The Console also reads Render's `/api/ready`. Render holds no Hub configuration and sends no Hub
 command.

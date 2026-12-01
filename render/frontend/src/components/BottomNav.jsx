@@ -93,6 +93,16 @@ const TOOLS = [
     ),
   },
   {
+    // Live dogs fair prices: on Me, or the main domain while there is no Me (site.js).
+    tool: 'dogslive', name: 'Dogs Live', to: '/dogs-live', sub: 'Traps', priv: true,
+    matches: (p) => p.startsWith('/dogs-live'),
+    icon: (
+      <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="5" width="16" height="12" rx="2"/><line x1="8.3" y1="5" x2="8.3" y2="17"/><line x1="13.7" y1="5" x2="13.7" y2="17"/>
+      </svg>
+    ),
+  },
+  {
     // Finder: on Me, or the main domain while there is no Me (site.js).
     tool: 'finder', name: 'Finder', to: '/finder', sub: 'Tips', priv: true,
     matches: (p) => p.startsWith('/finder'),

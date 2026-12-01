@@ -13,7 +13,7 @@ whole repo; each directory's `AGENTS.md` holds the rules for its code.
 |---|---|---|---|
 | `render/api/` + `render/frontend/` | Render, ONE Docker web service | `render.yaml`; `render/api/Dockerfile` builds the frontend into the API image, `app/asgi.py` serves both | **a push to `main` that changes `render/` or `render.yaml`** |
 | `scraper/` | Hub: the Scraper service, user service `puntmore-scraper` on its own virtual screen, `puntmore-screen` (Docker is the fallback for a box with no screen) | `scraper/deploy/native/`; fallback `scraper-image.yml` | `puntmore-update.timer`, every 10 min |
-| `hub/` | Hub: the daemon, the Console, the Finder CLI, escalations to HubAI, the placement engine | `hub/deploy/systemd/` on a checkout | `puntmore-update.timer` pulls `main` every 10 min and restarts the services |
+| `hub/` | Hub: the daemon, the Console, the Finder CLI, escalations to HubAI, the placement engine, the live dogs service | `hub/deploy/systemd/` on a checkout | `puntmore-update.timer` pulls `main` every 10 min and restarts the services |
 
 Nothing goes to `main` directly: branch, pull request, path-scoped workflows.
 
@@ -52,6 +52,13 @@ the main domain.
   target and the rest) against Pinnacle's, both from OddsPapi off the Paddy sweep's boards:
   one list of every bet at 103% of fair or better. Identical lines only; no results, no log.
   Callum's alone.
+- **Live dogs** (`/dogs-live` on `me`, API `/api/dogs-live/*`, `dogslive` grant,
+  `ENABLE_DOGSLIVE`, package `app/dogslive/`): Callum's live greyhound fair prices, odd v even
+  and inside v outside, worked on the Hub by the live dogs service (`hub/puntmore_hub/dogslive/`,
+  `PUNTMORE_DOGSLIVE`) and posted on the `ingest` grant to `POST /api/dogs-live/state`; Render
+  holds the newest in memory and relays it to the page over Server-Sent Events
+  (`GET /api/dogs-live/stream`). Dummy prices for now, labelled on the page. Not the Dogs P&L
+  ledger (`/pnl/dogs`).
 - **P&L** (Dogs), **Kelly**, **the shop**: on `me`.
 - **Users** (`/users` on `me`, API `/api/admin/users`, the `admin` tool): the accounts. Add a
   user, pick their tools, remove a user. Held only by an account whose grant is exactly `*`
@@ -86,7 +93,7 @@ nothing on Render stakes or places.
 | `render/api/` | `render/api/AGENTS.md` | odds sources, pricing and OCR hard rules, the provider seams, API clients |
 | `render/frontend/` | `render/frontend/AGENTS.md` | UI rules (tools, build only what is asked), the acca maths |
 | `scraper/` | `scraper/AGENTS.md` | the Scraper service: every page load on the Hub |
-| `hub/` | `hub/AGENTS.md` | the Hub: daemon, Finder CLI, escalations, AW 26's photo loop, Console, the placement engine |
+| `hub/` | `hub/AGENTS.md` | the Hub: daemon, Finder CLI, escalations, AW 26's photo loop, Console, the placement engine, the live dogs service |
 
 An agent working in a directory reads its `AGENTS.md`; Claude Code loads it through the
 directory's `CLAUDE.md`. The architecture is `docs/architecture.md`, the flow of a row is

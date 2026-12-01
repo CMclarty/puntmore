@@ -415,6 +415,38 @@ loads a page, never prices a tip (no OddsPapi request) and never places a bet.
 - `ENABLE_FINDER` (default on) switches the routes, the two jobs and the
   `finder` tool off together.
 
+## Live dogs (`app/dogslive/`, 1 Dec 2026)
+Callum's live greyhound fair prices on `me` (the main domain while `ME_HOST` is blank; the
+register, 1 Dec 2026). Render only relays: the Hub works the prices (`hub/puntmore_hub/dogslive/`)
+and posts the whole state about once a second. It never loads Betfair, never prices anything and
+stores nothing in the database.
+- **One state, in memory** (`store.LiveStore`): the newest post wins, stamped `received_at`.
+  A restart loses it; the Hub's next post refills it. One instance (the register), so one
+  process holds it.
+- **The post is `ingest`, key only** (`POST /dogs-live/state`, `ingest_router`,
+  `require_ingest_key`), not a `dogslive` key grant: the Hub's key already holds `ingest`, and
+  a new key grant needs Callum to run `python -m app.apikeys grant` on Render (the builder's
+  call). Validated whole (`schemas.DogsLiveStateIn`): a price from 1.01 to 1000, a lay never
+  under its back, each trap 1 to 6 at most once, all four groups present (each a decimal from 1
+  to 10000, or null; decimal only, Callum, 1 Dec 2026); a `priced_at` more than 120 s ahead of
+  Render's clock is a 422.
+- **The reads take the `dogslive` grant** (on each route): `GET /dogs-live/stream`,
+  Server-Sent Events (the current state at once, each new one as it arrives, `: keep-alive`
+  after 15 s), and `GET /dogs-live/state`, the same message as JSON, the page's fallback. Each
+  message carries `server_time` so the page measures age on Render's clock.
+- `ENABLE_DOGSLIVE` (default on) switches the routes and the `dogslive` tool off together.
+- **An open stream holds no database connection** (`security.require_tool_briefly`). A
+  yielding dependency (`get_db`) is held until its response ends, and a stream ends when the
+  page goes: with `require_tool`, 20 open streams took the whole pool (5 + 10) and every
+  signed-in route hung 30 s and failed (review of PR #95). The stream's guard takes its
+  session with `Depends(get_db, scope="function")`, closed when the route function returns,
+  before the first byte streams. Never put a plain `require_tool` (or any `get_db`) on a
+  streaming route. `tests/test_dogslive_stream.py` runs the real route under uvicorn with real
+  auth and a QueuePool, and fails if a stream checks out a connection.
+- TestClient cannot read a stream that never ends: `tests/test_dogslive.py` drives
+  `store.stream_events` directly, and `tests/test_dogslive_stream.py` reads the real route off
+  a socket.
+
 ## Hard rules (do not violate)
 - The provider seams MUST stay behind their interfaces (see Provider guide
   below). Never call external APIs directly from core logic.
@@ -1155,7 +1187,7 @@ a key) plus `value`, `state`, `ingest` (or `*`); `paddy` =
 6 Nov 2026) carries `accabonus` (the 2-Up feed), `cards` (the Paddy feed),
 `finder` (the Finder feed) and `ingest` (Finder's `placed | gone`); **a third
 party's** carries `accabonus` only; HubAI's on the Hub carries `ingest`, and `aw26` and
-`cards` for AW 26 (added with `grant`). `*`
+`cards` for AW 26 (added with `grant`); its `ingest` also carries the live dogs post. `*`
 includes `finder` as it includes every tool, so **a key or account issued to
 anyone but Callum never carries `*`**, only named grants. A key still holding
 a grant that no longer exists is granted nothing for it. In production run it in Render's
