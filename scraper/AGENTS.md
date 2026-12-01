@@ -227,7 +227,11 @@ prices are `scraper_prices` files that the Hub posts to Render.
   across sites (`behaviour.py`: `<site>.load_gap_s`, `load.any_gap_s`); jitter is drawn once per load. Parsers
   (`scraper/parsers/`, one module each) are written only from what the real
   pages were seen to do: `bb_saves` drives the Bookie Bashing bet builder
-  (above; a Bookie Bashing job like any Callum adds, `docs/decisions.md`); `pp_most` reads Paddy's most-corners /
+  (above; a Bookie Bashing job like any Callum adds, `docs/decisions.md`), one
+  goalkeeper at a time (Player = his team, no "Combine Players/Games"), "N or
+  more saves" for N = 1..12, a row per keeper and N with his `team` and `side`
+  (Paddy sells saves per goalkeeper and has no match total; the register,
+  1 Dec 2026); `pp_most` reads Paddy's most-corners /
   most-cards three-ways (written from the 29 Oct 2026 capture); `pp_listing`
   reads the kick-off times off a Paddy listing (written from the 12 Nov 2026
   dump; the coming week's headers, "Tomorrow" and a bare weekday, from the 19 Nov 2026 dump); `tc_reload` reads Team Casino's reload-offers dashboard (written

@@ -1,6 +1,9 @@
 """POST /api/paddy/saves-fair — fair goalkeeper-saves prices read off Bookie
 Bashing by the Scraper service (scraper/, target parser `bb_saves`), which
 writes them as price drop files; Scraper control on the Hub posts them here.
+One row is one goalkeeper's "N or more saves" (`side` home | away, `line`
+N - 0.5, 1 Dec 2026); a row with no side is the old match total, kept nowhere
+and named in `rejected`.
 
 Key-guarded rather than session-guarded, like /state: the caller is the Hub
 on Callum's PC, not a browser. It writes to a bounded, expiring in-memory store
@@ -27,9 +30,13 @@ class FairSavesIn(BaseModel):
     home: str = Field(min_length=1, max_length=80)
     away: str = Field(min_length=1, max_length=80)
     kickoff: str                       # ISO 8601; UTC if no offset
+    team: str | None = Field(default=None, max_length=80)     # the keeper's team, as BB names it
+    side: Literal["home", "away"] | None = None                # the keeper's; None: a match total
     line: float = Field(gt=0, lt=40)
-    over: float | None = Field(default=None, gt=1, lt=100)
-    under: float | None = Field(default=None, gt=1, lt=100)
+    # One keeper's 12 or more saves is a long price; one row past the bound
+    # fails the whole post (the Scraper sends nothing past 1000, MAX_FAIR).
+    over: float | None = Field(default=None, gt=1, le=1000)
+    under: float | None = Field(default=None, gt=1, le=1000)
 
 
 class SavesBatchIn(BaseModel):
@@ -43,13 +50,16 @@ def post_saves_fair(batch: SavesBatchIn):
     for p in batch.prices:
         when = _parse_time(p.kickoff)
         pair = complete(p.over, p.under)
-        if when is None:
+        if p.side is None:
+            rejected.append({"match": f"{p.home} v {p.away}", "line": p.line,
+                             "reason": "match total: no longer used"})
+        elif when is None:
             rejected.append({"match": f"{p.home} v {p.away}", "reason": "kickoff unreadable"})
         elif pair is None:
             rejected.append({"match": f"{p.home} v {p.away}", "line": p.line,
                              "reason": "no fair price, or over/under not a fair pair"})
         else:
-            kept.append(FairSaves(p.home, p.away, when, p.line, *pair))
+            kept.append(FairSaves(p.home, p.away, when, p.side, p.line, *pair, team=p.team or ""))
     store(kept)
     return {"stored": len(kept), "rejected": rejected}
 

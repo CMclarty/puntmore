@@ -844,10 +844,20 @@ Pinnacle's fair reference, joined on the same fixture id.
   (`SAVES_INGEST_KEY`, key-guarded like `/state`).
   The login stays in the Scraper's browser profile, never on Render. Fair
   prices sit in a bounded TTLCache and are joined to Paddy's saves line by
-  team similarity and day. MATCH totals only. The reader
+  team similarity and day. **PER GOALKEEPER** (the register, 1 Dec 2026):
+  Paddy sells "Goalkeeper To Make N Or More Saves" (N = 1..12) and no match
+  total, so a fair is one keeper's "N or more", stored per (home, away, day,
+  side, line), `line` = N − 0.5; `fair_for_keeper(home, away, kickoff, side)`
+  looks one up with `_fair_for`'s team and kick-off rules. A posted row with
+  no `side` is the old match total: stored nowhere, named in `rejected`
+  ("match total: no longer used"). A fair is accepted up to 1000 (a keeper's
+  12+ is long; one row past the bound would 422 the whole post). Paddy's own
+  saves prices come from Paddy's page through the Scraper, never OddsPapi
+  (which has no saves market); until that slice lands, `saves_value` still
+  looks for an OddsPapi `totals_saves` market and finds none. The reader
   (`scraper/parsers/bb_saves.py`, 26 Oct 2026) DRIVES Bookie Bashing's Bet
-  Builder — "BB Player/Team Stats" → "BB xSaves", both teams combined as
-  "Total Over Players", one typed line at a time, fair read off "Total Odds"
+  Builder — "BB Player/Team Stats" → "BB xSaves", one block with Player = one
+  team (that team's keeper), each N typed in turn, fair read off "Total Odds"
   — because BB has no saves page. Only Over is read: the builder's "Under N.5"
   means fewer than N, not the standard line. The builder lists a game only
   when some bookmaker has posted a saves line for it (the Premier League is

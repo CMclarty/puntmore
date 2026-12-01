@@ -19,12 +19,17 @@ by hand on 26 Oct 2026:
   saves line for that game - the builder has no model for it then. The Premier
   League is often empty until a day or two before kickoff.
 - "Combine Players/Games" adds a second block; its mode "Total Over Players"
-  sums the two teams: MATCH-total saves, which is what Paddy's totals_saves
-  market is (cards/saves.py prices match totals only).
+  sums the two teams: match-total saves. It is NOT used any more (1 Dec 2026):
+  Paddy Power sells saves PER GOALKEEPER ("Goalkeeper To Make N Or More
+  Saves", N = 1..12) and has no match-total saves market, so each keeper is
+  read on his own, one block with Player = his team.
 - The line input has step=1 and the builder reads the INTEGER part: for a typed
   N or N.5, Over = more than N (at least N+1), the standard Over N.5 - but
   Under = fewer than N (at most N-1), NOT the standard Under N.5. So only Over
   is read; the server completes Under as its complement (saves.complete).
+  "N or more saves" is therefore typed as N - 0.5 (integer part N - 1), the
+  half-line form the job has always typed; N = 1 is typed "0.5". Each row's
+  `line` is that N - 0.5.
 - The fair lands in the "Total Odds" field within a second, with no request:
   the model runs in the page. "Infinity" means no price.
 
@@ -38,7 +43,10 @@ parser raises rest.Rest: the runner closes the page and loads nothing until
 whichever is sooner (`python -m scraper wake bb-saves` ends a rest by hand).
 The pair is the "Games" settings every job that reads games follows (Callum,
 12 Nov 2026); this parser reads the catalogue's values, not a job's own
-`within_h` (a parser is handed its page and capture only).
+`within_h` (a parser is handed its page and capture only). On 1 Dec 2026
+Callum widened it: "It should only scrape for games in the next 72 hours"
+(`games.within_h` set to 72 that day, a live setting; the code's default is
+still 48).
 
 BB xSAVES IS NOT ALWAYS LISTED. Seen on 11 Nov 2026: at 17:57, after one data
 pull, "BB Player/Team Stats" listed 12 stats (BB xSOT ... BB xScoreOrAssist)
@@ -60,7 +68,17 @@ ORDER of a call: bring the builder up (Update Data -> Standard View, at most
 every `bb.update_every_s`); choose BB Player/Team Stats (once per data update);
 with no queue, build it from the Game(s) lists (the game list can be read
 before BB xSaves is chosen) - empty means a rest; choose BB xSaves (once per
-data update); read the queued games.
+data update); read the queued games: for each, Competition and Game(s), then
+each team in Player in turn, Over, and N = 1..12 typed one at a time.
+
+A ROW is one keeper's "N or more saves": {"home", "away", "kickoff", "team"
+(the keeper's team as the builder's Player list names it), "side" ("home" |
+"away"), "line" (N - 0.5), "over" (the fair)}. The side comes from the team's
+NAME against the game label's two teams (the builder does not list them home
+first), never from its place in the list; a list that names neither team is
+not guessed at and gives no rows. "Infinity" is no row and ends that keeper's
+ladder (a rarer count has no price either); so does a fair over MAX_FAIR,
+which Render's ingest would refuse with the whole post.
 
 PACING. Nothing here loads a page: every step is an in-page selection, so the
 Bookie Bashing load budget (sites.py) is untouched. Each call (every
@@ -72,6 +90,7 @@ only happens if this parser keeps failing, which is the right self-heal.
 Every `bb.*` number is a setting in scraper/behaviour.py ("Bookie Bashing bet
 builder"), and the window `games.*` ("Games"), read when it is used.
 """
+import math
 import re
 import time
 from datetime import datetime, timedelta
@@ -97,8 +116,11 @@ COMPETITIONS = (
     "German Bundesliga",
     "French Ligue 1",
 )
-# Match-total saves lines Paddy tends to quote. Half lines only, as everywhere.
-LINES = (3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5)
+# "Goalkeeper To Make N Or More Saves": the N Paddy Power quotes, per keeper.
+AT_LEAST = tuple(range(1, 13))
+# The longest fair sent: render/api routers/saves_ingest.py FairSavesIn takes
+# up to this, and one row past it would fail the whole post.
+MAX_FAIR = 1000.0
 READY_TIMEOUT_MS = 60_000     # the builder rendering after Update Data, per try
 
 _GAME_RE = re.compile(r"^(?P<home>.+?) v (?P<away>.+?) - (?P<time>\d{1,2}:\d{2})\s*(?P<day>[^\[]*)")
@@ -151,7 +173,8 @@ def parse_game_label(label: str, now: datetime | None = None) -> dict | None:
 
 def _field_select(page, label, nth=0):
     """The <select> in the builder field whose button is `label` (the builder's
-    "button + select" rows). nth picks the block: 0 the first, 1 the combined."""
+    "button + select" rows). nth picks the block: 0 the first, 1 a combined
+    one (look.py's steps can reach it; this job reads block 0 only)."""
     return page.locator(f"div.field:has(> div.control > button:has-text('{label}')) select").nth(nth)
 
 
@@ -328,66 +351,101 @@ def _rest(now: datetime, later: tuple[datetime, str] | None) -> Rest:
                 f"no games within {within_h} hours - next is {teams}, {when(kickoff.timestamp())}")
 
 
-def _select_block(page, block: int, comp_label: str, game_label: str) -> bool:
-    """Point one player block at the game and its team (home for block 0, away
-    for 1). False when the builder has no saves model for the game (an empty
-    Player list) or the block is not there."""
-    comp = _field_select(page, "Competition", block)
+def _select_game(page, comp_label: str, game_label: str) -> list[str]:
+    """Point the (one) player block at the game; the teams its Player select
+    lists, [] when the builder has no saves model for the game (an empty
+    Player list) or the game is not there."""
+    comp = _field_select(page, "Competition")
     if comp.count() == 0 or not _select_label(comp, comp_label):
-        return False
+        return []
     page.wait_for_timeout(400)
-    if not _select_label(_field_select(page, "Game(s)", block), game_label):
-        return False
+    if not _select_label(_field_select(page, "Game(s)"), game_label):
+        return []
     page.wait_for_timeout(600)
-    players = _field_select(page, "Player", block)
-    if len(_options(players)) < 2:
-        return False
-    players.select_option(index=block)
-    page.wait_for_timeout(300)
-    return True
+    return _options(_field_select(page, "Player"))
 
 
-def _ensure_second_block(page):
-    """"Combine Players/Games" adds the second player block, once. The button
-    only works once the first block has a team, so this follows _select_block(0)."""
-    if _field_select(page, "Player", 1).count() == 0:
-        page.get_by_text("Combine Players/Games", exact=True).first.click()
-        page.wait_for_timeout(800)
+def _norm(name: str) -> str:
+    return " ".join(name.lower().split())
 
 
-def _set_total_mode(page) -> bool:
-    """"Total Over Players" (match-total saves) and Over. The mode control is
-    only drawn while BOTH blocks are on the same game, and it resets to
-    "Each Player" whenever a block changes game - so this runs last, after
-    both blocks are set, for every game."""
-    mode = page.locator("select:has(option:text-is('Total Over Players'))").first
-    if mode.count() == 0:
-        return False
-    mode.select_option(label="Total Over Players")
+def _sides(teams: list[str], game: dict) -> dict[str, str]:
+    """Each listed team's side, by NAME against the game's home and away: the
+    same name, else one name inside the other ("Hull City" for "Hull"). A
+    team that fits neither (or both) takes the side the other one left, when
+    there are two; anything still unsure is left out, never guessed."""
+    home, away = _norm(game["home"]), _norm(game["away"])
+
+    def fits(team: str, name: str) -> bool:
+        t = _norm(team)
+        return t == name or (bool(t) and bool(name) and (t in name or name in t))
+
+    teams = [t for t in teams if t]
+    found = {}
+    for team in teams:
+        exact = [s for s, n in (("home", home), ("away", away)) if _norm(team) == n]
+        loose = [s for s, n in (("home", home), ("away", away)) if fits(team, n)]
+        sides = exact or loose
+        if len(sides) == 1:
+            found[team] = sides[0]
+    if len(teams) == 2 and len(found) == 1:
+        (known, side), = found.items()
+        other = next(t for t in teams if t != known)
+        found[other] = "away" if side == "home" else "home"
+    if sorted(found.values()) != sorted(set(found.values())):
+        return {}                           # two teams on one side: not guessed
+    return found
+
+
+def _choose_keeper(page, index: int):
+    """Player = that team, and Over on the saves field."""
+    _field_select(page, "Player").select_option(index=index)
     page.locator("div.field:has(> div.control > button:text-is('saves')) select").first.select_option(
         value="over")
     page.wait_for_timeout(300)
-    return True
+
+
+def _typed(page) -> str:
+    return page.locator("div.field:has(> div.control > button:text-is('saves')) input[type=number]").first.input_value()
+
+
+def _read_keeper(page, game: dict, team: str, side: str) -> list[dict]:
+    """One keeper's ladder, N = AT_LEAST, typed as N - 0.5. Before each line
+    the value showing is the one to move away from, unless the box already
+    holds that line (then what shows is already this keeper's)."""
+    rows = []
+    for n in AT_LEAST:
+        line = n - 0.5
+        previous = None if _typed(page) == f"{line:g}" else _total_odds(page)
+        _type_line(page, line)
+        fair = _read_total(page, previous)
+        if fair is None:
+            # Not settled, or "Infinity" both before and after typing.
+            shows = _total_odds(page)
+            if shows is not None and not math.isfinite(shows):
+                break
+            continue
+        if not math.isfinite(fair) or fair > MAX_FAIR:
+            break                           # no price at N: none at N + 1 either
+        rows.append({**game, "team": team, "side": side, "line": line, "over": round(fair, 3)})
+    return rows
 
 
 def _read_game(page, comp_label: str, game_label: str, now: datetime) -> list[dict]:
-    """Both blocks on this game, one team each, then every line. [] when the
-    builder has no saves model for the game (empty Player list)."""
+    """The block on this game, then each team's keeper in turn, every N. []
+    when the builder has no saves model for the game (empty Player list) or
+    its teams cannot be told apart by name."""
     game = parse_game_label(game_label, now)
     if game is None:
         return []
-    if not _select_block(page, 0, comp_label, game_label):
-        return []
-    _ensure_second_block(page)
-    if not _select_block(page, 1, comp_label, game_label) or not _set_total_mode(page):
-        return []
-    rows, previous = [], None
-    for line in LINES:
-        _type_line(page, line)
-        fair = _read_total(page, previous)
-        previous = fair
-        if fair is not None:
-            rows.append({**game, "line": line, "over": round(fair, 3)})
+    teams = _select_game(page, comp_label, game_label)
+    sides = _sides(teams, game)
+    rows = []
+    for index, team in enumerate(teams):        # the select's own order
+        if team not in sides:
+            continue
+        _choose_keeper(page, index)
+        rows.extend(_read_keeper(page, game, team, sides[team]))
     return rows
 
 
