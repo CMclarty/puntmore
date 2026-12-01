@@ -38,13 +38,24 @@ def test_group_rows_are_not_games():
 
 
 # A field is "button + select", as the builder draws them. Two blocks after
-# "Combine Players/Games". Total Odds = a toy model of the chosen line.
+# "Combine Players/Games". Total Odds = a toy model of the chosen line, read as
+# the builder reads it (the docstring): the INTEGER part M of what is typed,
+# Over = at least M+1 saves, so typing 2.5 or 2 prices "3 or more". One block:
+# that team's keeper, Over at 1 + n * slope for "n or more" (SLOPE[team], else a
+# slope from the team's name, so no two teams price alike), Under at
+# 1 + 1 / (n * slope); "Infinity" past MAXN[team], at an n in NOPRICE[team],
+# and at an n in FLAKY[team] for as many times as it says (a line typed and
+# left: its "change"); two blocks in "Total Over Players": the sum. The
+# Over/Under select starts on UNDER: the job must choose Over. LATE (ms): the
+# price of a change lands that long after it and the old one shows until then,
+# as a slow builder would (0: at once).
 # Knobs, set through page.evaluate before the first call: GAMES and PLAYERS
 # (the games listed, labelled relative to the test's `now`), XSAVES_AFTER (the
 # Update Data click from which BB xSaves is in the stats list, as on 11 Nov
-# 2026 when one data pull brought it and another did not). It records
-# UPDATES (Update Data clicks), VISITED (games chosen) and SUB_SET (a stat
-# chosen in the stats list).
+# 2026 when one data pull brought it and another did not), SLOPE, MAXN,
+# NOPRICE, FLAKY and LATE. It records UPDATES (Update Data clicks), VISITED
+# (games chosen), SUB_SET (a stat chosen in the stats list), CHOSEN (teams
+# chosen in a Player select) and LOOKED ([team, n] for every line typed).
 FAKE = """<html><body>
 <button id=upd>Update Data</button>
 <div id=app style="display:none">
@@ -53,13 +64,14 @@ FAKE = """<html><body>
 <select id=sub></select>
 <div id=blocks></div>
 <button id=combine>Combine Players/Games</button>
-<div class=field><div class=control><select><option value=over>Over</option><option value=under>Under</option></select></div>
+<div class=field><div class=control><select id=ou><option value=over>Over</option><option value=under selected>Under</option></select></div>
 <div class=control><input type=number step=1 id=line></div><div class=control><button>saves</button></div></div>
 <span id=modebox></span>
 <div class=field><div class=control><button>Total Odds</button></div><div class=control><button id=total>Infinity</button></div></div>
 </div>
 <script>
-var UPDATES = 0, XSAVES_AFTER = 1, VISITED = [], SUB_SET = null;
+var UPDATES = 0, XSAVES_AFTER = 1, VISITED = [], SUB_SET = null, CHOSEN = [], LOOKED = [];
+var SLOPE = {}, MAXN = {}, NOPRICE = {}, FLAKY = {}, LATE = 0, FLAKY_NOW = false;
 const STATS = ["BB xSOT", "BB xShots", "BB xAssists", "BB xTackles", "BB xFouls", "BB xFouls Won",
                "BB xOffsides", "BB xThrow Ins", "BB xPenalties Awarded", "BB xPenalties Scored",
                "BB Player xCards", "BB xScoreOrAssist"];
@@ -77,9 +89,21 @@ function block(i) {
   const comp = d.querySelector('.comp'), game = d.querySelector('.game'), player = d.querySelector('.player');
   comp.onchange = () => { game.innerHTML = (GAMES[comp.value] || []).map(g => '<option>' + g + '</option>').join(''); game.onchange(); };
   game.onchange = () => { if (game.value) VISITED.push(game.value); player.innerHTML = (PLAYERS[game.value] || []).map(p => '<option>' + p + '</option>').join(''); recalc(); };
-  player.onchange = recalc;
+  player.onchange = () => { CHOSEN.push(player.value); recalc(); };
   document.getElementById('blocks').appendChild(d);
 }
+function slope(p) {
+  return p in SLOPE ? SLOPE[p] : 0.2 + ([...p].reduce((a, c) => a + c.charCodeAt(0), 0) % 17) / 40;
+}
+function priceOf(p, n) {
+  if (n > (p in MAXN ? MAXN[p] : 99) || (NOPRICE[p] || []).includes(n) || FLAKY_NOW) return Infinity;
+  return document.getElementById('ou').value === 'over' ? n * slope(p) : 1 / (n * slope(p));
+}
+function show(text) {
+  const box = document.getElementById('total');
+  if (LATE) setTimeout(() => { box.textContent = text; }, LATE); else box.textContent = text;
+}
+function lineN() { return Math.floor(parseFloat(document.getElementById('line').value)) + 1; }
 function recalc() {
   const blocks = [...document.querySelectorAll('.block')];
   const players = blocks.map(b => b.querySelector('.player').value).filter(Boolean);
@@ -87,8 +111,10 @@ function recalc() {
   const modeSel = document.getElementById('mode');
   const mode = modeSel ? modeSel.value : 'Each Player';
   const ok = players.length === blocks.length && players.length > 0 && !isNaN(line);
-  const total = mode === 'Total Over Players' ? players.length : 1;
-  document.getElementById('total').textContent = ok ? (1 + line * 0.3 / total).toFixed(2) : 'Infinity';
+  const n = lineN();                              // Over = more than the integer part
+  const counted = mode === 'Total Over Players' ? players : players.slice(0, 1);
+  const price = 1 + counted.map(p => priceOf(p, n)).reduce((a, b) => a + b, 0);
+  show(ok && isFinite(price) ? price.toFixed(2) : 'Infinity');
 }
 document.getElementById('upd').onclick = () => {
   UPDATES += 1;
@@ -109,7 +135,16 @@ document.getElementById('combine').onclick = () => {
   document.getElementById('modebox').innerHTML = '<select id=mode><option>Each Player</option><option>Total Over Players</option></select>';
   document.getElementById('mode').onchange = recalc;
 };
-document.getElementById('line').oninput = recalc;
+document.getElementById('line').oninput = () => { FLAKY_NOW = false; recalc(); };
+document.getElementById('line').onchange = () => {
+  const p = document.querySelector('.block .player').value, n = lineN();
+  LOOKED.push([p, n]);
+  const f = FLAKY[p] || {};
+  FLAKY_NOW = f[n] > 0;
+  if (FLAKY_NOW) f[n] -= 1;
+  recalc();
+};
+document.getElementById('ou').onchange = recalc;
 </script></body></html>"""
 
 
@@ -144,28 +179,193 @@ def page():
         browser.close()
 
 
-def test_drives_the_builder_and_reads_match_total_fairs(page, monkeypatch):
+def _knobs(page, **knobs):
+    """SLOPE, MAXN, NOPRICE, FLAKY, LATE (lower-case keywords) on the fake."""
+    for name, value in knobs.items():
+        page.evaluate(f"v => {{ {name.upper()} = v; }}", value)
+
+
+def _looked(page, team: str) -> list[int]:
+    """The n of every ladder line typed for `team` (the 1 of a move-off left out)."""
+    return [n for t, n in page.evaluate("LOOKED") if t == team and n != 1]
+
+
+def test_drives_the_builder_and_reads_each_keepers_fairs(page, monkeypatch):
+    """One block, Player = one team, Over: that keeper's "N or more saves",
+    typed as N - 0.5 (the builder reads the integer part, Over = at least N).
+    No "Combine Players/Games", no match total."""
     monkeypatch.setattr(mod, "COMPETITIONS", ("English Football League Cup", "English Premier League"))
-    monkeypatch.setattr(mod, "LINES", (3.5, 4.5))
+    monkeypatch.setattr(mod, "AT_LEAST", (3, 4))
+    _knobs(page, slope={"Bradford": 0.3, "Peterborough": 0.5, "Arsenal": 0.2, "Fleetwood Town": 0.7})
     cap = _Capture()
     rows = mod.bb_saves(page, cap)
     assert cap.last_activity > 0
-    by = {(r["home"], r["line"]): r for r in rows}
-    # Two teams combined, "Total Over Players": the toy model halves the slope.
-    assert by[("Bradford", 3.5)]["over"] == pytest.approx(1 + 3.5 * 0.3 / 2, abs=0.01)
-    assert by[("Bradford", 4.5)]["over"] == pytest.approx(1 + 4.5 * 0.3 / 2, abs=0.01)
-    assert by[("Fleetwood Town", 3.5)]["away"] == "Arsenal"
+    by = {(r["team"], r["line"]): r for r in rows}
+    assert by[("Bradford", 2.5)] == {"home": "Bradford", "away": "Peterborough",
+                                     "kickoff": "2026-10-27T19:45:00Z", "team": "Bradford",
+                                     "side": "home", "line": 2.5, "over": 1.9}
+    assert by[("Bradford", 3.5)]["over"] == pytest.approx(2.2)            # 4 or more
+    assert by[("Peterborough", 2.5)]["side"] == "away"
+    assert by[("Peterborough", 2.5)]["over"] == pytest.approx(2.5)
+    assert by[("Peterborough", 3.5)]["over"] == pytest.approx(3.0)
+    # The builder lists Arsenal first for Fleetwood Town v Arsenal: the side
+    # comes from the team's name, never from its place in the list.
+    assert by[("Arsenal", 2.5)]["side"] == "away" and by[("Arsenal", 2.5)]["home"] == "Fleetwood Town"
+    assert by[("Arsenal", 2.5)]["over"] == pytest.approx(1.6)
+    assert by[("Fleetwood Town", 3.5)]["side"] == "home"
+    assert by[("Fleetwood Town", 3.5)]["over"] == pytest.approx(3.8)
     assert all(r["kickoff"].endswith("Z") for r in rows)
+    assert page.evaluate("document.querySelectorAll('.block').length") == 1   # never combined
     # Everton v Leeds has no saves model (empty Player list): no rows, no error.
     assert not any(r["home"] == "Everton" for r in rows)
     # Chelsea v Man Utd (31 Oct) is more than 48 hours off: never chosen.
     assert not any(r["home"] == "Chelsea" for r in rows)
     assert not [g for g in page.evaluate("VISITED") if g.startswith("Chelsea")]
-    assert len(rows) == 4
+    assert len(rows) == 8                                 # 2 games x 2 keepers x 2 lines
     # The pass is complete; the next call starts a new one without re-updating.
     assert mod._STATE[id(page)]["queue"] == []
     rows2 = mod.bb_saves(page, cap)
-    assert len(rows2) == 4
+    assert sorted(rows2, key=str) == sorted(rows, key=str)
+
+
+def test_the_ladder_is_what_paddy_sells():
+    """GOALKEEPER_TO_MAKE_3..10_OR_MORE_SAVES on Paddy's page (26 Nov 2026)."""
+    assert tuple(mod.AT_LEAST) == tuple(range(3, 11))
+
+
+_TWO_SOON = {"English Premier League (2/2)": ["all (2) - 19:45 tomorrow", "Bradford v Hull - 19:45 tomorrow",
+                                              "Leeds v Wolves - 20:00 tomorrow"]}
+_TWO_SOON_PLAYERS = {"Bradford v Hull - 19:45 tomorrow": ["Bradford", "Hull"],
+                     "Leeds v Wolves - 20:00 tomorrow": ["Leeds", "Wolves"]}
+_SLOPES = {"Bradford": 0.3, "Hull": 0.5, "Leeds": 0.7, "Wolves": 0.9}
+
+
+@pytest.mark.parametrize("ladder", [(3,), (3, 4)])
+def test_a_price_that_lands_late_is_never_read_off_the_last_keeper(page, monkeypatch, tmp_path, ladder):
+    """The builder shows the old price until the new one lands (600 ms here).
+    Each row is its own keeper's, after a keeper switch, a game switch, and
+    when the box already holds the line to type (a one-line ladder). Read
+    every 50 ms (bb.settle_s), so a price that shows for a moment between
+    two changes - the new keeper at the old line - is seen, as it can be."""
+    _only_epl(monkeypatch)
+    monkeypatch.setattr(mod, "AT_LEAST", ladder)
+    _games(page, _TWO_SOON, _TWO_SOON_PLAYERS)
+    _knobs(page, slope=_SLOPES, late=600)
+    behaviour.set_(tmp_path, "bb.settle_s", 0.05)
+    behaviour.load(tmp_path)
+    try:
+        rows = mod.bb_saves(page, _Capture())
+    finally:
+        behaviour.load(tmp_path / "none")
+    got = {(r["team"], r["line"]): r["over"] for r in rows}
+    assert got == {(team, n - 0.5): pytest.approx(1 + n * s) for team, s in _SLOPES.items() for n in ladder}
+
+
+def test_one_unpriced_n_is_skipped_and_the_ladder_goes_on(page, monkeypatch):
+    _only_epl(monkeypatch)
+    monkeypatch.setattr(mod, "AT_LEAST", (3, 4, 5, 6))
+    _games(page, _SOON, _SOON_PLAYERS)
+    _knobs(page, noprice={"Bradford": [4]})
+    rows = mod.bb_saves(page, _Capture())
+    assert sorted(r["line"] for r in rows if r["team"] == "Bradford") == [2.5, 4.5, 5.5]
+    assert _looked(page, "Bradford") == [3, 4, 4, 5, 6]          # 4 typed twice, then on
+
+
+def test_an_infinity_that_clears_on_a_second_typing_is_read(page, monkeypatch):
+    _only_epl(monkeypatch)
+    monkeypatch.setattr(mod, "AT_LEAST", (3, 4, 5))
+    _games(page, _SOON, _SOON_PLAYERS)
+    _knobs(page, slope={"Bradford": 0.3}, flaky={"Bradford": {"4": 1}})
+    rows = mod.bb_saves(page, _Capture())
+    assert {r["line"]: r["over"] for r in rows if r["team"] == "Bradford"} == {
+        2.5: pytest.approx(1.9), 3.5: pytest.approx(2.2), 4.5: pytest.approx(2.5)}
+
+
+def test_no_price_from_some_n_up_ends_that_keepers_ladder_after_two(page, monkeypatch):
+    _only_epl(monkeypatch)
+    monkeypatch.setattr(mod, "AT_LEAST", (3, 4, 5, 6, 7, 8))
+    _games(page, _SOON, _SOON_PLAYERS)
+    _knobs(page, maxn={"Bradford": 4})                    # 5 or more: "Infinity"
+    rows = mod.bb_saves(page, _Capture())
+    assert sorted(r["line"] for r in rows if r["team"] == "Bradford") == [2.5, 3.5]
+    assert _looked(page, "Bradford") == [3, 4, 5, 5, 6, 6]       # each tried twice; 7 and 8 never
+    assert len([r for r in rows if r["team"] == "Hull"]) == 6
+
+
+def test_a_fair_past_what_render_takes_is_no_row(page, monkeypatch):
+    """Render's FairSavesIn takes a fair up to MAX_FAIR; a longer one would
+    fail the whole post, so it is not sent."""
+    _only_epl(monkeypatch)
+    monkeypatch.setattr(mod, "AT_LEAST", (3, 4, 5, 6))
+    _games(page, _SOON, _SOON_PLAYERS)
+    _knobs(page, slope={"Bradford": 300})                 # 901, then 1201, 1501
+    rows = mod.bb_saves(page, _Capture())
+    assert [(r["line"], r["over"]) for r in rows if r["team"] == "Bradford"] == [(2.5, 901.0)]
+    assert len([r for r in rows if r["team"] == "Hull"]) == 4
+
+
+def test_a_team_named_more_fully_in_the_player_list_still_gets_its_side(page, monkeypatch):
+    _only_epl(monkeypatch)
+    game = "Bradford v Hull - 19:45 tomorrow"
+    _games(page, _SOON, {game: ["Hull City", "Bradford"]})
+    rows = mod.bb_saves(page, _Capture())
+    assert sorted((r["team"], r["side"]) for r in rows) == [("Bradford", "home"), ("Hull City", "away")]
+
+
+def test_a_player_list_that_names_neither_team_is_not_guessed(page, monkeypatch):
+    _only_epl(monkeypatch)
+    game = "Bradford v Hull - 19:45 tomorrow"
+    _games(page, _SOON, {game: ["Leeds", "Wolves"]})
+    assert mod.bb_saves(page, _Capture()) == []
+    assert page.evaluate("CHOSEN") == []
+
+
+# --- whose keeper is whose (_sides) ---------------------------------------------
+def _g(home, away):
+    return {"home": home, "away": away, "kickoff": "2026-10-27T19:45:00Z"}
+
+
+def test_sides_manchester_city_v_manchester_united():
+    game = _g("Manchester City", "Manchester United")
+    assert mod._sides(["Manchester United", "Manchester City"], game) == {
+        "Manchester United": "away", "Manchester City": "home"}
+
+
+def test_sides_real_madrid_v_real_sociedad():
+    game = _g("Real Madrid", "Real Sociedad")
+    assert mod._sides(["Real Sociedad", "Real Madrid"], game) == {
+        "Real Sociedad": "away", "Real Madrid": "home"}
+
+
+def test_sides_a_name_inside_the_other_teams_name():
+    """"Inter" is inside "Inter Miami": the exact name wins over containment."""
+    assert mod._sides(["Inter Miami", "Inter"], _g("Inter", "Inter Miami")) == {
+        "Inter Miami": "away", "Inter": "home"}
+    assert mod._sides(["Hull City", "Bradford"], _g("Bradford", "Hull")) == {
+        "Hull City": "away", "Bradford": "home"}
+
+
+def test_sides_a_stale_list_from_the_game_before_is_not_used():
+    """Leeds v Hull, then Hull v Wolves with the Player list not yet redrawn:
+    "Hull" fits, and the complement would make "Leeds" Wolves' keeper."""
+    before = (_g("Leeds", "Hull"), ["Leeds", "Hull"])
+    assert mod._sides(["Leeds", "Hull"], _g("Hull", "Wolves"), before) == {}
+    # The same two teams again (a replay): the same list is this game's.
+    assert mod._sides(["Leeds", "Hull"], _g("Hull", "Leeds"), before) == {"Leeds": "away", "Hull": "home"}
+    # A new list is this game's, and the complement applies.
+    assert mod._sides(["Hull City", "Wolverhampton"], _g("Hull", "Wolves"), before) == {
+        "Hull City": "home", "Wolverhampton": "away"}
+
+
+def test_a_stale_player_list_gives_no_rows_for_that_game(page, monkeypatch):
+    """Hull v Wolves after Leeds v Hull, its Player list still Leeds v Hull's:
+    no rows for it this pass, rather than Leeds' keeper as Wolves'."""
+    _only_epl(monkeypatch)
+    games = ["all (2) - 19:45 tomorrow", "Leeds v Hull - 19:45 tomorrow", "Hull v Wolves - 20:00 tomorrow"]
+    _games(page, {"English Premier League (2/2)": games},
+           {games[1]: ["Leeds", "Hull"], games[2]: ["Leeds", "Hull"]})
+    rows = mod.bb_saves(page, _Capture())
+    assert {(r["home"], r["team"]) for r in rows} == {("Leeds", "Leeds"), ("Leeds", "Hull")}
 
 
 def test_a_builder_that_never_renders_raises(page, monkeypatch):
@@ -182,9 +382,14 @@ def _games(page, games: dict, players: dict | None = None, xsaves_after: int = 1
                   [games, players or {}, xsaves_after])
 
 
+def _teams(label: str) -> list[str]:
+    """The Player list for a game label: its two teams, as the builder lists them."""
+    return label.split(" - ")[0].split(" v ")
+
+
 def _only_epl(monkeypatch):
     monkeypatch.setattr(mod, "COMPETITIONS", ("English Premier League",))
-    monkeypatch.setattr(mod, "LINES", (3.5,))
+    monkeypatch.setattr(mod, "AT_LEAST", (3,))
 
 
 def test_only_games_kicking_off_within_48_hours_are_read(page, monkeypatch):
@@ -195,7 +400,7 @@ def test_only_games_kicking_off_within_48_hours_are_read(page, monkeypatch):
              "Leeds v Hull - 16:30 28th",               # 47.5 h
              "Bath v Wells - 17:30 28th"]               # 48.5 h
     _games(page, {"English Premier League (4/4)": games},
-           {g: ["H", "A"] for g in games if " v " in g})
+           {g: _teams(g) for g in games if " v " in g})
     rows = mod.bb_saves(page, _Capture())
     assert sorted({r["home"] for r in rows}) == ["Leeds", "Paris"]
     visited = set(page.evaluate("VISITED"))
@@ -210,7 +415,7 @@ def test_the_window_is_the_games_setting(page, monkeypatch, tmp_path, within_h, 
     _only_epl(monkeypatch)
     games = ["all (4) - 16:00", "Spurs v Wolves - 16:00", "Paris v Lyon - 19:30",
              "Leeds v Hull - 16:30 28th", "Bath v Wells - 17:30 28th"]
-    _games(page, {"English Premier League (4/4)": games}, {g: ["H", "A"] for g in games if " v " in g})
+    _games(page, {"English Premier League (4/4)": games}, {g: _teams(g) for g in games if " v " in g})
     behaviour.set_(tmp_path, "games.within_h", within_h)
     behaviour.load(tmp_path)
     try:
@@ -285,7 +490,8 @@ def test_xsaves_that_comes_with_the_second_pull_is_read(page, monkeypatch):
     with pytest.raises(mod.BuilderNotReady):
         mod.bb_saves(page, _Capture())
     rows = mod.bb_saves(page, _Capture())
-    assert [(r["home"], r["line"]) for r in rows] == [("Bradford", 3.5)]
+    assert [(r["team"], r["side"], r["line"]) for r in rows] == [("Bradford", "home", 2.5),
+                                                                 ("Hull", "away", 2.5)]
     assert page.evaluate("SUB_SET") == "BB xSaves"
     assert mod._XSAVES["pulls"] == 0                      # found: the count starts again
 
@@ -363,7 +569,7 @@ def test_across_a_clock_change_a_game_47_and_a_half_hours_ahead_is_read(page, mo
     games = ["all (1) - 12:30 30th", "Leeds v Hull - 12:30 30th"]    # 11:30 UTC Mon: 47.5 h
     _games(page, {"English Premier League (1/1)": games}, {games[1]: ["Leeds", "Hull"]})
     rows = mod.bb_saves(page, _Capture())
-    assert [r["home"] for r in rows] == ["Leeds"]
+    assert sorted(r["team"] for r in rows) == ["Hull", "Leeds"]
 
 
 def test_across_a_clock_change_a_game_48_and_a_half_hours_ahead_rests_half_an_hour(page, monkeypatch):
@@ -382,9 +588,9 @@ def test_a_game_at_now_is_out_and_one_exactly_48_hours_ahead_is_in(page, monkeyp
     games = ["all (2) - 17:00",
              "Spurs v Wolves - 17:00",                  # kicks off now
              "Leeds v Hull - 17:00 28th"]               # exactly now + 48 h
-    _games(page, {"English Premier League (2/2)": games}, {g: ["H", "A"] for g in games[1:]})
+    _games(page, {"English Premier League (2/2)": games}, {g: _teams(g) for g in games[1:]})
     rows = mod.bb_saves(page, _Capture())
-    assert [r["home"] for r in rows] == ["Leeds"]
+    assert sorted(r["team"] for r in rows) == ["Hull", "Leeds"]
     assert not [g for g in page.evaluate("VISITED") if g.startswith("Spurs")]
 
 
@@ -395,4 +601,4 @@ def test_an_ordinal_that_rolls_into_next_month_is_within_the_window(page, monkey
     games = ["all (1) - 12:30 1st", "Leeds v Hull - 12:30 1st"]      # 1 Dec: 24.5 h
     _games(page, {"English Premier League (1/1)": games}, {games[1]: ["Leeds", "Hull"]})
     rows = mod.bb_saves(page, _Capture())
-    assert [(r["home"], r["kickoff"]) for r in rows] == [("Leeds", "2026-12-01T12:30:00Z")]
+    assert {(r["home"], r["kickoff"]) for r in rows} == {("Leeds", "2026-12-01T12:30:00Z")}

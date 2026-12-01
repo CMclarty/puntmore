@@ -10,7 +10,7 @@ change, not a bug fix, and needs a line in the register.
 | # | Stage | Record produced | Owner, where it lives | Id | Status words |
 |---|---|---|---|---|---|
 | 1 | A page is loaded | nothing durable: a page load, counted against the site's budget | Scraper service, `guard.sqlite3` | — | per target: `running`, `paused`, `blocked`, `retired`, `finished` (past its `until`) (`status.json`) |
-| 2 | A parser reads rows | **prices** (raw rows the Paddy board turns into value bets: Paddy Power's lines off a Paddy page, and the fair saves prices read from Bookie Bashing, `bb-saves`) or **tips** (an external source's bets): event, market, selection, optional advised price, stake units, tip time, expiry, origin. A tipster's email is parsed the same way on the Hub (`hub/puntmore_hub/mail.py`, one parser per tipster in `tipsters/`) | Scraper service, `latest/<target>.json`; an email: the Hub, in memory (the message recorded in `mail_seen`) | **`tip_id`**, minted here: sha1 of source, normalised event, market, selection, day (`scraper/ids.py` = `hub/puntmore_hub/ids.py`) | — |
+| 2 | A parser reads rows | **prices** (raw rows the Paddy board turns into value bets: Paddy Power's lines off a Paddy page, and the fair saves prices read from Bookie Bashing, one goalkeeper's "N or more" per row, `bb-saves`) or **tips** (an external source's bets): event, market, selection, optional advised price, stake units, tip time, expiry, origin. A tipster's email is parsed the same way on the Hub (`hub/puntmore_hub/mail.py`, one parser per tipster in `tipsters/`) | Scraper service, `latest/<target>.json`; an email: the Hub, in memory (the message recorded in `mail_seen`) | **`tip_id`**, minted here: sha1 of source, normalised event, market, selection, day (`scraper/ids.py` = `hub/puntmore_hub/ids.py`) | — |
 | 3 | Rows leave the Scraper service | a **drop file** per run under `<data>/hub/tips/` (`scraper_tips`), problems as **event** files under `<data>/hub/events/` (`scraper_event`), and Paddy's **prices** as `scraper_prices` files under `<data>/hub/prices/`, one per parse of a price target's tab: `hub/PROTOCOL.md`. The Scraper service sends nothing to Render | Scraper service writes; the Hub reads and moves each file to `done/` (prices: `done/prices/`) | `tip_id` on every row; `msg_id` per file | event kinds: `unhealthy_source`, `blocked_source` |
 | 4 | Scraper control takes them in | a **tip** row in the Hub store, deduplicated on `tip_id` (`inbox.ingest_rows`, the one storage path, also for an email's rows); an event becomes an **escalation** for HubAI; prices: posted to Render as `{"prices": rows}` on the file's route (`inbox.post_prices`), oldest first, within about 10 s of the drop; a file older than 15 min is moved aside unsent; each handled file goes to `done/prices/` | the Hub daemon (`hub/puntmore_hub/inbox.py`, `mail.py`), `hub.sqlite` (`tips`, `escalations`); prices: Render's Paddy store (`/api/paddy/*`) and the 2-Up tracker snapshot (`/api/2up/bb`) | `tip_id` | escalation: open, resolved |
 | 5 | HubAI judges the tip | a **tip on Finder**: the tip's event, market, selection, the price and fair price it quotes, origin, advised stake, a one-line reason and a verdict, posted by `puntmore finder post` to `POST /api/finder/rows`; the tip is marked in `finder_posted` with the status Render stored. `puntmore finder skip` marks a tip HubAI cannot post | HubAI (`hub/puntmore_hub/finder.py`); Callum asked on Telegram when HubAI is unsure | `tip_id` | `asked`, `offered`, `rejected` |
@@ -38,8 +38,9 @@ in UTC, turned from the terminal's printed London time on the Hub (`aw26.py`).
 Each leg's fair comes from Paddy's board as it stood at the slip's printed time
 (`GET /api/paddy/board-at`, kept by the Paddy sweep in `paddy_lines` for 14 days after
 kick-off, `render/api/app/cards/history.py`); a leg not on it is neutral. Paddy's board
-prices saves as a match total only, so a per-goalkeeper saves leg is recorded with an assumed
-fair.
+carries a goalkeeper's saves line ("Brentford keeper 4+ saves") only where both Paddy's
+price and Bookie Bashing's fair for that keeper and N had arrived (`cards/saves.py`); a
+saves leg not on it is recorded with an assumed fair.
 
 ## The four rules
 
@@ -85,12 +86,24 @@ fair.
      `GET /api/paddy/feed` with `market` `most_corners` or `most_cards` (its `odds` is Paddy's
      price) proves the price arrived. A fair-only entry in the match's `fairs` does not: it shows
      whenever no outcome clears the minimum edge, whether or not the price arrived
-     (`cards/most.py::most_value`, `cards/feed.py::build_feed`). `/api/paddy/saves-fair`: the
-     feed cannot prove it. These rows are Bookie Bashing's fairs; they never make a most-corners
-     or most-cards row, and a saves Over/Under bet shows only when Paddy quotes that line and
-     its edge clears the minimum (`cards/saves.py::saves_value`). The proof is the 2xx in the
-     daemon's journal ("sent N row(s), Render answered …"); a file in `done/prices/` was handled,
-     and the journal says how.
+     (`cards/most.py::most_value`, `cards/feed.py::build_feed`). Paddy's goalkeeper saves
+     prices ride in the same posts (`market` `keeper_saves`); one that fails validation, or
+     whose `team` is not its `side`, is named in `rejected`, as is a row of any other market.
+     `/api/paddy/saves-fair`: Bookie Bashing's fairs, one goalkeeper's line each (a row with no
+     `side`, the old match total, is answered in `rejected`, "match total: no longer used", and
+     so is one whose `team` is not its `side`). A saves bet on the feed (`market` `saves`, pick
+     "Brentford keeper 4+ saves", `odds` Paddy's, `fair` Bookie Bashing's) proves both halves
+     arrived, are fresh (Paddy's under 15 minutes old, the fair under 2 hours) and joined;
+     there is no fair-only saves entry, so no bet does not say which half is missing.
+     `GET /api/paddy/diagnostics` → `saves` does: each store's size and the age of its oldest
+     and newest entry, then the Paddy sweep's last pass: entries skipped as stale, `matched`
+     (a Paddy price joined to a sweep fixture), `paired` (with a fair for that keeper at that
+     line), `outside_odds_limits` (Paddy's price below 1.1 or above 10: stored, never
+     shown), `implausible` (an edge above +100%, taken for a misread), `rows`, `value_rows`
+     and up to five `unmatched` games, usually a team name spelt differently or a derby
+     posted the wrong way round (`cards/saves.py`). The proof of
+     a post is the 2xx in the daemon's journal ("sent N row(s), Render answered …"); a file in
+     `done/prices/` was handled, and the journal says how.
 - **What one Scraper job did (paused, failed, delivered, went quiet):** its own log,
   `<scraper data>/logs/<name>.log`: `python -m scraper targets log NAME`, or the newest lines on
   its tile in the Console's Scraper tab.

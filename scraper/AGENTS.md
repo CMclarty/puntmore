@@ -231,7 +231,13 @@ prices are `scraper_prices` files that the Hub posts to Render.
   across sites (`behaviour.py`: `<site>.load_gap_s`, `load.any_gap_s`); jitter is drawn once per load. Parsers
   (`scraper/parsers/`, one module each) are written only from what the real
   pages were seen to do: `bb_saves` drives the Bookie Bashing bet builder
-  (above; a Bookie Bashing job like any Callum adds, `docs/decisions.md`); `pp_most` reads Paddy's most-corners /
+  (above; a Bookie Bashing job like any Callum adds, `docs/decisions.md`), one
+  goalkeeper at a time (Player = his team, no "Combine Players/Games"), "N or
+  more saves" for N = 3..10 (what Paddy's page offered on 26 Nov 2026), a row
+  per keeper and N with his `team` and `side`
+  (Paddy sells saves per goalkeeper and has no match total; the register,
+  1 Dec 2026; what the docstring lists as unseen on the real builder is to be
+  checked live before a row is trusted); `pp_most` reads Paddy's most-corners /
   most-cards three-ways (written from the 29 Oct 2026 capture) and, off the
   same pages with no further load or click, Paddy's goalkeeper saves
   (`keeper_saves`, one row per keeper per N saves, full match only; written
@@ -252,7 +258,8 @@ prices are `scraper_prices` files that the Hub posts to Render.
   (`fetched.py`) plus its interval, never sooner than `fetch.retry_s` after
   its last load (`Runner._fetch_due`); its window opening, `wake`, being
   added, enabled or changed run it at once; a fetch load that signs in gets
-  one load at once, then `fetch.retry_s`. Every job that reads games reads only those kicking off within 48
-  hours (`games.within_h`, or a job's own `within_h`; 0 is no limit): with
+  one load at once, then `fetch.retry_s`. Every job that reads games reads only those kicking off within
+  `games.within_h` hours (or a job's own `within_h`; 0 is no limit; the code's
+  default 48, the live setting 72 since 1 Dec 2026, the register): with
   none that near it rests (`rest.py`; Callum, 11 and 12 Nov 2026). A request
   (`ask.py`) is not a job: it may read games further out (Callum, 26 Nov 2026).

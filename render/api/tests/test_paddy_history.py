@@ -89,7 +89,7 @@ def test_the_sweep_keeps_every_line_it_prices_down_to_the_floor(monkeypatch):
     from app.cards import feed
     seen = {}
 
-    def price(events, min_edge, book=None):
+    def price(events, min_edge, book=None, **_):
         seen["floor"] = min_edge
         return [row(), row(line=9.5, odds=1.40, fair=1.90)]      # the second far below fair
 

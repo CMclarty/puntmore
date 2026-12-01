@@ -1,8 +1,7 @@
 """The Paddy (cards & corners) value feed — importable without FastAPI.
 
-Moved out of routers/cards.py (Oct 2026) so the router, /state, the scheduler,
-and the cross-tool value feed (app/value/) all call one
-implementation. Same behaviour as before the move.
+Moved out of routers/cards.py (Oct 2026) so the router, /state, the scheduler
+and the cross-tool value feed (app/value/) all call one implementation.
 """
 from ..schemas import CardFeedItem, CardFeedBet, CardFeedFair
 from .laddered import compute_laddered_value
@@ -11,22 +10,29 @@ from .oddspapi import BOOK_LABELS, PADDY_POWER
 from .saves import saves_value
 
 
-def price_events(events, min_edge, book=PADDY_POWER):
-    """Value rows from joined events: every line `book` (Paddy Power, or
-    William Hill for Hills) quotes, priced off Pinnacle's fitted ladder (or the
-    team split, or Pinnacle's own rung where nothing fits — cards/laddered.py).
-    One entry point so the router, the feed and the scheduler cannot diverge."""
+def price_events(events, min_edge, book=PADDY_POWER, sweep=False):
+    """Value rows from joined events, for `book` (Paddy Power, or William Hill
+    for Hills). One entry point, so the router, the feed and the scheduler
+    cannot diverge.
+
+    - Every line the book quotes, priced off Pinnacle's fitted ladder, the
+      team split, or Pinnacle's own rung where nothing fits (cards/laddered.py).
+    - Paddy Power only, since the Scraper reads paddypower.com and its prices
+      must never sit on another book: "most corners / cards" (Paddy's price
+      from the Scraper, the fair from the team split, cards/most.py) and
+      goalkeeper saves (Paddy's price from the Scraper, Bookie Bashing's fair,
+      cards/saves.py).
+
+    `sweep`: this is the Paddy sweep's pass (scheduler.sweep_cards), the one
+    whose saves counts /paddy/diagnostics reports.
+    """
     rows = compute_laddered_value(events, min_edge, book)
-    # Saves are priced off Bookie Bashing's fair figure, not Pinnacle — a
-    # separate path, joined here so every consumer sees them.
-    rows += saves_value(events, min_edge, book=book)
-    # "Most corners / cards": Paddy's price comes from the desktop scraper, the
-    # fair from the team split (cards/most.py). Paddy's only: the scraper
-    # reads paddypower.com, so its prices must never sit on another book.
     if book == PADDY_POWER:
         rows += most_value(events, min_edge)
+        rows += saves_value(events, min_edge, record=sweep)
     rows.sort(key=lambda r: r.edge, reverse=True)
     return rows
+
 
 PRIME_CHUNK = 4
 
@@ -64,12 +70,16 @@ def market_name(market_key: str) -> str:
 def describe(bet) -> str:
     """The pick as the page and the Discord alert print it — "Over 9.5 corners",
     or "Arsenal Over 4.5 corners" for a team line, since there the match isn't
-    the subject. One decimal always: every line is an x.5 (pushes are never bet).
+    the subject, and "Brentford keeper 4+ saves" for a goalkeeper's saves. One decimal always: every line is an x.5 (pushes are never bet).
     """
     if bet.market_key.startswith("most_"):
         # A three-way: side is Home | Tie | Away, there is no line.
         who = {"Home": bet.home_team, "Away": bet.away_team}.get(bet.side, "Tie")
         return f"{who} most {bet.market_key.split('_', 1)[1]}"
+    if bet.market_key.startswith("keeper_saves_"):
+        # One goalkeeper's "N or more" (cards/saves.py): line is N - 0.5.
+        team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
+        return f"{team} keeper {round(bet.line + 0.5)}+ saves"
     if bet.market_key.startswith("team_"):
         team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
         kind = "corners" if "corners" in bet.market_key else "cards"
@@ -270,10 +280,14 @@ def diagnose(client) -> dict:
     LAST_CARDS_ERROR = _last if book == PADDY_POWER else {}
     if LAST_CARDS_ERROR:
         verdict = f"The last sweep FAILED before pricing: {LAST_CARDS_ERROR['error']}"
-    return {
+    out = {
         "verdict": verdict,
         "sweep_error": dict(LAST_CARDS_ERROR) or None,
         "sweep": sweep,
         "pricing": priced,
         "fit_cache": fit_store.status(),
     }
+    if book == PADDY_POWER:
+        from . import saves
+        out["saves"] = saves.status()      # goalkeeper saves (cards/saves.py)
+    return out
