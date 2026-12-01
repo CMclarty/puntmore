@@ -77,13 +77,17 @@ offer switch, no bet log, no results: none was asked for.
 
 ## Live dogs (`pages/DogsLivePage.jsx`, 1 Dec 2026)
 At `/dogs-live` on `me`, apart from the Dogs P&L ledger (`/pnl/dogs`). What was asked for and
-nothing else: the race (track, off), the four fair prices (Inside, Outside, Odds, Evens) in
+nothing else: the race in focus (track, off; always the next to go off), the four fair prices (Inside, Outside, Odds, Evens) in
 decimal only (Callum, 1 Dec 2026: "give numbers in decimel on the dog tool"), large enough to
 read on an iPhone, the six traps' back and lay, how old the
 prices are, a "Dummy prices" label whenever the state's `source` is `dummy`, and old prices
 greyed and marked "Old" when nothing has arrived for more than 5 s, the prices are over 5 s old
 or the connection is down, and at once when the app comes back on screen (visibilitychange,
-pageshow) until a new message arrives. It reads `EventSource('/api/dogs-live/stream')` and polls
+pageshow) until a new message arrives; and a read-only list of the upcoming races in off-time
+order (track, off time), the one in focus marked, gone-off races dropped (1 Dec 2026). No
+controls: the phone chooses nothing (the register). The page works the focus out by Render's
+clock; when it moves, the new race shows "Waiting" with no prices until a state for it arrives,
+never the last race's prices under its name (`view()` in `dogsLive.js`). It reads `EventSource('/api/dogs-live/stream')` and polls
 `/api/dogs-live/state` every 2 s while the stream fails, in place of `useAutoRefresh`; the age
 is measured on Render's clock: the offset (`server_time` less the phone's clock) is the largest
 seen since the connection opened, never one message's own, so a message delivered late reads as

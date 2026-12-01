@@ -239,6 +239,27 @@ names and no other; older names appear only in `docs/retired.md`.
   numbers in decimel on the dog tool". The fair prices are worked, sent and
   shown as decimals; no fractions anywhere.
   (`hub/puntmore_hub/dogslive/`, `render/api/app/dogslive/`, `docs/dataflow.md`)
+- **Live dogs lists the day's races; the race in focus is always the next to
+  go off** (1 Dec 2026, Callum). Callum: "dog tool will also need to list the
+  races on the betfair page as well" and "so for example, tuesday will have 3
+  tracks with 8 races per". A choice of race from the phone was offered and
+  turned down: "that won't work. The lag will compound". Callum: "it CAN look
+  at the upcoming races, but it should only pull live prices for the race in
+  focus at that time". Agreed with him: the race in focus is always the next
+  race to go off, switching automatically at each off, and the phone chooses
+  nothing; no tapping, no control. The page lists the upcoming races in
+  off-time order (track, off time), the one in focus marked, and live prices
+  are read for that one race only; the later Betfair reader watches one race
+  page at a time. When the focus moves, the page never shows the last race's
+  prices under the new race's name: it shows the new race as waiting until
+  its state arrives. The builder's calls, not Callum's: a race has gone off at
+  its scheduled off time to the second (the exchange's own "off" is not read
+  yet), on the Hub and on the page alike; the whole list of upcoming races is
+  sent with every post (a few kilobytes) rather than every 30 s; the list
+  shows every upcoming race on the card, at most 200; the dummy's day is
+  three invented tracks of eight races, 4 minutes apart, with the next day's
+  card added once fewer than six races are left.
+  (`hub/puntmore_hub/dogslive/source.py`, `docs/dataflow.md`)
 
 ## Scraping conduct
 

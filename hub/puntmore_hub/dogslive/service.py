@@ -1,10 +1,14 @@
 """The live dogs service (`puntmore dogslive`, unit `puntmore-dogslive.service`).
 
-Once a second it reads the price source, works the four fair prices on the Hub (`sums.py`) and
-posts the race, the traps and the prices to Render (`POST /api/dogs-live/state`, the `ingest`
+Once a second it reads the day's card from the price source and takes the race in focus: always
+the next race to go off, moving to the following one the moment its off time passes
+(`source.focus`; the phone chooses nothing). It reads that one race's prices, works the four
+fair prices on the Hub (`sums.py`) and posts the upcoming races, the race in focus, its traps
+and its prices to Render (`POST /api/dogs-live/state`, the `ingest`
 grant on the Hub's key). A post goes only when something changed, and the same state is sent
 again every HEARTBEAT_S seconds so the page can tell a quiet race from a dead Hub. Render only
-relays it; nothing is stored there.
+relays it; nothing is stored there. A Render from before the race list (mid-deploy) refuses the
+new keys; the Hub then sends the old shape for OLD_RENDER_S and tries again.
 
 A post that fails is not retried in a loop: the state stays unsent and the next pass sends
 whatever is newest. While posts (or the source) keep failing the passes back off (BACKOFF_S: 1, 2, 5, then every
@@ -26,7 +30,7 @@ from datetime import datetime, timezone
 from typing import Callable, Optional
 
 from ..config import Settings
-from .source import DummySource, PriceSource, Snapshot
+from .source import DummySource, PriceSource, Race, Snapshot, focus, upcoming
 from .sums import fair_prices
 
 log = logging.getLogger("puntmore.dogslive")
@@ -38,22 +42,43 @@ PATH = "/api/dogs-live/state"
 LOG_FAILURES_EVERY = 60    # a failing post is logged the first time and then every 60th
 BACKOFF_S = (1.0, 2.0, 5.0, 10.0)    # the wait after the 1st, 2nd, 3rd and later failures in a row
 DETAIL_CHARS = 300         # of Render's answer to a refused post, in the log
+# A Render still on the version before the race list refuses `races` and `race.id` (its schema
+# forbids keys it does not know). For this long after such a refusal the Hub posts the old shape,
+# then tries the new one again: either side may deploy first.
+OLD_RENDER_S = 60.0
 
 
 def _iso(t: datetime) -> str:
     return t.astimezone(timezone.utc).isoformat()
 
 
-def build_payload(snap: Snapshot) -> dict:
-    """What Render is sent: the source's name, the race, the traps in the market in trap order
-    (a trap with no lay has `lay` null) and the four fair prices worked here."""
+def _race(r: Race) -> dict:
+    return {"id": r.id, "track": r.track, "off": _iso(r.off)}
+
+
+def build_payload(snap: Snapshot, races: Optional[list[Race]] = None) -> dict:
+    """What Render is sent: the source's name, the upcoming races in off-time order (`races`,
+    sent whole with every post: a day's card is a few kilobytes), the race in focus, its traps
+    in trap order (a trap with no lay has `lay` null) and the four fair prices worked here."""
     return {
         "source": snap.source,
-        "race": {"track": snap.race.track, "off": _iso(snap.race.off)},
+        "races": [_race(r) for r in (races or [])],
+        "race": _race(snap.race),
         "traps": [{"trap": t, "back": back, "lay": lay} for t, (back, lay) in sorted(snap.traps.items())],
         "fair": fair_prices(snap.traps),
         "priced_at": _iso(snap.priced_at),
     }
+
+
+def old_shape(payload: dict) -> dict:
+    """The payload as a Render from before the race list takes it: no `races`, no race id."""
+    out = {k: v for k, v in payload.items() if k != "races"}
+    out["race"] = {k: v for k, v in payload["race"].items() if k != "id"}
+    return out
+
+
+def _is_old_render(status: Optional[int], detail: Optional[str]) -> bool:
+    return status == 422 and bool(detail) and "Extra inputs are not permitted" in detail
 
 
 def _same_state(p: dict) -> str:
@@ -121,16 +146,28 @@ def run(cfg: Settings, source: PriceSource, *, post: Callable = post_state,
     sent_at = float("-inf")
     failures = 0
     last_said: Optional[tuple] = None
+    old_render_until = float("-inf")
     done = 0
     while passes is None or done < passes:
         started = clock()
         try:
-            snap = source.read(now())
+            at = now()
+            card = source.card(at)
+            race = focus(card, at)
+            snap = source.read(race.id, at) if race is not None else None
             if snap is not None:
-                payload = build_payload(snap)
+                payload = build_payload(snap, upcoming(card, at))
                 state = _same_state(payload)
                 if state != sent_state or started - sent_at >= HEARTBEAT_S:
-                    status, detail = post(cfg, payload)
+                    if started < old_render_until:
+                        status, detail = post(cfg, old_shape(payload))
+                    else:
+                        status, detail = post(cfg, payload)
+                        if _is_old_render(status, detail):
+                            log.info("Render does not take the race list yet; sending the old shape "
+                                     "for %.0f s", OLD_RENDER_S)
+                            old_render_until = started + OLD_RENDER_S
+                            status, detail = post(cfg, old_shape(payload))
                     if status is not None and 200 <= status < 300:
                         if failures:
                             log.info("Render is taking the prices again after %d failed post(s)", failures)
@@ -157,7 +194,7 @@ def run(cfg: Settings, source: PriceSource, *, post: Callable = post_state,
 
 
 def make_source(cfg: Settings) -> PriceSource:
-    """The price source. Slice 1 has the dummy only."""
+    """The price source. The dummy is the only one so far."""
     return DummySource()
 
 

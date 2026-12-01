@@ -1,6 +1,7 @@
-"""Live dogs fair prices: the Hub service. It does the sums on the Hub and posts the result to
-Render about once a second, only when something changed, with a heartbeat; a failed post never
-ends it, and the key is never logged."""
+"""Live dogs fair prices: the Hub service. It takes the race in focus (always the next race on the
+card to go off), does the sums for that race on the Hub and posts the result, with the upcoming
+races, to Render about once a second, only when something changed, with a heartbeat; a failed
+post never ends it, and the key is never logged."""
 from __future__ import annotations
 
 import json
@@ -15,7 +16,8 @@ from puntmore_hub.dogslive import service
 from puntmore_hub.dogslive.source import DummySource, Race, Snapshot
 
 T0 = datetime(2026, 12, 1, 19, 0, 0, tzinfo=timezone.utc)
-RACE = Race(track="Dummy Park", off=datetime(2026, 12, 1, 19, 4, tzinfo=timezone.utc))
+RACE = Race(id="r1", track="Dummy Park", off=datetime(2026, 12, 1, 19, 4, tzinfo=timezone.utc))
+LATER = Race(id="r2", track="Pretend Lane", off=datetime(2026, 12, 1, 19, 8, tzinfo=timezone.utc))
 TRAPS = {1: (8.2, 8.8), 2: (5.6, 5.8), 3: (9.6, 11.0), 4: (4.5, 4.7), 5: (17.5, None), 6: (3.05, 3.15)}
 SECRET = "k-not-a-real-key-123"
 OK = (200, None)
@@ -26,19 +28,28 @@ def snap(traps=None, at=T0) -> Snapshot:
 
 
 class Fixed:
-    """A source that serves what the test puts in it."""
+    """A source that serves what the test puts in it, for whichever race it is asked."""
     name = "dummy"
 
-    def __init__(self, *snaps):
+    def __init__(self, *snaps, card=(RACE, LATER)):
         self.snaps = list(snaps)
+        self.races = list(card)
         self.reads = 0
+        self.asked = []
 
-    def read(self, now):
+    def card(self, now):
+        return list(self.races)
+
+    def read(self, race_id, now):
         self.reads += 1
+        self.asked.append(race_id)
         s = self.snaps[0] if len(self.snaps) == 1 else self.snaps.pop(0)
         if isinstance(s, Exception):
             raise s
-        return s if s is None else Snapshot(s.source, s.race, s.traps, now)
+        if s is None:
+            return None
+        race = next(r for r in self.races if r.id == race_id)
+        return Snapshot(s.source, race, s.traps, now)
 
 
 class Clock:
@@ -60,10 +71,12 @@ def on(cfg):
     return cfg.with_overrides(dogslive=True, render_http="https://render.example/", render_api_key=SECRET)
 
 
-def test_the_payload_carries_the_race_the_traps_and_the_four_fair_prices():
-    p = service.build_payload(snap())
+def test_the_payload_carries_the_races_the_race_the_traps_and_the_four_fair_prices():
+    p = service.build_payload(snap(), [RACE, LATER])
     assert p["source"] == "dummy"
-    assert p["race"] == {"track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"}
+    assert p["race"] == {"id": "r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"}
+    assert [r["id"] for r in p["races"]] == ["r1", "r2"]
+    assert p["races"][1] == {"id": "r2", "track": "Pretend Lane", "off": "2026-12-01T19:08:00+00:00"}
     assert p["traps"][0] == {"trap": 1, "back": 8.2, "lay": 8.8}
     assert p["traps"][4] == {"trap": 5, "back": 17.5, "lay": None}
     assert set(p["fair"]) == {"inside", "outside", "odds", "evens"}
@@ -269,3 +282,83 @@ def test_failing_posts_back_off_to_ten_seconds_and_reset_on_success(on):
     # second later.
     assert calls == [0, 1, 3, 8, 18, 28, 38, 39]
     assert [service.wait_after(n) for n in range(6)] == [1.0, 1.0, 2.0, 5.0, 10.0, 10.0]
+
+
+# --- the race in focus --------------------------------------------------------------------------
+
+def test_only_the_race_in_focus_is_read_and_posted_with_the_upcoming_races(on):
+    clock, sent = Clock(), []
+    src = Fixed(snap())
+    service.run(on, src, post=lambda cfg, p: sent.append(p) or OK, sleep=clock.sleep,
+                clock=clock.mono, now=clock.wall, passes=2)
+    assert set(src.asked) == {"r1"}                         # never a race not in focus
+    assert sent[0]["race"]["id"] == "r1"
+    assert [r["id"] for r in sent[0]["races"]] == ["r1", "r2"]
+
+
+def test_the_focus_moves_to_the_next_race_the_second_the_off_passes(on):
+    clock, sent = Clock(), []
+    clock.t = 238                                          # 19:03:58, the first race off at 19:04:00
+    src = Fixed(snap())
+    service.run(on, src, post=lambda cfg, p: sent.append((clock.t, p)) or OK, sleep=clock.sleep,
+                clock=clock.mono, now=clock.wall, passes=4)
+    assert src.asked == ["r1", "r1", "r2", "r2"]            # 19:04:00 is the off: r1 has gone
+    moved = [(t, p) for t, p in sent if p["race"]["id"] == "r2"]
+    assert moved[0][0] == 240                              # posted at once, not at the heartbeat
+    assert [r["id"] for r in moved[0][1]["races"]] == ["r2"]   # the race gone off drops out
+
+
+def test_no_race_ahead_posts_nothing(on):
+    clock, sent = Clock(), []
+    gone = Race(id="r0", track="Dummy Park", off=T0 - timedelta(minutes=1))
+    service.run(on, Fixed(snap(), card=[gone]), post=lambda cfg, p: sent.append(p) or OK,
+                sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=3)
+    assert sent == []
+
+
+def test_the_focus_follows_the_dummys_rolling_card(on):
+    """An hour and a half of the dummy's day at 60 s gaps: the focus is always the next race off,
+    each post's list starts with it, and the card never runs out."""
+    from puntmore_hub.dogslive.source import DummySource
+    clock, sent = Clock(), []
+    src = DummySource(rng=random.Random(9), gap_s=60, first_off=T0 + timedelta(seconds=30))
+    service.run(on, src, post=lambda cfg, p: sent.append((clock.wall(), p)) or OK, sleep=clock.sleep,
+                clock=clock.mono, now=clock.wall, passes=5400)
+    for at, p in sent[::97]:
+        offs = [datetime.fromisoformat(r["off"]) for r in p["races"]]
+        assert offs == sorted(offs) and all(o > at for o in offs)
+        assert p["races"][0]["id"] == p["race"]["id"]
+        assert len(p["races"]) >= 1
+    assert len({p["race"]["id"] for _, p in sent}) >= 85    # a new race in focus each minute
+
+
+# --- a Render still on the old version (mid-deploy) ---------------------------------------------
+
+def test_an_old_render_gets_the_old_shape_then_the_new_is_tried_again(on, caplog):
+    """Render on the old version until 30 s in: the refused new shape is sent again at once in the
+    old shape, the old shape is kept for OLD_RENDER_S, then the new is tried and sticks."""
+    clock, sent = Clock(), []
+    old = (422, '[{"type": "extra_forbidden", "loc": ["body", "races"], "msg": "Extra inputs are not permitted"}]')
+
+    def post(cfg, p):
+        new_shape = "races" in p or "id" in p["race"]
+        sent.append((clock.t, new_shape))
+        return old if (clock.t < 30 and new_shape) else OK
+
+    snaps = [snap({**TRAPS, 1: (8.0 + i / 100, 9.0)}) for i in range(80)]   # a change every second
+    with caplog.at_level(logging.INFO, logger="puntmore.dogslive"):
+        service.run(on, Fixed(*snaps), post=post, sleep=clock.sleep, clock=clock.mono,
+                    now=clock.wall, passes=75)
+    assert sent[:2] == [(0, True), (0, False)]                 # refused, then the old shape at once
+    assert all(not new for t, new in sent[2:] if t < service.OLD_RENDER_S)
+    later = [(t, new) for t, new in sent if t >= service.OLD_RENDER_S]
+    assert later[0] == (service.OLD_RENDER_S, True) and all(new for _, new in later)
+    assert caplog.text.count("does not take the race list") == 1
+
+
+def test_the_old_shape_is_the_payload_less_the_new_keys():
+    p = service.build_payload(snap(), [RACE, LATER])
+    o = service.old_shape(p)
+    assert "races" not in o and o["race"] == {"track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"}
+    assert {k: v for k, v in p.items() if k not in ("races", "race")} == {
+        k: v for k, v in o.items() if k != "race"}

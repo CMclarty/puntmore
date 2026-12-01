@@ -77,7 +77,8 @@ One program on Callum's box, in five parts:
 
 Beside them, the **live dogs service** (`puntmore dogslive`, 1 Dec 2026): its own service, apart
 from the Scraper, that works live greyhound fair prices (odd v even, inside v outside) on the Hub
-and posts them to Render about once a second for the Live dogs page on `me`. Dummy prices for
+for the next race to go off and posts them, with the day's upcoming races, to Render about once
+a second for the Live dogs page on `me`. Dummy prices for
 now; off until `PUNTMORE_DOGSLIVE=1`.
 
 ## What runs where

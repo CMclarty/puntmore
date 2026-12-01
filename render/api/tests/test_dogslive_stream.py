@@ -126,6 +126,7 @@ def test_the_real_stream_opens_on_the_current_state_then_sends_each_post(served)
         assert post(served.base, state()).status_code == 200
         got = s.event()["state"]
         assert got["race"]["track"] == "Dummy Park" and got["received_at"]
+        assert [r["id"] for r in got["races"]] == ["r1", "r2"] and got["race"]["id"] == "r1"
         assert post(served.base, state(fair={**state()["fair"], "odds": 3.5})).status_code == 200
         assert s.event()["state"]["fair"]["odds"] == 3.5
     finally:

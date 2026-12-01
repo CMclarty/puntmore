@@ -56,7 +56,9 @@ def now_iso(seconds=0):
 def state(**over):
     body = {
         "source": "dummy",
-        "race": {"track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"},
+        "races": [{"id": "r2", "track": "Pretend Lane", "off": "2026-12-01T19:08:00+00:00"},
+                  {"id": "r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"}],
+        "race": {"id": "r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"},
         "traps": [{"trap": 1, "back": 8.2, "lay": 8.8}, {"trap": 2, "back": 5.6, "lay": 5.8},
                   {"trap": 3, "back": 9.6, "lay": 11.0}, {"trap": 4, "back": 4.5, "lay": 4.7},
                   {"trap": 5, "back": 17.5, "lay": None}, {"trap": 6, "back": 3.05, "lay": 3.15}],
@@ -87,6 +89,43 @@ def test_a_post_is_kept_with_the_time_it_arrived():
     assert datetime.fromisoformat(got["server_time"]) >= arrived
 
 
+def test_the_card_is_relayed_in_off_time_order_with_the_race_in_focus():
+    assert post(state()).status_code == 200
+    got = TestClient(app).get("/dogs-live/state").json()["state"]
+    assert [r["id"] for r in got["races"]] == ["r1", "r2"]
+    assert got["races"][0] == {"id": "r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"}
+    assert got["race"]["id"] == "r1"
+
+
+def test_a_post_from_a_hub_before_the_race_list_is_still_taken():
+    """Mid-deploy the Hub may still send the old shape: no `races`, no race id."""
+    old = state(race={"track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"})
+    del old["races"]
+    assert post(old).status_code == 200
+    got = TestClient(app).get("/dogs-live/state").json()["state"]
+    assert got["races"] == [] and got["race"]["id"] is None
+
+
+@pytest.mark.parametrize("races,race_id,why", [
+    ([{"id": "r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"},
+      {"id": "r1", "track": "Pretend Lane", "off": "2026-12-01T19:08:00Z"}], "r1", "twice"),
+    ([{"track": "Dummy Park", "off": "2026-12-01T19:04:00Z"}], "r1", "needs an id"),
+    ([{"id": "r2", "track": "Pretend Lane", "off": "2026-12-01T19:08:00Z"}], "r1", "not on the card"),
+    ([{"id": "r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"}], None, "not on the card"),
+    ([{"id": "r1", "track": "Pretend Lane", "off": "2026-12-01T19:04:00Z"}], "r1", "does not match"),
+    ([{"id": f"r{i}", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"} for i in range(201)], "r1",
+     "200"),
+    ([{"id": "", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"}], "", "at least 1"),
+])
+def test_a_bad_card_is_refused_and_keeps_nothing(races, race_id, why):
+    race = {"track": "Dummy Park", "off": "2026-12-01T19:04:00+00:00"}
+    if race_id is not None:
+        race["id"] = race_id
+    r = post(state(races=races, race=race))
+    assert r.status_code == 422 and why in r.text, r.text
+    assert TestClient(app).get("/dogs-live/state").json()["state"] is None
+
+
 def test_before_any_post_the_state_is_null():
     got = TestClient(app).get("/dogs-live/state").json()
     assert got["state"] is None and got["server_time"]
@@ -94,11 +133,14 @@ def test_before_any_post_the_state_is_null():
 
 def test_the_latest_post_wins():
     post(state())
-    second = state(race={"track": "Dummy Park", "off": "2026-12-01T19:08:00+00:00"},
+    # The first race has gone off: the focus moved to the next, and the list lost the first.
+    second = state(races=[{"id": "r2", "track": "Pretend Lane", "off": "2026-12-01T19:08:00+00:00"}],
+                   race={"id": "r2", "track": "Pretend Lane", "off": "2026-12-01T19:08:00+00:00"},
                    fair={**state()["fair"], "evens": 1.4})
     assert post(second).status_code == 200
     got = TestClient(app).get("/dogs-live/state").json()["state"]
-    assert got["race"]["off"].startswith("2026-12-01T19:08")
+    assert got["race"]["off"].startswith("2026-12-01T19:08") and got["race"]["id"] == "r2"
+    assert [r["id"] for r in got["races"]] == ["r2"]
     assert got["fair"]["evens"] == 1.4
 
 
@@ -254,6 +296,7 @@ def test_the_stream_sends_the_current_state_on_connect_then_each_new_one():
     first, second = asyncio.run(go())
     (a,), (b,) = _events([first]), _events([second])
     assert a["state"]["fair"]["odds"] == 3.67 and a["server_time"]
+    assert [r["id"] for r in a["state"]["races"]] == ["r2", "r1"]   # the store relays as given
     assert b["state"]["fair"]["odds"] == 3.5
     assert first.endswith("\n\n") and second.endswith("\n\n")
 

@@ -36,15 +36,18 @@ def _store(request: Request) -> LiveStore:
 @ingest_router.post("/state", response_model=DogsLivePostOut,
                     dependencies=[Depends(require_ingest_key)])
 async def post_state(request: Request, body: DogsLiveStateIn):
-    """The Hub's latest state: kept in memory with the time it arrived, replacing the one held,
-    and sent at once to every open stream. A state read more than AHEAD_S seconds ahead of
-    Render's clock is refused (422): check the Hub's clock."""
+    """The Hub's latest state, the upcoming races with it: kept in memory with the time it
+    arrived, the races in off-time order, replacing the one held, and sent at once to every open
+    stream. A state read more than AHEAD_S seconds ahead of Render's clock is refused (422):
+    check the Hub's clock."""
     now = datetime.now(timezone.utc)
     if body.priced_at > now + timedelta(seconds=AHEAD_S):
         raise HTTPException(status_code=422, detail=(
             f"priced_at is more than {AHEAD_S}s ahead of Render's clock ({now.isoformat()}): "
             "check the Hub's clock; nothing was kept"))
-    kept = _store(request).put(body.model_dump(), now)
+    state = body.model_dump()
+    state["races"].sort(key=lambda r: (r["off"], r["track"], r["id"]))
+    kept = _store(request).put(state, now)
     return DogsLivePostOut(received_at=kept["received_at"])
 
 

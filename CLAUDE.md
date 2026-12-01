@@ -57,8 +57,9 @@ the main domain.
   and inside v outside, worked on the Hub by the live dogs service (`hub/puntmore_hub/dogslive/`,
   `PUNTMORE_DOGSLIVE`) and posted on the `ingest` grant to `POST /api/dogs-live/state`; Render
   holds the newest in memory and relays it to the page over Server-Sent Events
-  (`GET /api/dogs-live/stream`). Dummy prices for now, labelled on the page. Not the Dogs P&L
-  ledger (`/pnl/dogs`).
+  (`GET /api/dogs-live/stream`). Prices for one race at a time, the race in focus: always the
+  next to go off, with a read-only list of the day's upcoming races; the phone chooses nothing.
+  Dummy prices for now, labelled on the page. Not the Dogs P&L ledger (`/pnl/dogs`).
 - **P&L** (Dogs), **Kelly**, **the shop**: on `me`.
 - **Users** (`/users` on `me`, API `/api/admin/users`, the `admin` tool): the accounts. Add a
   user, pick their tools, remove a user. Held only by an account whose grant is exactly `*`

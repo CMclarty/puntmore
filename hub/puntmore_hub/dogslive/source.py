@@ -1,7 +1,13 @@
-"""Where live dogs prices come from: a price source, and the one there is in slice 1, the dummy.
+"""Where live dogs prices come from: a price source, and the one there is so far, the dummy.
 
-A price source reads one race's win market and returns a `Snapshot`: the race (track, off time),
-each trap's best back and best lay, and when it read them; or None when it has no race to show.
+A price source has the day's card, `card(now)`: every race on it (id, track, off time), as the
+exchange lists them. Prices are read for ONE race at a time, `read(race_id, now)`: a `Snapshot`
+of that race's traps, each trap's best back and best lay, and when they were read; or None when
+the source cannot price it. The later Betfair reader watches one race page at a time, so the
+service asks for one race only: the race in focus, always the next on the card to go off
+(Callum, 1 Dec 2026: "it CAN look at the upcoming races, but it should only pull live prices for
+the race in focus at that time").
+
 The dummy invents all of it (Callum, 1 Dec 2026: "that's fine, can use dummy prices for now") and
 loads no page. The later Betfair reader is a service of its own, separate from the Scraper, and
 signed in, since Betfair shows old odds to a visitor who is not (the register, 1 Dec 2026).
@@ -14,13 +20,17 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional, Protocol, runtime_checkable
 
-DUMMY_TRACK = "Dummy Park"        # invented; no real track is named
+# Invented; no real track is named. The dummy's day is three meetings of eight races.
+DUMMY_TRACKS = ("Dummy Park", "Pretend Lane", "Madeup Meadows")
+DUMMY_TRACK = DUMMY_TRACKS[0]
+RACES_PER_TRACK = 8
 
 
 @dataclass(frozen=True)
 class Race:
+    id: str                       # the source's own id for the race, stable for the day
     track: str
-    off: datetime                 # the off time, UTC
+    off: datetime                 # the scheduled off time, UTC
 
 
 @dataclass(frozen=True)
@@ -35,8 +45,28 @@ class Snapshot:
 class PriceSource(Protocol):
     name: str
 
-    def read(self, now: datetime) -> Optional[Snapshot]:
-        """The race's prices now, or None with no race to show."""
+    def card(self, now: datetime) -> list[Race]:
+        """The day's races, in any order; ones that have gone off may be included."""
+
+    def read(self, race_id: str, now: datetime) -> Optional[Snapshot]:
+        """One race's prices now, or None when the source cannot price it."""
+
+
+def gone_off(race: Race, now: datetime) -> bool:
+    """A race has gone off once its scheduled off time is reached, to the second (the builder's
+    call: the exchange's own "off" is not read yet)."""
+    return now >= race.off
+
+
+def upcoming(card: list[Race], now: datetime) -> list[Race]:
+    """The races still to go off, in off-time order (ties by track, then id)."""
+    return sorted((r for r in card if not gone_off(r, now)), key=lambda r: (r.off, r.track, r.id))
+
+
+def focus(card: list[Race], now: datetime) -> Optional[Race]:
+    """The race in focus: always the next on the card to go off; at its off, the one after."""
+    ahead = upcoming(card, now)
+    return ahead[0] if ahead else None
 
 
 # Betfair's price ladder: up to each bound, the step between prices.
@@ -61,37 +91,64 @@ def to_tick(price: float, up: bool = False) -> float:
 
 
 class DummySource:
-    """One invented race at a time at Dummy Park: six traps (sometimes five, a non-runner), each
-    with a back and a lay price that drift a little on every read (the service reads once a
-    second), a lay now and then missing, and a new race every `race_every_s` seconds."""
+    """An invented day: three invented tracks of eight races each, interleaved `gap_s` apart
+    (Dummy Park, Pretend Lane, Madeup Meadows, Dummy Park, ...), so each track runs every three
+    gaps. When fewer than `roll_at` races are left ahead, the next day's 24 are added, so there
+    are always races ahead. Prices exist only for the race asked for: six traps (sometimes five,
+    a non-runner), back and lay drifting a little on each read (the service reads once a second),
+    a lay now and then missing. Asked for another race, it starts that race's prices afresh."""
 
     name = "dummy"
 
-    def __init__(self, rng: Optional[random.Random] = None, *, race_every_s: float = 180.0,
+    def __init__(self, rng: Optional[random.Random] = None, *, gap_s: float = 240.0,
+                 first_off: Optional[datetime] = None, roll_at: int = 6,
                  lay_missing_p: float = 0.03, nonrunner_p: float = 0.2, drift: float = 0.02):
         self.rng = rng or random.Random()
-        self.race_every_s = race_every_s
+        self.gap_s = gap_s
+        self.first_off = first_off           # set on the first card() when not given
+        self.roll_at = roll_at
         self.lay_missing_p = lay_missing_p
         self.nonrunner_p = nonrunner_p
         self.drift = drift
-        self._race: Optional[Race] = None
-        self._started: Optional[datetime] = None
+        self._race_id: Optional[str] = None
         self._weights: dict[int, float] = {}
 
-    def _new_race(self, now: datetime) -> None:
-        # The off a few minutes ahead, on the minute.
-        ahead = now + timedelta(seconds=self.race_every_s + 60)
-        off = ahead.replace(second=0, microsecond=0)
-        self._race = Race(track=DUMMY_TRACK, off=off)
-        self._started = now
-        traps = [1, 2, 3, 4, 5, 6]
-        if self.rng.random() < self.nonrunner_p:
-            traps.remove(self.rng.choice(traps))
-        self._weights = {t: self.rng.uniform(0.5, 3.0) for t in traps}
+    @property
+    def per_day(self) -> int:
+        return len(DUMMY_TRACKS) * RACES_PER_TRACK
 
-    def read(self, now: datetime) -> Snapshot:
-        if self._race is None or (now - self._started).total_seconds() >= self.race_every_s:
-            self._new_race(now)
+    def _race(self, n: int) -> Race:
+        day, i = divmod(n, self.per_day)
+        track = DUMMY_TRACKS[i % len(DUMMY_TRACKS)]
+        number = i // len(DUMMY_TRACKS) + 1
+        off = self.first_off + timedelta(seconds=self.gap_s * n)
+        return Race(id=f"dummy-{day}-{track.lower().replace(' ', '-')}-r{number}", track=track, off=off)
+
+    def card(self, now: datetime) -> list[Race]:
+        if self.first_off is None:
+            # The first race a few minutes ahead, on the minute.
+            self.first_off = (now + timedelta(minutes=3)).replace(second=0, microsecond=0)
+        elapsed = (now - self.first_off).total_seconds()
+        n_next = max(0, math.floor(elapsed / self.gap_s) + 1) if elapsed >= 0 else 0
+        day = n_next // self.per_day
+        end = (day + 1) * self.per_day
+        if end - n_next < self.roll_at:
+            end += self.per_day                # roll: the next day's card is out
+        return [self._race(n) for n in range(day * self.per_day, end)]
+
+    def _find(self, race_id: str, now: datetime) -> Optional[Race]:
+        return next((r for r in self.card(now) if r.id == race_id), None)
+
+    def read(self, race_id: str, now: datetime) -> Optional[Snapshot]:
+        race = self._find(race_id, now)
+        if race is None:
+            return None
+        if race_id != self._race_id:
+            self._race_id = race_id
+            traps = [1, 2, 3, 4, 5, 6]
+            if self.rng.random() < self.nonrunner_p:
+                traps.remove(self.rng.choice(traps))
+            self._weights = {t: self.rng.uniform(0.5, 3.0) for t in traps}
         else:
             for t in self._weights:
                 self._weights[t] *= math.exp(self.rng.gauss(0.0, self.drift))
@@ -105,4 +162,4 @@ class DummySource:
             if self.rng.random() < self.lay_missing_p:
                 lay = None
             traps[t] = (back, lay)
-        return Snapshot(source=self.name, race=self._race, traps=traps, priced_at=now)
+        return Snapshot(source=self.name, race=race, traps=traps, priced_at=now)

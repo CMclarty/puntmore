@@ -8,6 +8,12 @@
 // has arrived for more than 5 s, the newest prices are more than 5 s old, the connection is
 // down, or the app has just come back to the screen and nothing new has arrived since. The fair
 // prices are decimal only (Callum, 1 Dec 2026: "give numbers in decimel on the dog tool").
+//
+// The state carries the upcoming races (`races`) and the race in focus (`race`), always the next
+// to go off; the phone chooses nothing (the register, 1 Dec 2026). The page works the focus out
+// by Render's clock too: the moment the race's off passes, the next race is in focus and its
+// prices show as waiting until a state for it arrives, never the last race's prices under its
+// name. A race has gone off at its off time to the second, as on the Hub.
 export const STALE_AFTER_MS = 5000
 export const POLL_MS = 2000
 export const REOPEN_MS = 10_000
@@ -62,19 +68,47 @@ export function watchResume(onResume, doc = globalThis.document, win = globalThi
   }
 }
 
-// What the page shows now: the state, whether it is dummy, the prices' age and whether they
-// are old.
+// A race's identity: the Hub's id, or (from a Hub before the race list) its track and off.
+export const raceKey = (r) => (r ? (r.id ?? `${r.track}|${r.off}`) : null)
+
+// What the page shows now: the state, whether it is dummy, the prices' age and whether they are
+// old; the race in focus (`focus`), whether its prices are still awaited (`waiting`, and then
+// `prices` is null) and the upcoming races in off-time order, gone-off ones dropped, the one in
+// focus flagged (`races`).
 export function view(held, { connected, now = Date.now() } = {}) {
   const state = held?.state ?? null
+  const serverNow = now + (held?.offsetMs ?? 0)
   let ageMs = null
   if (state) {
-    const serverNow = now + held.offsetMs
     const times = [ms(state.priced_at), ms(state.received_at)].filter(t => t !== null)
     if (times.length) ageMs = Math.max(0, ...times.map(t => serverNow - t))
   }
   const stale = !connected || !state || ageMs === null || Boolean(held.resumed)
     || now - held.arrivedAt > STALE_AFTER_MS || ageMs > STALE_AFTER_MS
-  return { state, dummy: state?.source === 'dummy', ageMs, stale }
+
+  const card = Array.isArray(state?.races) ? state.races : []
+  const ahead = card
+    .filter(r => { const t = ms(r?.off); return t !== null && t > serverNow })
+    .sort((a, b) => ms(a.off) - ms(b.off) || String(a.track).localeCompare(String(b.track)))
+  let focus, waiting
+  if (card.length) {
+    focus = ahead[0] ?? null
+    waiting = !focus || raceKey(focus) !== raceKey(state.race)
+  } else {
+    focus = state?.race ?? null          // a Hub before the race list: no card, its race as sent
+    waiting = false
+  }
+  const focusKey = raceKey(focus)
+  return {
+    state,
+    dummy: state?.source === 'dummy',
+    ageMs,
+    stale,
+    focus,
+    waiting,
+    prices: waiting ? null : state,
+    races: ahead.map(r => ({ ...r, inFocus: raceKey(r) === focusKey })),
+  }
 }
 
 export function ageText(ageMs) {

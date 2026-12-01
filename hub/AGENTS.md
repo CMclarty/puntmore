@@ -86,16 +86,22 @@ files.
   `puntmore-dogslive.service`; the register, 1 Dec 2026), not part of the daemon and never part
   of the Scraper. Off unless `PUNTMORE_DOGSLIVE=1`, and it needs `PUNTMORE_RENDER_HTTP` and
   `PUNTMORE_RENDER_API_KEY` (the key's `ingest` grant); without them it logs why and exits 0.
-  Once a second it reads one race's win market from its price source (`dogslive/source.py`;
-  slice 1 has only the dummy, which invents prices and loads no page), works the four fair
-  prices here (`dogslive/sums.py`, Callum's method from his skill `trap-group-fair-odds`, the
-  skill's code followed exactly) and posts to `POST /api/dogs-live/state` when anything changed,
+  Once a second it reads the day's card from its price source (`dogslive/source.py`:
+  `card(now)`, then `read(race_id, now)` for one race only) and takes the race in focus, always
+  the next to go off; at its off time, to the second, it moves to the following race (`focus`;
+  the phone chooses nothing, the register, 1 Dec 2026). The only source so far is the dummy,
+  which invents a day of three tracks of eight races, rolling so there are always races ahead,
+  and loads no page. It works the four fair prices (`dogslive/sums.py`, Callum's method from
+  his skill `trap-group-fair-odds`, the skill's code followed exactly) and posts the upcoming
+  races, the race in focus and its prices to `POST /api/dogs-live/state` when anything changed,
   the same state again every 3 s (`HEARTBEAT_S`; the page calls prices old after 5 s). The fair
   prices are decimal only (Callum, 1 Dec 2026). A failed post is not retried in a loop: the
   next pass sends whatever is newest, and while posts keep failing the passes back off
   (`BACKOFF_S`: 1, 2, 5, then 10 s) until one goes through. A refusal is logged with Render's
   `detail` (the key struck out if it were ever in it); a failing source or post never ends the
-  service, and the key is never logged. A later Betfair reader is a price
+  service, and the key is never logged. A Render still on the version before the race list
+  (mid-deploy) refuses the new keys; the service then posts the old shape for 60 s
+  (`OLD_RENDER_S`) and tries the new again. A later Betfair reader is a price
   source of its own, signed in (Betfair shows old odds to a visitor who is not), and is not the
   Scraper; until the register says otherwise, `hub/` still loads no page.
 - Secrets go in `.env` (git-ignored). Never commit tokens, account details or `sub_clients.yaml`.

@@ -95,5 +95,20 @@
 .traps th:first-child, .traps td:first-child { text-align: left; }
 .traps tbody tr:nth-child(even) { background: var(--zebra); }
 
+/* The upcoming races, read-only, in off-time order; the one in focus in bold with a bar. */
+.races { list-style: none; display: flex; flex-direction: column; border-top: 1px solid var(--line-strong); }
+.races li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 8px;
+  font-size: 16px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+}
+.raceOff { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.races li.inFocus { color: var(--ink); font-weight: 700; border-left-color: var(--ink); }
+
 /* Old: every price greyed, the "Old" mark in red beside the age. */
 .stale .off, .stale .decimal, .stale .traps td { color: var(--faint); }
