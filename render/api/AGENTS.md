@@ -849,7 +849,7 @@ Pinnacle's fair reference, joined on the same fixture id.
   (`SAVES_INGEST_KEY`, key-guarded like `/state`).
   The login stays in the Scraper's browser profile, never on Render. Fair
   prices sit in a bounded TTLCache. **PER GOALKEEPER** (the register, 1 Dec 2026):
-  Paddy sells "Goalkeeper To Make N Or More Saves" (N = 1..12) and no match
+  Paddy sells "Goalkeeper To Make N Or More Saves" (N = 3..10 on the pages seen) and no match
   total, so a fair is one keeper's "N or more", stored per (home, away, day,
   side, line), `line` = N − 0.5; `fair_for_keeper(home, away, kickoff, side)`
   looks one up (both names at 0.80, the kick-off within 12 h). A posted row with
