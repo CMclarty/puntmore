@@ -22,7 +22,9 @@ The steps, in order, each a one-key object:
                            with no button, as the stat chain)
   {"type": {"field": "<label>", "text": "<text>"}}
                            the input in that field, cleared and typed (as
-                           bb_saves._type_line does)
+                           bb_saves._type_line does); "placeholder" in
+                           place of "field" names an input by the
+                           placeholder it shows (a box with no button)
   {"wait_ms": n}           at most 5000
   {"dump": "<note>"}       save the page now too (one look, several states)
 
@@ -56,7 +58,7 @@ NOT_FOR_PADDY = ("look is not for Paddy Power pages: the Scraper clicks nothing 
                  "cookie banner and market tabs")
 
 _SELECT_KEYS = {"field", "has", "option", "nth", "prefix"}
-_TYPE_KEYS = {"field", "text", "nth"}
+_TYPE_KEYS = {"field", "placeholder", "text", "nth"}
 
 
 class LookError(ValueError):
@@ -123,8 +125,11 @@ def _check(i: int, step) -> None:
         if "prefix" in arg and not isinstance(arg["prefix"], bool):
             bad("prefix is true or false")
     elif kind == "type":
-        if not isinstance(arg, dict) or not _text(arg.get("field")) or not isinstance(arg.get("text"), str):
-            bad('type needs a field and text: {"field": "<label>", "text": "<text>"}')
+        if (not isinstance(arg, dict) or not isinstance(arg.get("text"), str)
+                or ("field" in arg) == ("placeholder" in arg)
+                or not _text(arg.get("field", arg.get("placeholder")))):
+            bad('type needs a field and text: {"field": "<label>", "text": "<text>"} '
+                '(or "placeholder" in place of "field")')
         for k in arg:
             if k not in _TYPE_KEYS:
                 bad(f"type does not take {k!r} (it takes {', '.join(sorted(_TYPE_KEYS))})")
@@ -213,15 +218,28 @@ def _field_input(page, label, nth=0):
     return page.locator(f"div.field:has(> div.control > button:has-text({_quote(label)})) input").nth(nth)
 
 
+def _placeholder_input(page, placeholder, nth=0):
+    """The input showing exactly that placeholder: a box with no button to
+    name it by (the builder's "Preset Name", seen 1 Dec 2026)."""
+    return page.locator(f"input[placeholder={_quote(placeholder)}]").nth(nth)
+
+
 def _type(page, arg, save):
-    inp = _found(page, lambda: _present(_field_input(page, arg["field"], arg.get("nth", 0))))
-    if inp is None:
-        raise StepFailed(f'no input in the field "{arg["field"]}"')
+    if "placeholder" in arg:
+        name = arg["placeholder"]
+        inp = _found(page, lambda: _present(_placeholder_input(page, name, arg.get("nth", 0))))
+        if inp is None:
+            raise StepFailed(f'no input with the placeholder "{name}"')
+    else:
+        name = arg["field"]
+        inp = _found(page, lambda: _present(_field_input(page, name, arg.get("nth", 0))))
+        if inp is None:
+            raise StepFailed(f'no input in the field "{name}"')
     browser.click(page, inp)
     page.keyboard.press("Control+A")
     page.keyboard.type(arg["text"])
     page.keyboard.press("Tab")
-    return f'typed "{arg["text"]}" in "{arg["field"]}"'
+    return f'typed "{arg["text"]}" in "{name}"'
 
 
 def _wait(page, ms, save):

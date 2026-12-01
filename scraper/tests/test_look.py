@@ -306,3 +306,33 @@ def test_the_command_refuses_in_json_too(cli, capsys):
 def test_the_module_docstring_lists_look(cli):
     doc = cli.__globals__["__doc__"]
     assert "look <job>" in doc and "dump <target>" in doc
+
+
+PRESET = """<html><body><div class="field has-addons">
+<div class="control"><input type="text" placeholder="Preset Name"></div>
+<div class="control"><input type="text" placeholder="Preset Bookmaker"></div>
+<div class="control"><a class="button is-static">Save As Preset</a></div></div></body></html>"""
+
+
+def test_a_box_with_no_button_is_typed_in_by_its_placeholder(page, tmp_path):  # noqa: F811
+    page.set_content(PRESET)
+    ok, said, _ = _run(page, [{"type": {"placeholder": "Preset Bookmaker", "text": "Paddy Power"}},
+                              {"type": {"placeholder": "Preset Name", "text": "Home 4 Saves"}}], tmp_path)
+    assert ok, said
+    assert 'typed "Home 4 Saves" in "Preset Name"' in said[1]
+    assert page.locator("input[placeholder='Preset Name']").input_value() == "Home 4 Saves"
+    assert page.locator("input[placeholder='Preset Bookmaker']").input_value() == "Paddy Power"
+
+
+def test_a_placeholder_that_is_not_there_is_said(page, tmp_path):  # noqa: F811
+    page.set_content(PRESET)
+    ok, said, _ = _run(page, [{"type": {"placeholder": "Coupon Name", "text": "x"}}], tmp_path)
+    assert not ok and 'no input with the placeholder "Coupon Name"' in said[0]
+
+
+def test_type_takes_a_field_or_a_placeholder_not_both():
+    import pytest
+    from scraper.look import LookError, parse_steps
+    with pytest.raises(LookError, match="step 1: type needs a field and text"):
+        parse_steps([{"type": {"field": "saves", "placeholder": "Preset Name", "text": "1"}}])
+    assert parse_steps([{"type": {"placeholder": "Preset Name", "text": "a"}}])
