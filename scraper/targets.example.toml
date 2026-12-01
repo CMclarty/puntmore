@@ -58,7 +58,8 @@
 #   no_budget  true: the job's loads and market-tab clicks are never refused
 #              for its site's hourly or daily budget (they still count in it).
 #              The cool-off, quiet hours and spacing still hold. For the saves
-#              jobs (Callum, 1 Dec 2026; docs/decisions.md). Leave out: false
+#              jobs (Callum, 1 Dec 2026; docs/decisions.md): paddypower and
+#              bookiebashing jobs only, set with the CLI. Leave out: false
 
 # A Bookie Bashing job (docs/decisions.md, "Scraping conduct": the Scraper may
 # run them; Callum, 12 Nov 2026). This one reads Paddy's saves fairs.

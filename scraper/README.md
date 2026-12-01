@@ -279,13 +279,15 @@ python -m scraper targets log racing-tips -n 50   # the job's own log, newest la
 - The running Scraper picks a change up within 60 s (its re-read of the
   file). A change to only `every_min`, `stale_min`, `near_min`, `near_hours`,
   `priority`, `window`, `days`, `until`, `min_rows`, `trust_weight`,
-  `within_h` or `no_budget`, or to a matches job's `relist_min`,
-  `open_gap_min` or `tab_max_hours`, is applied in place: the open tabs stay
-  and are rescheduled (a timed reload is redrawn from the last load, a
-  listing's relist likewise), so it costs no load. A change to `url`,
-  `site`, `mode`, `parser`, `post`, `wait_for` or the rest of `matches`
-  closes the target's tabs and reopens them on the next tick. Disabling or
-  removing a target closes its tabs.
+  `within_h` or `no_budget`, or to a matches job's `relist_min` or
+  `open_gap_min`, is applied in place: the open tabs stay and are
+  rescheduled (a timed reload is redrawn from the last load, a listing's
+  relist likewise). The edit itself loads nothing, but a shortened
+  `every_min`, `stale_min` or `relist_min` can make a load due at once. A
+  change to `url`, `site`, `mode`, `parser`, `post`, `wait_for` or the rest
+  of `matches` (`tab_max_hours` included, so a shorter one does not retire
+  every older match tab) closes the target's tabs and reopens them on the
+  next tick. Disabling or removing a target closes its tabs.
 - `priority` (higher goes first when a site's hourly budget is short),
   `window` (`"HH:MM-HH:MM"` local time; outside it the target's tabs close),
   `days` (`--days fri,sat`: only on those days; none = every day) and `until`
@@ -730,13 +732,20 @@ Targets are of these kinds:
 
 Timings are clamped to the floors in `config._target`, and the site budgets
 (`behaviour.py`) stay the ceiling whatever the file says, except for a job
-set `no_budget = true`.
+set `no_budget = true` (and a job's own `within_h`, which may read games
+further out than `games.within_h`).
 
 ### Not held by the budget
 
 Callum, 1 Dec 2026, about the goalkeeper saves scraping: "Do not stop this
 ever because of budget." The two jobs that feed saves, the Paddy sweep and
-Bookie Bashing's fair prices, are set so:
+Bookie Bashing's fair prices, are set so. Only a Paddy Power or Bookie
+Bashing job takes it, and only from the CLI (the Console refuses it).
+
+**Deploy first.** Code from before this setting silently drops the field
+when it rewrites targets.toml, and the Hub's Console imports the same
+targets library. Restart the Scraper and the Hub on the new code before
+running:
 
 ```sh
 python -m scraper targets set pp-epl-most --no-budget true
@@ -757,11 +766,23 @@ paddypower     loads 19/15 this hour, 150/120 today  not held by the budget: pp-
 
 and every other job of that site stays held by the same count. The job's
 status detail says "not held by the budget"; `targets list` marks it
-`no budget`. Nothing else changes for it: a block still closes the site's
-pages and starts the cool-off (a challenge is never answered; the cool-off
-still needs its hours and a `resume`), Paddy's quiet hours still close its
-pages, its loads keep `<site>.load_gap_s` and `load.any_gap_s` apart, and
-the hosts rule and sign-in limits hold.
+`no budget`. For such a job the ceiling is the spacing between loads:
+`<site>.load_gap_s` and `load.any_gap_s` apart, and each page reloaded no
+sooner than its `stale_min`, `every_min`, relist or `recycle.hours` say. A
+load that fails (a timeout, a network error) counts as the tab's load, so
+it is tried again only when the next reload falls due, not at the pacer's
+rate. What still stops it: a block closes the site's pages and starts the
+cool-off (a challenge is never answered; the cool-off still needs its hours
+and a `resume`), Paddy's quiet hours close its pages, its window, days and
+`until` apply, and disabling it stops it; the hosts rule and sign-in limits
+hold.
+
+Tab reuse: a kept page stays open between reloads. A reload, a stale reload
+or a recycle opens a fresh page in place of the old one and costs one load
+(Playwright frees a page's requests only when the page closes); what the
+same decision stops is tabs being thrown away earlier than their settings
+say (a match tab that came back to life after a stale reload is reloaded
+again, not retired; a `relist_min` or `open_gap_min` edit keeps the pages).
 
 Six fields say when and who first (`schedule.py`):
 - **`near_min`** and **`near_hours`** (default 3): the kick-off sweep. A

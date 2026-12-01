@@ -26,7 +26,7 @@ Targets are targets.toml on the Hub, changed only through scraper/targets.py
 TARGETS_CHECK_S: after an edit a removed or changed target's tabs close, a new
 one opens on the next tick - no restart. A change to its timing, priority,
 window, days, until, min_rows, trust_weight, within_h or no_budget only, and
-to a matches job's relist_min, open_gap_min or tab_max_hours, is applied to
+to a matches job's relist_min or open_gap_min, is applied to
 the open tabs in place (RESCHEDULE_FIELDS, MATCH_RESCHEDULE_FIELDS). A file that will not parse is reported and
 the running targets are kept. The runner writes its state to
 data/status.json every STATUS_EVERY_S, which the Hub reads.
@@ -97,8 +97,10 @@ PARSE_EVERY_S = 60
 RESCHEDULE_FIELDS = ("every_min", "stale_min", "priority", "window", "min_rows", "trust_weight",
                      "near_min", "near_hours", "days", "until", "within_h", "no_budget")
 # ... and of a matches job's [target.matches], these: when its pages are
-# loaded or retired, not which pages are open.
-MATCH_RESCHEDULE_FIELDS = ("relist_min", "open_gap_min", "tab_max_hours")
+# loaded, not which pages are open. Not tab_max_hours: shortened in place it
+# would retire every older match tab and keep its url off until a restart;
+# a change to it reopens the job, which clears the retired list.
+MATCH_RESCHEDULE_FIELDS = ("relist_min", "open_gap_min")
 TARGETS_CHECK_S = 60             # a stat of targets.toml; read only when it changed
 # A matches job with a window whose listings show match links but no kick-off
 # it can read (Paddy's layout moved?): said once in its log, its status detail.
@@ -114,9 +116,9 @@ NOT_HELD = "not held by the budget"
 
 
 class Tab:
-    def __init__(self, target, url, page, capture):
+    def __init__(self, target, url, page, capture, now=None):
         self.target, self.url, self.page, self.capture = target, url, page, capture
-        self.opened = time.time()
+        self.opened = time.time() if now is None else now     # the load's time (tab_max_hours)
         self.last_load = self.opened
         self.fresh_page(page, self.opened)
         # reloaded once for going quiet, at this time; forgotten once the page
@@ -474,7 +476,7 @@ class Runner:
             if tab is None:
                 page = self.ctx.new_page()
                 cap = Capture(page, self.run_dir / _safe(key), self.budget)
-                tab = Tab(target, url, page, cap)
+                tab = Tab(target, url, page, cap, now)
                 self.tabs[key] = tab
                 resp = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
             else:
@@ -493,6 +495,11 @@ class Runner:
         except Exception as exc:
             # a failed load still went out
             self.guard.record_load(site, ask.bare(url) if requested else url, now, requested=requested)
+            # ... and counts as the tab's load: the next try waits the job's
+            # stale_min or every_min (or a relist) like any reload, not the
+            # pacer's gap alone - nothing else holds back a no_budget job.
+            if tab is not None:
+                tab.last_load, tab.due_at = now, None
             why = f"load failed: {exc.__class__.__name__}: {exc}"
             if requested:                       # a request's urls are written bare (ask.py)
                 why = ask.scrub(why)
@@ -905,8 +912,8 @@ class Runner:
         the open tabs keep their pages and take the new definition. A timed
         reload is redrawn from the last load with the new every_min, a
         listing's relist with the new relist_min; a fetch target's next run
-        likewise. The window, days, until, priority, open_gap_min (from the
-        next match opened) and tab_max_hours apply from the next tick."""
+        likewise. The window, days, until, priority and open_gap_min (from
+        the next match opened) apply from the next tick."""
         relist = lambda x: x.matches.relist_min if x.matches else None
         for tab in self.tabs.values():
             if tab.target.name == t.name:

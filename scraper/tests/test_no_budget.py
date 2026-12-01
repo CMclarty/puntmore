@@ -61,6 +61,27 @@ def test_no_budget_is_off_by_default_and_only_true_or_false():
             config._target({"name": "pp", "site": "paddypower", "url": PP, "no_budget": bad})
 
 
+@pytest.mark.parametrize("site,url", [("teamcasino", "https://www.teamcasino.com/x"),
+                                      ("generic", "https://tips.example.org/x")])
+def test_no_budget_is_only_for_paddy_power_and_bookie_bashing(tmp_path, site, url):
+    with pytest.raises(ValueError, match="no_budget is only for paddypower and bookiebashing jobs"):
+        config._target({"name": "x", "site": site, "url": url, "no_budget": True})
+    assert config._target({"name": "x", "site": site, "url": url, "no_budget": False}).no_budget is False
+    path = tmp_path / "targets.toml"
+    T.save(path, [config.Target(name="x", site=site, url=url)])
+    with pytest.raises(T.TargetsError, match="only for paddypower and bookiebashing"):
+        T.set(path, "x", no_budget=True)
+    assert config._target({"name": "b", "site": "bookiebashing", "url": "https://www.bookiebashing.net/a",
+                           "no_budget": True}).no_budget
+
+
+def test_the_budget_settings_say_a_no_budget_job_is_not_held_by_them():
+    from scraper import behaviour
+    for key in ("paddypower.per_hour", "paddypower.per_day", "bookiebashing.per_day"):
+        says = behaviour.setting(key).says
+        assert "0: none, except a no_budget job, which this never stops" in says
+
+
 def test_no_budget_round_trips_through_the_file_and_is_written_only_when_on(tmp_path):
     path = tmp_path / "targets.toml"
     T.save(path, [config.Target(name="pp", site="paddypower", url=PP)])
@@ -176,13 +197,13 @@ def test_it_still_keeps_quiet_hours_and_the_cool_off(tmp_path):
 
 
 def test_a_fetch_job_not_held_by_the_budget_runs(tmp_path, monkeypatch):
-    fetch = config.Target(name="tc", site="teamcasino", url="https://www.teamcasino.com/x",
+    fetch = config.Target(name="bbf", site="bookiebashing", url="https://www.bookiebashing.net/x",
                           mode="fetch", no_budget=True)
     r = _runner(tmp_path, [fetch])
-    for i in range(30):
-        r.guard.record_load("teamcasino", "spent", NOON - 60 - i)
+    for i in range(120):
+        r.guard.record_load("bookiebashing", "spent", NOON - 60 - i)
     r.tick(NOON)
-    assert r.guard.spent("teamcasino", NOON) == (31, 31)
+    assert r.guard.spent("bookiebashing", NOON) == (121, 121)
 
 
 def _clicker(monkeypatch):
@@ -270,3 +291,66 @@ def test_status_says_the_job_is_not_held_by_the_budget(tmp_path, monkeypatch, ca
     pp = next(line for line in out.splitlines() if line.startswith("paddypower "))
     assert "loads 4/2 this hour" in pp and "not held by the budget: free" in pp
     assert not any("not held" in line for line in out.splitlines() if line.startswith("bookiebashing"))
+
+
+class _Timeout(Exception):
+    pass
+
+
+class _DeadCtx(_Ctx):
+    """Every page's goto times out (the site down, the network gone)."""
+    def new_page(self):
+        self.n += 1
+        page = _Page([])
+
+        def goto(*a, **k):
+            raise _Timeout("Timeout 60000ms exceeded")
+        page.goto = goto
+        return page
+
+
+@pytest.mark.parametrize("no_budget", [True, False])
+def test_a_failing_load_waits_its_stale_min_before_it_is_tried_again(tmp_path, no_budget):
+    """With no count to stop it, a load that fails (a timeout) must not be
+    retried at the pacer's rate: it waits the job's stale_min like any reload."""
+    import random
+    random.seed(7)
+    t = config.Target(name="pp", site="paddypower", url=PP, stale_min=20, no_budget=no_budget)
+    r = _runner(tmp_path, [t], _DeadCtx())
+    r.guard.use({**LIMITS, "paddypower": (600, 14400)}, (0, 0), 24)
+    t0 = time.time()
+    hours = 4
+    for i in range(int(hours * 3600 / 15)):
+        r.tick(t0 + 15 * i)
+    ts = [x for (x,) in r.guard.db.execute("SELECT ts FROM loads ORDER BY ts")]
+    assert len(ts) <= hours * 3 + 1
+    assert min(b - a for a, b in zip(ts, ts[1:])) >= 20 * 60
+
+
+def test_a_block_while_not_held_by_the_budget_cools_off_and_loads_nothing_more(tmp_path, monkeypatch):
+    from scraper import runner as runner_mod
+    monkeypatch.setattr(runner_mod.browser, "blocked", lambda page, status=None: "HTTP 429")
+    r = _runner(tmp_path, [_page("free", True)])
+    _spend(r.guard, "paddypower", NOON)
+    r.tick(NOON)
+    assert r.guard.cooloff_active("paddypower", NOON + 1)
+    assert not r.tabs
+    n = r.guard.spent("paddypower", NOON + 1)[1]
+    assert n == 4                                         # the 3 spent and the one that was refused
+    for i in range(1, 4 * 60 * 3):                        # three hours of ticks
+        r.tick(NOON + 15 * i)
+    assert r.guard.spent("paddypower", NOON + 3 * 3600)[1] <= n
+    assert r.guard.db.execute("SELECT COUNT(*) FROM loads WHERE ts > ?", (NOON,)).fetchone()[0] == 0
+
+
+def test_status_prints_the_site_lines_when_status_json_is_half_written(tmp_path, capsys):
+    from scraper import __main__ as cli
+    g = Guard(tmp_path / "guard.sqlite3")
+    g.record_load("paddypower", "u", time.time())
+    (tmp_path / "status.json").write_text('{"at": 1, "targets": [{"name": "pp", "no_bu')
+    s = config.Settings(data_dir=tmp_path, profile_dir=tmp_path / "p", channel=None, alert_webhook=None,
+                        healthcheck_url=None, capture_mb=1, targets=[])
+    cli.status(s)
+    out = capsys.readouterr().out
+    assert any(line.startswith("paddypower ") and "loads 1/" in line for line in out.splitlines())
+    assert "status.json" in out and "heartbeat" in out

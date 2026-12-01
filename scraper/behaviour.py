@@ -81,9 +81,11 @@ def _group(name, *rows) -> tuple[Setting, ...]:
 def _site(site, name, per_hour, per_day, load_gap_s, quiet_hours):
     return (
         (f"{site}.per_hour", "int", per_hour, 0, 600, "loads",
-         f"{name}: page loads in any hour, across all its jobs (0: none)"),
+         f"{name}: page loads in any hour, across all its jobs (0: none, except a no_budget "
+         "job, which this never stops; its loads still count)"),
         (f"{site}.per_day", "int", per_day, 0, 14400, "loads",
-         f"{name}: page loads in any 24 hours, across all its jobs (0: none)"),
+         f"{name}: page loads in any 24 hours, across all its jobs (0: none, except a "
+         "no_budget job, which this never stops; its loads still count)"),
         (f"{site}.load_gap_s", "float", load_gap_s, 0, 3600, "s",
          f"{name}: least gap between two of its page loads (times load.site_gap_x)"),
         (f"{site}.quiet_hours", "bool", quiet_hours, None, None, "",

@@ -615,3 +615,19 @@ def test_within_h_through_the_console(scfg):
     assert "only games within (hours)" in form
     js = c.get("/static/app.js").text
     assert '"within_h"' in js[js.index("const EDIT_FIELDS"):js.index("const LOG_ALL")]
+
+
+def test_the_console_cannot_take_a_job_off_the_budget(scfg):
+    # no_budget (Callum, 1 Dec 2026, the saves jobs) is set only with `python -m scraper targets set`:
+    # the Console's add refuses it, as its set does, and writes nothing.
+    assert "no_budget" not in scraper_targets.EDITABLE
+    before = toml(scfg)
+    c = client(scfg)
+    r = c.post("/api/actions/scraper/targets/add", headers=H, json={
+        "name": "pp-most", "site": "paddypower", "url": "https://www.paddypower.com/football/english-premier-league",
+        "no_budget": True})
+    assert r.status_code == 400 and r.json()["field"] == "no_budget"
+    assert "targets set" in r.json()["message"]
+    r = c.post("/api/actions/scraper/targets/bb-saves/set", headers=H, json={"no_budget": True})
+    assert r.status_code == 400 and r.json()["field"] == "no_budget"
+    assert toml(scfg) == before

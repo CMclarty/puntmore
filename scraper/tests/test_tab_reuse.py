@@ -78,11 +78,11 @@ def test_a_page_that_came_back_after_its_stale_reload_is_reloaded_again_not_reti
 
 
 def test_a_matches_timing_edit_keeps_the_open_pages(tmp_path):
-    """relist_min, open_gap_min and tab_max_hours change only when pages are
-    loaded or retired, not which pages are open: an edit to them is applied
-    in place (no page closed, no load), and a new relist_min redraws each
-    listing's relist from its last load. A change to the pages themselves
-    (link_re, listings, max_tabs, market_tabs) still reopens the job."""
+    """relist_min and open_gap_min change only when pages are loaded, not
+    which pages are open: an edit to them is applied in place (no page
+    closed, no load), and a new relist_min redraws each listing's relist
+    from its last load. A change to the pages themselves (link_re, listings,
+    max_tabs, market_tabs) or to tab_max_hours still reopens the job."""
     import dataclasses
     from scraper.runner import reschedule_only
     random.seed(6)
@@ -94,13 +94,34 @@ def test_a_matches_timing_edit_keeps_the_open_pages(tmp_path):
     listing = r.tabs["pp:list"]
     listing.due_at = t0 + 99_999
     slower = dataclasses.replace(t, matches=dataclasses.replace(t.matches, relist_min=240,
-                                                                open_gap_min=10, tab_max_hours=12))
+                                                                open_gap_min=10))
     assert reschedule_only(t, slower)
     r.apply_targets([slower])
     assert {k: x.page for k, x in r.tabs.items()} == pages
     assert all(x.target is slower for x in r.tabs.values())
     assert listing.due_at is None                     # redrawn from its last load on the next tick
-    for change in ({"link_re": "-vs-"}, {"max_tabs": 2}, {"market_tabs": ("Saves",)},
+    for change in ({"link_re": "-vs-"}, {"max_tabs": 2}, {"market_tabs": ("Saves",)}, {"tab_max_hours": 2},
                    {"listings": ("https://www.paddypower.com/football/la-liga",)}):
         assert not reschedule_only(t, dataclasses.replace(t, matches=dataclasses.replace(t.matches, **change)))
     assert not reschedule_only(t, dataclasses.replace(t, matches=None))
+
+
+def test_shortening_tab_max_hours_reopens_the_job_and_forgets_its_retired_matches(tmp_path):
+    """Applied in place, a shorter tab_max_hours (8 -> 2) would retire every
+    match tab open longer than that and keep its url off until the next
+    restart. It reopens the job instead, as before: the retired list is
+    cleared and the matches are opened again."""
+    import dataclasses
+    random.seed(8)
+    r = _runner(tmp_path)
+    t0 = time.time()
+    key, tab = _match(r, t0)
+    t = r.targets[0]
+    r.retired.setdefault("pp", __import__("collections").deque()).append("https://x/old-v-gone")
+    shorter = dataclasses.replace(t, matches=dataclasses.replace(t.matches, tab_max_hours=2))
+    r.apply_targets([shorter])
+    assert not r.tabs and "pp" not in r.retired             # reopened; nothing kept off
+    t3 = t0 + 3 * 3600
+    for i in range(80):
+        r.tick(t3 + 15 * i)
+    assert key in r.tabs                                     # the same match, opened again

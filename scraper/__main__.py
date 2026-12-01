@@ -228,11 +228,21 @@ def status(s):
     import json
     from .status import site_status
     rep = s.data_dir / "status.json"
-    body = json.loads(rep.read_text()) if rep.exists() else None
+    body, unread = None, None
+    if rep.exists():
+        # Read whole or not at all: a half-written file (the service writes
+        # it every minute) must not stop the site lines below.
+        try:
+            body = json.loads(rep.read_text())
+            if not (isinstance(body, dict) and isinstance(body.get("targets"), list)
+                    and all(isinstance(t, dict) for t in body["targets"])):
+                raise ValueError("not the shape the service writes")
+        except (OSError, ValueError) as exc:
+            body, unread = None, f"{exc.__class__.__name__}: {exc}"
     free = {}                                   # site -> its jobs not held by the budget
     for t in (body or {}).get("targets", []):
         if t.get("no_budget") and t.get("state") != "retired":
-            free.setdefault(t.get("site"), []).append(t["name"])
+            free.setdefault(t.get("site"), []).append(t.get("name"))
     for st in site_status(_guard(s), time.time()):
         line = (f"{st['site']:14} loads {st['loads_hour']}/{st['per_hour']} this hour, "
                 f"{st['loads_day']}/{st['per_day']} today")
@@ -245,14 +255,19 @@ def status(s):
         if st["requested_hour"] or st["requested_day"]:     # ask.py's loads, not in the budget
             print(f"{st['site']}  requested: {st['requested_hour']} this hour, "
                   f"{st['requested_day']} today")
-    if body is not None:
-        print(f"targets        from {body.get('targets_file')}, reported "
-              f"{int(time.time() - body['at'])} s ago")
-        for t in body["targets"]:
-            ago = lambda ts: "never" if ts is None else f"{int(time.time() - ts)} s ago"
-            print(f"  {t['name']:28} {t['state']:8} load {ago(t['last_load'])}, "
-                  f"parse {ago(t['last_parse'])}, posted {t['rows_posted']}"
-                  + (f"  ({t['detail']})" if t.get("detail") else ""))
+    if unread:
+        print(f"targets        {rep} could not be read ({unread}); try again in a moment")
+    elif body is not None:
+        try:
+            print(f"targets        from {body.get('targets_file')}, reported "
+                  f"{int(time.time() - body['at'])} s ago")
+            for t in body["targets"]:
+                ago = lambda ts: "never" if ts is None else f"{int(time.time() - ts)} s ago"
+                print(f"  {t['name']:28} {t['state']:8} load {ago(t['last_load'])}, "
+                      f"parse {ago(t['last_parse'])}, posted {t['rows_posted']}"
+                      + (f"  ({t['detail']})" if t.get("detail") else ""))
+        except (KeyError, TypeError, ValueError) as exc:
+            print(f"targets        {rep} is not as the service writes it ({exc.__class__.__name__}: {exc})")
     hb = s.data_dir / "heartbeat"
     print(f"heartbeat      {int(time.time() - int(hb.read_text()))} s ago" if hb.exists()
           else "heartbeat      none")

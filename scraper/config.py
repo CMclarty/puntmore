@@ -219,10 +219,17 @@ def _within_h(name: str, h) -> float | None:
     return float(h)
 
 
-def _no_budget(name: str, v) -> bool:
-    """true or false, nothing else (a "yes" or a 1 is refused, not guessed)."""
+NO_BUDGET_SITES = ("paddypower", "bookiebashing")   # the saves jobs' sites (Callum, 1 Dec 2026)
+
+
+def _no_budget(name: str, site: str, v) -> bool:
+    """true or false, nothing else (a "yes" or a 1 is refused, not guessed);
+    true only on a Paddy Power or Bookie Bashing job."""
     if not isinstance(v, bool):
         raise ValueError(f"target {name}: no_budget must be true or false, not {v!r}")
+    if v and site not in NO_BUDGET_SITES:
+        raise ValueError(f"target {name}: no_budget is only for paddypower and bookiebashing jobs, "
+                         f"not {site}")
     return v
 
 
@@ -294,7 +301,7 @@ def _target(t: dict) -> Target:
         days=_days(name, t.get("days")),
         until=_until(name, t.get("until")),
         within_h=_within_h(name, t.get("within_h")),
-        no_budget=_no_budget(name, t.get("no_budget", False)),
+        no_budget=_no_budget(name, site, t.get("no_budget", False)),
     )
 
 
