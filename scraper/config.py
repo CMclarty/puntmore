@@ -11,7 +11,9 @@ Render configures the Scraper (docs/decisions.md, 5 Nov 2026). The runner
 checks the file every TARGETS_CHECK_S and applies an edit without a restart.
 
 Every rate limit is a CEILING: config can make the scraper slower or read
-less, never faster.
+less, never faster. The one exception is a target's `no_budget` (Callum,
+1 Dec 2026, for the saves jobs): its loads are not refused for the site's
+hourly or daily count; the cool-off, quiet hours and spacing still hold.
 """
 import os
 import pathlib
@@ -130,6 +132,12 @@ class Target:
     # None = the main setting, behaviour.py's games.within_h; 0 = no limit.
     # Acted on by a matches job (the runner reads kick-offs off its listing).
     within_h: float | None = None
+    # Not held by the site's hourly and daily budget (guard.can_load's
+    # budget_applies): its loads and market-tab clicks are never refused for
+    # the count; the cool-off, quiet hours, the spacing between loads and the
+    # hosts rule still hold, and its loads still count in the site's totals.
+    # Callum, 1 Dec 2026, for the saves jobs (docs/decisions.md).
+    no_budget: bool = False
 
 
 @dataclass(frozen=True)
@@ -211,6 +219,20 @@ def _within_h(name: str, h) -> float | None:
     return float(h)
 
 
+NO_BUDGET_SITES = ("paddypower", "bookiebashing")   # the saves jobs' sites (Callum, 1 Dec 2026)
+
+
+def _no_budget(name: str, site: str, v) -> bool:
+    """true or false, nothing else (a "yes" or a 1 is refused, not guessed);
+    true only on a Paddy Power or Bookie Bashing job."""
+    if not isinstance(v, bool):
+        raise ValueError(f"target {name}: no_budget must be true or false, not {v!r}")
+    if v and site not in NO_BUDGET_SITES:
+        raise ValueError(f"target {name}: no_budget is only for paddypower and bookiebashing jobs, "
+                         f"not {site}")
+    return v
+
+
 MAX_LISTINGS = 8                        # further listing pages one matches job may keep open
 
 
@@ -279,6 +301,7 @@ def _target(t: dict) -> Target:
         days=_days(name, t.get("days")),
         until=_until(name, t.get("until")),
         within_h=_within_h(name, t.get("within_h")),
+        no_budget=_no_budget(name, site, t.get("no_budget", False)),
     )
 
 

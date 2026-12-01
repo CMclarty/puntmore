@@ -43,7 +43,10 @@
                    add --name --site --url [...], set <name> --every-min 15
                    [...], enable/disable/remove <name>; --days fri,sat and
                    --until 2026-11-30 limit a target (a job) to those days and
-                   that last day ("none" clears either); log <name> [-n 50]
+                   that last day ("none" clears either); --no-budget true
+                   lets a job load past its site's hourly and daily budget
+                   (cool-off, quiet hours and spacing still hold; false puts
+                   it back); log <name> [-n 50]
                    prints the job's own log (data/logs/<name>.log); --json for
                    machine output, --file for another file. `targets -h` for
                    more.
@@ -219,11 +222,32 @@ def _prune(root, keep):
 
 def status(s):
     """Per site: budget and cool-off. Per target: the running service's last
-    report (data/status.json) - the same file the Hub reads."""
+    report (data/status.json) - the same file the Hub reads. A site with a
+    job not held by the budget (`no_budget`) names it: its loads count, so
+    the site's loads may read over the limit."""
+    import json
     from .status import site_status
+    rep = s.data_dir / "status.json"
+    body, unread = None, None
+    if rep.exists():
+        # Read whole or not at all: a half-written file (the service writes
+        # it every minute) must not stop the site lines below.
+        try:
+            body = json.loads(rep.read_text())
+            if not (isinstance(body, dict) and isinstance(body.get("targets"), list)
+                    and all(isinstance(t, dict) for t in body["targets"])):
+                raise ValueError("not the shape the service writes")
+        except (OSError, ValueError) as exc:
+            body, unread = None, f"{exc.__class__.__name__}: {exc}"
+    free = {}                                   # site -> its jobs not held by the budget
+    for t in (body or {}).get("targets", []):
+        if t.get("no_budget") and t.get("state") != "retired":
+            free.setdefault(t.get("site"), []).append(t.get("name"))
     for st in site_status(_guard(s), time.time()):
         line = (f"{st['site']:14} loads {st['loads_hour']}/{st['per_hour']} this hour, "
                 f"{st['loads_day']}/{st['per_day']} today")
+        if free.get(st["site"]):
+            line += f"  not held by the budget: {', '.join(free[st['site']])}"
         if st["cooloff"]:
             line += (f"  COOLING OFF ({st['cooloff']}), {st['cooloff_left_h']:.1f} h left, "
                      f"{'needs resume' if st['needs_resume'] else 'resumed'}")
@@ -231,17 +255,19 @@ def status(s):
         if st["requested_hour"] or st["requested_day"]:     # ask.py's loads, not in the budget
             print(f"{st['site']}  requested: {st['requested_hour']} this hour, "
                   f"{st['requested_day']} today")
-    rep = s.data_dir / "status.json"
-    if rep.exists():
-        import json
-        body = json.loads(rep.read_text())
-        print(f"targets        from {body.get('targets_file')}, reported "
-              f"{int(time.time() - body['at'])} s ago")
-        for t in body["targets"]:
-            ago = lambda ts: "never" if ts is None else f"{int(time.time() - ts)} s ago"
-            print(f"  {t['name']:28} {t['state']:8} load {ago(t['last_load'])}, "
-                  f"parse {ago(t['last_parse'])}, posted {t['rows_posted']}"
-                  + (f"  ({t['detail']})" if t.get("detail") else ""))
+    if unread:
+        print(f"targets        {rep} could not be read ({unread}); try again in a moment")
+    elif body is not None:
+        try:
+            print(f"targets        from {body.get('targets_file')}, reported "
+                  f"{int(time.time() - body['at'])} s ago")
+            for t in body["targets"]:
+                ago = lambda ts: "never" if ts is None else f"{int(time.time() - ts)} s ago"
+                print(f"  {t['name']:28} {t['state']:8} load {ago(t['last_load'])}, "
+                      f"parse {ago(t['last_parse'])}, posted {t['rows_posted']}"
+                      + (f"  ({t['detail']})" if t.get("detail") else ""))
+        except (KeyError, TypeError, ValueError) as exc:
+            print(f"targets        {rep} is not as the service writes it ({exc.__class__.__name__}: {exc})")
     hb = s.data_dir / "heartbeat"
     print(f"heartbeat      {int(time.time() - int(hb.read_text()))} s ago" if hb.exists()
           else "heartbeat      none")
@@ -321,6 +347,14 @@ def _matches_json(v):
     return m
 
 
+def _bool(v):
+    """`--no-budget true|false` (any case); anything else is refused."""
+    import argparse
+    if v.strip().lower() in ("true", "false"):
+        return v.strip().lower() == "true"
+    raise argparse.ArgumentTypeError(f"true or false, not {v!r}")
+
+
 def _listings(v):
     """--listings url,url: a matches job's further listing pages; "none" clears them."""
     return [] if v.strip().lower() in ("", "none") else [u.strip() for u in v.split(",") if u.strip()]
@@ -338,6 +372,7 @@ _TARGET_OPTS = (
     ("--matches", "matches", _matches_json),
     ("--listings", "listings", _listings),
     ("--within-h", "within_h", _none_or(float)),
+    ("--no-budget", "no_budget", _bool),
 )
 
 
@@ -699,6 +734,7 @@ def _target_line(d):
     return (f"{d['name']:28} {d['site']:13} {state:12} {d['schedule']}"
             + (f"  priority {d['priority']}" if d["priority"] else "")
             + (_within_words(d.get("within_h")))
+            + ("  no budget" if d.get("no_budget") else "")
             + (f"  ({st['detail']})" if st and st.get("detail") else ""))
 
 

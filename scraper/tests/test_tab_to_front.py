@@ -30,10 +30,10 @@ def test_market_tabs_clicked_on_the_tab_in_front(monkeypatch):
     monkeypatch.setattr(browser, "visible_tabs", lambda p: [])
     r = Runner.__new__(Runner)
     r.spent, r._inner = {}, []
-    r.guard = types.SimpleNamespace(can_load=lambda site, now: (True, None))
+    r.guard = types.SimpleNamespace(can_load=lambda *a, **k: (True, None))
     r._say = lambda *a: None
     r._snapshot_once = lambda *a: None
-    t = types.SimpleNamespace(site="paddypower", name="pp",
+    t = types.SimpleNamespace(site="paddypower", name="pp", no_budget=False,
                               matches=types.SimpleNamespace(market_tabs=["Corners"]))
     tab = types.SimpleNamespace(page=page, capture=None, url=page.url, market_tabs={},
                                 tabs_said=None, next_clicks=0)

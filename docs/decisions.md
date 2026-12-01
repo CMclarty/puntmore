@@ -301,6 +301,24 @@ names and no other; older names appear only in `docs/retired.md`.
   and stops at once on a cool-off, and a challenge on a requested load is a block like any
   other (every Paddy page closed, the cool-off, `resume`); nothing answers it. (Callum,
   26 Nov 2026)
+- **The saves jobs are never stopped by the budget.** Callum, 1 Dec 2026, about the
+  goalkeeper saves scraping: "Do not stop this ever because of budget. But do make sure the
+  tool is reusing the same tab where possible". A Paddy Power or Bookie Bashing job may be set
+  `no_budget = true`, only through the targets CLI (`python -m scraper targets set <job>
+  --no-budget true`; the Console refuses it); it is meant for the two jobs that feed saves, the
+  Paddy sweep (`pp-epl-most`) and `bb-saves`. Such a job's page loads and market-tab clicks are
+  never refused for its site's hourly or daily load count. Its loads are still recorded and
+  still count in the site's totals, so `status` may show a site over its limit and every other
+  job of that site stays held by the count. For such a job the ceiling is the spacing between
+  loads (`<site>.load_gap_s`, `load.any_gap_s`, and its own `stale_min`, `every_min` and
+  relist; a load that fails waits these like any reload). What still stops it: a site's
+  cool-off after a block (a challenge is never answered, and the cool-off still needs its hours
+  and a `resume`), the site's quiet hours, the job's window, days and `until`, and disabling the
+  job; the hosts rule and the sign-in limits hold too. Tab reuse: a reload or a recycle
+  (`recycle.hours`) opens a fresh page in place of the old one in the same tab slot and costs
+  one load; what this decision stops is tabs being thrown away earlier than their settings say.
+  Old code silently drops the field, so the Scraper and the Hub (which imports the targets
+  library) are restarted on the new code before it is set. (1 Dec 2026, Callum)
 - **Never guess a tip.** Parsers are written from real pages only; a parser
   that cannot read the page returns nothing and `min_rows` raises the alarm.
 

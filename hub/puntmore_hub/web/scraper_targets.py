@@ -37,6 +37,8 @@ SITES = ("paddypower", "bookiebashing", "teamcasino", "generic")
 # What the edit form may change (the rest - name, site, mode, parser, post - is remove + add).
 EDITABLE = ("every_min", "stale_min", "near_min", "near_hours", "priority", "window", "min_rows", "trust_weight",
             "wait_for", "url", "days", "until", "listings", "within_h")
+# Set only with `python -m scraper targets set` (Callum, 1 Dec 2026, the saves jobs): never through the console.
+CLI_ONLY = ("no_budget",)
 APPLY_NOTE = "the Scraper applies changes within 60 s"
 BUSY = "being changed by something else"
 # A tile shows a job's newest LOG_TAIL log lines; the log route gives at most LOG_MAX (joblog keeps 1000).
@@ -224,6 +226,10 @@ def _done(lib, t, message: str) -> dict[str, Any]:
 
 def add(cfg: Settings, body: dict[str, Any]) -> dict[str, Any]:
     from .actions import ActionError
+    cli_only = sorted(set(body or {}) & set(CLI_ONLY))
+    if cli_only:
+        raise ActionError(400, f"{', '.join(cli_only)} is set only with `python -m scraper targets set`, "
+                               "not from the console", field=cli_only[0])
     mapping = {k: v for k, v in _clean(body).items() if v is not None}
     if not isinstance(mapping.get("name"), str) or not mapping.get("name"):
         raise ActionError(400, "name is required", field="name")

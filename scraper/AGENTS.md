@@ -27,7 +27,9 @@ prices are `scraper_prices` files that the Hub posts to Render.
 - What a block means and the hosts a job may load are code (`sites.py`, `config.py`). Its
   limits, timings and clicks are the behaviour catalogue (`behaviour.py`): Callum changes them
   live (the Console's Behaviour pane or `python -m scraper behaviour`), every change is logged,
-  and HubAI does not change them. `targets.toml` cannot loosen them.
+  and HubAI does not change them. A job's own `within_h` and `no_budget = true` (below;
+  Callum, 1 Dec 2026) are the `targets.toml` fields that go past them; nothing else there can
+  loosen them.
 - Targets are direct page URLs in `targets.toml`.
 - `look` is how a page is learned (a few plain steps on a job's open page, then the page saved);
   it is not for Paddy Power pages.
@@ -101,6 +103,9 @@ prices are `scraper_prices` files that the Hub posts to Render.
   login form, or the reset form shown in its place), Paddy's market-list url (its limits are in `behaviour.py`).
 - `guard.py` - every load asks it first: budget, cool-off, quiet hours (SQLite);
   a request's load (`ask.py`) skips only the budget and quiet-hours checks;
+  a `no_budget` job's load and market-tab click skip only the budget
+  (`can_load(budget_applies=False)`), and are recorded in `loads` like any
+  other, so they count in the site's totals and hold its other jobs back;
   built from `behaviour.py`'s limits, which it keeps a copy of (`use`). Its
   record of loads (two days) also gives a fetch job's last load (`last_load`).
   A request's load (`ask.py`) is recorded in a table of its own,
@@ -211,7 +216,24 @@ prices are `scraper_prices` files that the Hub posts to Render.
   back off, their tabs left open). Each site's budgets and quiet
   hours (Paddy 15/h, 01-07, by default) are `behaviour.py`'s settings, which
   only Callum changes (the Console's Behaviour pane or `python -m scraper
-  behaviour`; every change logged); no `targets.toml` edit can loosen them.
+  behaviour`; every change logged). A `targets.toml` edit can loosen the
+  budget only by **`no_budget = true`** on a Paddy Power or Bookie Bashing
+  job (Callum, 1 Dec 2026, for the saves jobs `pp-epl-most` and `bb-saves`:
+  "Do not stop this ever because of budget"; the register; `config._target`
+  refuses it on other sites). Set only through `targets set <job>
+  --no-budget true` (false puts it back; the Console refuses it), applied in
+  place within 60 s, no restart. That job's loads and market-tab clicks are
+  never refused for the site's hourly or daily count; they are still
+  recorded and counted, so `status` may read over the limit (`150/120`) and
+  names the job on the site's line, and the job's status detail says "not
+  held by the budget". For it the ceiling is the spacing between loads
+  (`<site>.load_gap_s`, `load.any_gap_s`, its `stale_min`, `every_min` and
+  relist; a load that fails counts as the tab's load and waits these too,
+  `Runner._open`). What still stops it: the cool-off after a block, quiet
+  hours, its window, days and `until`, and disabling it; the hosts rule and
+  the sign-in limits hold. Deploy before use: old code silently drops the
+  field, so restart the Scraper and the Hub (which imports the targets
+  library) on the new code before running `targets set ... --no-budget true`.
   A request's loads (`ask.py`) skip Paddy's budget and quiet-hours checks
   and no other: the gaps between loads, the hosts rule and the cool-off
   hold for them. A request also reads games outside the 48-hour window,

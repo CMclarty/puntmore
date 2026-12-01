@@ -20,6 +20,13 @@ so it spends none of the site's budget (`spent`, `can_load`; Callum,
 `requested` counts it. `loads` keeps the shape it has always had: a service
 of the version before (still running while a new CLI asks, or after a
 rollback) inserts three values into it.
+
+A job not held by the budget (a target's `no_budget`; Callum, 1 Dec 2026,
+about the goalkeeper saves: "Do not stop this ever because of budget.") asks
+`can_load(budget_applies=False)`: the hourly and daily counts are not asked
+for it, the cool-off and quiet hours are. Its loads go in `loads` like any
+other and count in the site's totals (`spent` may read over the limit), so
+every other job of the site stays held by them.
 """
 import sqlite3
 import time
@@ -77,12 +84,17 @@ class Guard:
         start, end = self.quiet
         return start <= h < end if start <= end else (h >= start or h < end)
 
-    def can_load(self, site, now=None, *, quiet_applies=True) -> tuple[bool, str]:
+    def can_load(self, site, now=None, *, quiet_applies=True, budget_applies=True) -> tuple[bool, str]:
+        """Whether a load of `site` may go now. `budget_applies` False: a job
+        not held by the budget (a target's `no_budget`) - the hourly and
+        daily counts are not asked; the cool-off and quiet hours still are."""
         now = now or time.time()
         if self.cooloff_active(site, now):
             return False, "cooling off"
         if quiet_applies and self.in_quiet(now):
             return False, "quiet hours"
+        if not budget_applies:
+            return True, ""
         per_hour, per_day = self.limit(site)
         if self._count(site, now - HOUR) >= per_hour:
             return False, f"hourly budget ({per_hour}) spent"
