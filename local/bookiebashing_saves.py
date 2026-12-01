@@ -1,5 +1,10 @@
 """Fair goalkeeper-saves prices from Bookie Bashing -> puntmore.
 
+RETIRED (1 Dec 2026): do not run. It posts MATCH-TOTAL rows (no `side`), and
+Render now refuses every one of them ("match total: no longer used"): saves
+are priced per goalkeeper (docs/decisions.md). The Scraper's `bb-saves` job
+(scraper/parsers/bb_saves.py) replaces it.
+
 Runs on YOUR PC, not the server: Bookie Bashing is behind your login, and the
 login stays in a browser profile on this machine. The script only sends the
 fair prices it reads to POST /api/paddy/saves-fair, where they are matched to
