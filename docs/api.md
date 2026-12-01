@@ -373,13 +373,15 @@ and the same state again at least every 3 s:
  "race": {"track": "Dummy Park", "off": "2026-12-01T19:04:00Z"},
  "traps": [{"trap": 1, "back": 8.2, "lay": 8.8},      // the traps in the market, each once, 1 to 6
            {"trap": 5, "back": 17.5, "lay": null}],   // lay null: none offered; back may be null too
- "fair": {"inside": {"decimal": 2.52, "fraction": "29/19"},   // a group with no priced trap: null
-          "outside": {...}, "odds": {...}, "evens": {...}},
+ "fair": {"inside": 2.52, "outside": 1.66,           // decimal only; a group with no priced
+          "odds": 3.67, "evens": 1.37},                // trap: null
  "priced_at": "<ISO UTC>"}                            // when the Hub read the prices
 ```
 
 Every key is required and an unknown one is a 422, as is a price outside 1.01 to 1000, a lay
-under its back, a trap twice or a fraction not written `n/d`. A `priced_at` more than 120 s
+under its back, a trap twice, or a fair price that is not a decimal from 1 to 10000 (the fair
+prices are decimal only: Callum, 1 Dec 2026, "give numbers in decimel on the dog tool"). A
+`priced_at` more than 120 s
 ahead of Render's clock is a 422 saying so. The newest post wins. The answer is
 `{"received_at"}`.
 
@@ -388,8 +390,11 @@ ahead of Render's clock is a 422 saying so. The newest post wins. The answer is
 Render's clock, so the page measures the prices' age on Render's clock, not the phone's.
 `GET /dogs-live/stream` (`dogslive`) is Server-Sent Events: `retry: 2000`, then a `data:` line
 with that same message at once, another with each new state as it arrives, and a comment line
-(`: keep-alive`) after 15 s with nothing new. The page uses the stream and polls the JSON route
-every 2 s while the stream fails.
+(`: keep-alive`) after 15 s with nothing new. The stream's grant check closes its database
+session before streaming begins, so an open stream holds no pooled connection. The page uses the
+stream and polls the JSON route every 2 s while the stream fails; it keeps the largest clock
+offset (`server_time` less its own clock) seen since the connection opened, so a message that
+arrives late reads as old.
 
 ### Finder (`/api/finder/*`, Nov 2026)
 

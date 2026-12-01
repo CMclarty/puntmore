@@ -5,8 +5,9 @@
 // same message as JSON, GET /api/dogs-live/state, polled every 2 s when the stream fails. Each
 // message carries Render's clock (`server_time`), so a price's age is measured on Render's
 // clock, not the phone's. Prices are old (greyed and marked, never shown as live) once nothing
-// has arrived for more than 5 s, the newest prices are more than 5 s old, or the connection is
-// down.
+// has arrived for more than 5 s, the newest prices are more than 5 s old, the connection is
+// down, or the app has just come back to the screen and nothing new has arrived since. The fair
+// prices are decimal only (Callum, 1 Dec 2026: "give numbers in decimel on the dog tool").
 export const STALE_AFTER_MS = 5000
 export const POLL_MS = 2000
 export const REOPEN_MS = 10_000
@@ -26,13 +27,38 @@ const ms = (iso) => {
 
 // A message as the page keeps it, or null when it is not one (a failed fetch that the
 // service worker answered with "[]", an older API).
-export function receive(msg, clientNow = Date.now()) {
+//
+// `offsetMs` is Render's clock less the phone's. Each message measures it as `server_time` less
+// the moment it was handled, which is short by however long the message took to arrive; so it
+// is never re-estimated from one message alone. The largest seen since the connection opened
+// (`bestOffsetMs`; a delay can only lower a measurement) is kept, and the page drops it when a
+// connection opens. Otherwise a message handled ten minutes after Render sent it would carry
+// those ten minutes in its offset and read as fresh.
+export function receive(msg, clientNow = Date.now(), bestOffsetMs = null) {
   if (!msg || typeof msg !== 'object' || Array.isArray(msg) || !('state' in msg)) return null
   const server = ms(msg.server_time)
+  const measured = server === null ? null : server - clientNow
+  const known = [bestOffsetMs, measured].filter(v => typeof v === 'number' && Number.isFinite(v))
   return {
     state: msg.state && typeof msg.state === 'object' ? msg.state : null,
-    offsetMs: server === null ? 0 : server - clientNow,
+    offsetMs: known.length ? Math.max(...known) : 0,
     arrivedAt: clientNow,
+  }
+}
+
+// The held message after the app comes back to the screen: old until a new one arrives, since
+// whatever it shows was true when the phone put the page away.
+export const markResumed = (held) => (held ? { ...held, resumed: true } : held)
+
+// Call `onResume` when the page comes back on screen (visibilitychange to visible, or pageshow,
+// iOS's return from its page cache). Returns a function that stops listening.
+export function watchResume(onResume, doc = globalThis.document, win = globalThis.window) {
+  const onVisible = () => { if (doc.visibilityState === 'visible') onResume() }
+  doc.addEventListener('visibilitychange', onVisible)
+  win.addEventListener('pageshow', onResume)
+  return () => {
+    doc.removeEventListener('visibilitychange', onVisible)
+    win.removeEventListener('pageshow', onResume)
   }
 }
 
@@ -46,7 +72,7 @@ export function view(held, { connected, now = Date.now() } = {}) {
     const times = [ms(state.priced_at), ms(state.received_at)].filter(t => t !== null)
     if (times.length) ageMs = Math.max(0, ...times.map(t => serverNow - t))
   }
-  const stale = !connected || !state || ageMs === null
+  const stale = !connected || !state || ageMs === null || Boolean(held.resumed)
     || now - held.arrivedAt > STALE_AFTER_MS || ageMs > STALE_AFTER_MS
   return { state, dummy: state?.source === 'dummy', ageMs, stale }
 }
@@ -66,6 +92,9 @@ export function offText(iso) {
   return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })
 }
 
+// A fair price, decimal to two places: 2.52.
+export const fairText = (v) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '—')
+
 // A Betfair price as the exchange writes it: 8.2, 3.05, 21.
 export const priceText = (p) => (typeof p === 'number' && Number.isFinite(p) ? String(p) : '—')
 
@@ -79,9 +108,12 @@ export function trapRows(state) {
 
 // Keep the page fed: the stream first; while it is failing, the JSON route every POLL_MS.
 // A stream the browser has given up on (closed) is opened again every REOPEN_MS. `onMessage`
-// gets each message Render sends; `onConnected` whether the last way of reading worked.
-// Returns a function that stops it all.
-export function connectLive({ EventSourceImpl = globalThis.EventSource, poll, onMessage, onConnected }) {
+// gets each message Render sends; `onConnected` whether the last way of reading worked;
+// `onReset` that a new connection opened (a stream opened, or polling began), so the clock
+// offset is measured afresh. Returns a function that stops it all.
+export function connectLive({
+  EventSourceImpl = globalThis.EventSource, poll, onMessage, onConnected, onReset = () => {},
+}) {
   let es = null
   let pollTimer = null
   let reopenTimer = null
@@ -101,6 +133,7 @@ export function connectLive({ EventSourceImpl = globalThis.EventSource, poll, on
   }
   const startPolling = () => {
     if (pollTimer || stopped) return
+    onReset()
     pollOnce()
     pollTimer = setInterval(pollOnce, POLL_MS)
   }
@@ -114,7 +147,7 @@ export function connectLive({ EventSourceImpl = globalThis.EventSource, poll, on
       startPolling()
       return
     }
-    es.onopen = () => { if (!stopped) onConnected(true) }
+    es.onopen = () => { if (!stopped) { onReset(); onConnected(true) } }
     es.onmessage = (e) => {
       if (stopped) return
       let msg

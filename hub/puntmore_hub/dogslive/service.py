@@ -6,9 +6,11 @@ grant on the Hub's key). A post goes only when something changed, and the same s
 again every HEARTBEAT_S seconds so the page can tell a quiet race from a dead Hub. Render only
 relays it; nothing is stored there.
 
-A post that fails is not retried in a loop: the state stays unsent and the next pass, a second
-later, sends whatever is newest. A failing source or post is logged and never ends the service.
-The key is never logged.
+A post that fails is not retried in a loop: the state stays unsent and the next pass sends
+whatever is newest. While posts (or the source) keep failing the passes back off (BACKOFF_S: 1, 2, 5, then every
+10 s) so a Render that is down is not hammered; the first success puts it back to once a second.
+A refusal is logged with Render's `detail`. A failing source or post is logged and never ends
+the service. The key is never logged.
 
 Off unless `PUNTMORE_DOGSLIVE=1`, and it needs `PUNTMORE_RENDER_HTTP` and
 `PUNTMORE_RENDER_API_KEY`; without them it says so and exits 0, so the unit stays down quietly.
@@ -34,6 +36,8 @@ HEARTBEAT_S = 3        # the same state again at least this often (the page call
 TIMEOUT_S = 4.0        # one post; under EVERY_S + HEARTBEAT_S so a slow Render cannot pile up
 PATH = "/api/dogs-live/state"
 LOG_FAILURES_EVERY = 60    # a failing post is logged the first time and then every 60th
+BACKOFF_S = (1.0, 2.0, 5.0, 10.0)    # the wait after the 1st, 2nd, 3rd and later failures in a row
+DETAIL_CHARS = 300         # of Render's answer to a refused post, in the log
 
 
 def _iso(t: datetime) -> str:
@@ -61,9 +65,25 @@ def configured(cfg: Settings) -> bool:
     return bool((cfg.render_http or "").strip() and (cfg.render_api_key or "").strip())
 
 
-def post_state(cfg: Settings, payload: dict, opener: Callable = urllib.request.urlopen) -> Optional[int]:
-    """POST one state to Render. Render's status code, or None when Render was not reached.
-    Never raises for a network or HTTP failure."""
+def _detail(body: bytes, key: str) -> Optional[str]:
+    """Render's `detail` from a refused post's body (its JSON `detail`, or the start of the
+    text), cut to DETAIL_CHARS. The key is struck out if it is ever in it."""
+    text = body.decode("utf-8", "replace") if body else ""
+    try:
+        detail = json.loads(text).get("detail")
+        text = detail if isinstance(detail, str) else json.dumps(detail)
+    except (ValueError, AttributeError):
+        pass
+    text = " ".join(text.split())[:DETAIL_CHARS]
+    if key:
+        text = text.replace(key, "[key]")
+    return text or None
+
+
+def post_state(cfg: Settings, payload: dict,
+               opener: Callable = urllib.request.urlopen) -> tuple[Optional[int], Optional[str]]:
+    """POST one state to Render: (Render's status code, its `detail` when it refused the post),
+    or (None, None) when Render was not reached. Never raises for a network or HTTP failure."""
     url = cfg.render_http.strip().rstrip("/") + PATH
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={
         "X-API-Key": cfg.render_api_key.strip(), "Content-Type": "application/json",
@@ -71,12 +91,24 @@ def post_state(cfg: Settings, payload: dict, opener: Callable = urllib.request.u
     try:
         with opener(req, timeout=TIMEOUT_S) as resp:
             resp.read()
-            return resp.status
+            return resp.status, None
     except urllib.error.HTTPError as exc:
-        return exc.code
+        try:
+            body = exc.read() or b""
+        except (OSError, ValueError, AttributeError):
+            body = b""
+        return exc.code, _detail(body, cfg.render_api_key.strip())
     except (urllib.error.URLError, OSError, ValueError) as exc:
         log.debug("post failed: %s", type(exc).__name__)
-        return None
+        return None, None
+
+
+def wait_after(failures: int) -> float:
+    """Seconds from the start of one pass to the next: EVERY_S while posts go through, longer
+    while they keep failing."""
+    if failures <= 0:
+        return EVERY_S
+    return BACKOFF_S[min(failures, len(BACKOFF_S)) - 1]
 
 
 def run(cfg: Settings, source: PriceSource, *, post: Callable = post_state,
@@ -88,6 +120,7 @@ def run(cfg: Settings, source: PriceSource, *, post: Callable = post_state,
     sent_state: Optional[str] = None
     sent_at = float("-inf")
     failures = 0
+    last_said: Optional[tuple] = None
     done = 0
     while passes is None or done < passes:
         started = clock()
@@ -97,16 +130,21 @@ def run(cfg: Settings, source: PriceSource, *, post: Callable = post_state,
                 payload = build_payload(snap)
                 state = _same_state(payload)
                 if state != sent_state or started - sent_at >= HEARTBEAT_S:
-                    status = post(cfg, payload)
+                    status, detail = post(cfg, payload)
                     if status is not None and 200 <= status < 300:
                         if failures:
                             log.info("Render is taking the prices again after %d failed post(s)", failures)
-                        sent_state, sent_at, failures = state, started, 0
+                        sent_state, sent_at, failures, last_said = state, started, 0, None
                     else:
                         failures += 1
-                        if failures == 1 or failures % LOG_FAILURES_EVERY == 0:
-                            log.warning("post to Render failed (%s); %d in a row, next pass tries again",
-                                        "not reached" if status is None else f"answered {status}", failures)
+                        said = (status, detail)
+                        if failures == 1 or failures % LOG_FAILURES_EVERY == 0 or said != last_said:
+                            how = "not reached" if status is None else f"answered {status}"
+                            if detail:
+                                how += f": {detail}"
+                            log.warning("post to Render failed (%s); %d in a row, next try in %.0f s",
+                                        how, failures, wait_after(failures))
+                        last_said = said
         except Exception as exc:   # one bad pass never ends the service
             failures += 1
             if failures == 1 or failures % LOG_FAILURES_EVERY == 0:
@@ -114,7 +152,7 @@ def run(cfg: Settings, source: PriceSource, *, post: Callable = post_state,
         done += 1
         if passes is not None and done >= passes:
             break
-        sleep(max(0.0, EVERY_S - (clock() - started)))
+        sleep(max(0.0, wait_after(failures) - (clock() - started)))
     return done
 
 

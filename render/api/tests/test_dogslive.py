@@ -60,10 +60,7 @@ def state(**over):
         "traps": [{"trap": 1, "back": 8.2, "lay": 8.8}, {"trap": 2, "back": 5.6, "lay": 5.8},
                   {"trap": 3, "back": 9.6, "lay": 11.0}, {"trap": 4, "back": 4.5, "lay": 4.7},
                   {"trap": 5, "back": 17.5, "lay": None}, {"trap": 6, "back": 3.05, "lay": 3.15}],
-        "fair": {"inside": {"decimal": 2.52, "fraction": "29/19"},
-                 "outside": {"decimal": 1.66, "fraction": "2/3"},
-                 "odds": {"decimal": 3.67, "fraction": "8/3"},
-                 "evens": {"decimal": 1.37, "fraction": "3/8"}},
+        "fair": {"inside": 2.52, "outside": 1.66, "odds": 3.67, "evens": 1.37},
         "priced_at": now_iso(),
     }
     body.update(over)
@@ -83,7 +80,7 @@ def test_a_post_is_kept_with_the_time_it_arrived():
     assert got["state"]["race"]["track"] == "Dummy Park"
     assert got["state"]["source"] == "dummy"
     assert got["state"]["traps"][4] == {"trap": 5, "back": 17.5, "lay": None}
-    assert got["state"]["fair"]["inside"] == {"decimal": 2.52, "fraction": "29/19"}
+    assert got["state"]["fair"] == {"inside": 2.52, "outside": 1.66, "odds": 3.67, "evens": 1.37}
     arrived = datetime.fromisoformat(got["state"]["received_at"])
     assert abs((datetime.now(timezone.utc) - arrived).total_seconds()) < 5
     assert datetime.fromisoformat(r.json()["received_at"]) == arrived
@@ -98,11 +95,11 @@ def test_before_any_post_the_state_is_null():
 def test_the_latest_post_wins():
     post(state())
     second = state(race={"track": "Dummy Park", "off": "2026-12-01T19:08:00+00:00"},
-                   fair={**state()["fair"], "evens": {"decimal": 1.4, "fraction": "2/5"}})
+                   fair={**state()["fair"], "evens": 1.4})
     assert post(second).status_code == 200
     got = TestClient(app).get("/dogs-live/state").json()["state"]
     assert got["race"]["off"].startswith("2026-12-01T19:08")
-    assert got["fair"]["evens"] == {"decimal": 1.4, "fraction": "2/5"}
+    assert got["fair"]["evens"] == 1.4
 
 
 def test_a_group_with_no_price_may_be_null():
@@ -116,9 +113,9 @@ def test_a_group_with_no_price_may_be_null():
     {"traps": [{"trap": 1, "back": 0.9, "lay": 2.1}]},                         # under evens... below 1
     {"traps": [{"trap": 1, "back": 2.5, "lay": 2.1}]},                         # lay under back
     {"traps": [{"trap": t, "back": 2.0, "lay": 2.1} for t in (1, 2, 3, 4, 5, 6, 1)]},  # seven
-    {"fair": {"inside": {"decimal": 2.0, "fraction": "1/1"}}},                 # groups missing
-    {"fair": {**state()["fair"], "inside": {"decimal": 2.0, "fraction": "one"}}},
-    {"fair": {**state()["fair"], "inside": {"decimal": 0.5, "fraction": "1/1"}}},
+    {"fair": {"inside": 2.0}},                                                 # groups missing
+    {"fair": {**state()["fair"], "inside": {"decimal": 2.0, "fraction": "1/1"}}},  # decimals only
+    {"fair": {**state()["fair"], "inside": 0.5}},
     {"race": {"track": "", "off": "2026-12-01T19:04:00+00:00"}},
     {"race": {"track": "x" * 81, "off": "2026-12-01T19:04:00+00:00"}},
     {"source": "Dummy Prices!"},
@@ -162,9 +159,27 @@ def test_the_post_takes_the_ingest_grant_and_nothing_else(real_auth, monkeypatch
     assert post(state(), key=hub).status_code == 200
     assert post(state(), key=reader).status_code == 403
     assert TestClient(app).post("/dogs-live/state", json=state()).status_code in (401, 503)
-    # A session is never the ingest grant: the post is key-only.
+    assert TestClient(app).post("/dogs-live/state", json=state(),
+                                headers={"X-API-Key": "wrong"}).status_code in (401, 503)
+
+
+def test_a_session_is_never_the_ingest_grant(real_auth):
+    """Signed in as a `*` account, with no key: the post is still refused, and nothing kept."""
+    from app.models import User
+    from app.security import hash_password
+    db = Session()
+    try:
+        db.add(User(username="callum-test", password_hash=hash_password("a-long-test-password"),
+                    permissions="*"))
+        db.commit()
+    finally:
+        db.close()
     api = TestClient(app)
-    assert api.post("/dogs-live/state", json=state(), headers={"X-API-Key": "wrong"}).status_code in (401, 503)
+    assert api.post("/auth/login", json={"username": "callum-test",
+                                         "password": "a-long-test-password"}).status_code == 200
+    assert api.get("/dogs-live/state").status_code == 200            # the session works...
+    assert api.post("/dogs-live/state", json=state()).status_code == 401   # ...but is not ingest
+    assert api.get("/dogs-live/state").json()["state"] is None
 
 
 def test_the_static_ingest_key_may_post(real_auth):
@@ -232,14 +247,14 @@ def test_the_stream_sends_the_current_state_on_connect_then_each_new_one():
         later = asyncio.ensure_future(gen.__anext__())
         await asyncio.sleep(0.01)
         assert not later.done()                       # nothing new: it waits
-        store.put(state(fair={**state()["fair"], "odds": {"decimal": 3.5, "fraction": "5/2"}}))
+        store.put(state(fair={**state()["fair"], "odds": 3.5}))
         second = await asyncio.wait_for(later, 1)
         await gen.aclose()
         return first, second
     first, second = asyncio.run(go())
     (a,), (b,) = _events([first]), _events([second])
-    assert a["state"]["fair"]["odds"]["fraction"] == "8/3" and a["server_time"]
-    assert b["state"]["fair"]["odds"]["fraction"] == "5/2"
+    assert a["state"]["fair"]["odds"] == 3.67 and a["server_time"]
+    assert b["state"]["fair"]["odds"] == 3.5
     assert first.endswith("\n\n") and second.endswith("\n\n")
 
 

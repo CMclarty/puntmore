@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  POLL_MS, REOPEN_MS, STALE_AFTER_MS, STREAM_URL, ageText, connectLive, offText, priceText,
-  receive, trapRows, view,
+  POLL_MS, REOPEN_MS, STALE_AFTER_MS, STREAM_URL, ageText, connectLive, fairText, markResumed,
+  offText, priceText, receive, trapRows, view, watchResume,
 } from './dogsLive'
 
 const NOW = Date.UTC(2026, 11, 1, 19, 0, 0)
@@ -12,10 +12,7 @@ const state = (over = {}) => ({
   race: { track: 'Dummy Park', off: '2026-12-01T19:04:00+00:00' },
   traps: [{ trap: 1, back: 8.2, lay: 8.8 }, { trap: 2, back: 5.6, lay: 5.8 },
     { trap: 3, back: 9.6, lay: 11 }, { trap: 5, back: 17.5, lay: null }, { trap: 6, back: 3.05, lay: 3.15 }],
-  fair: {
-    inside: { decimal: 2.52, fraction: '29/19' }, outside: { decimal: 1.66, fraction: '2/3' },
-    odds: { decimal: 3.67, fraction: '8/3' }, evens: { decimal: 1.37, fraction: '3/8' },
-  },
+  fair: { inside: 2.52, outside: 1.66, odds: 3.67, evens: 1.37 },
   priced_at: iso(800),
   received_at: iso(600),
   ...over,
@@ -71,6 +68,63 @@ describe('the stale state', () => {
   })
 })
 
+describe('a late message', () => {
+  it('is stale at once when handled long after Render sent it', () => {
+    // Connected at NOW, the phone's clock and Render's agreeing.
+    const first = receive(msg(), NOW)
+    expect(first.offsetMs).toBe(0)
+    // Render sent this one at NOW + 1 s; the phone handles it 600 s later.
+    const sentAt = NOW + 1000
+    const late = msg(state({ priced_at: iso(200, sentAt), received_at: iso(100, sentAt) }), sentAt)
+    const handled = sentAt + 600_000
+    const held = receive(late, handled, first.offsetMs)
+    expect(held.offsetMs).toBe(0)                          // the delay is not taken as clock skew
+    const v = view(held, { connected: true, now: handled })
+    expect(v.stale).toBe(true)
+    expect(ageText(v.ageMs)).toBe('10m')
+  })
+
+  it('keeps the largest offset seen, which a delay can only lower', () => {
+    const a = receive(msg(), NOW + 50)                     // 50 ms in transit
+    const b = receive(msg(msg().state, NOW + 1000), NOW + 1010, a.offsetMs)   // 10 ms
+    expect(b.offsetMs).toBe(-10)
+    const c = receive(msg(msg().state, NOW + 2000), NOW + 2400, b.offsetMs)   // 400 ms
+    expect(c.offsetMs).toBe(-10)
+  })
+
+  it('measures afresh after a reset (no best offset passed)', () => {
+    expect(receive(msg(), NOW + 90_000, null).offsetMs).toBe(-90_000)
+  })
+})
+
+describe('coming back to the screen', () => {
+  it('shows the held prices as old at once, until a new message arrives', () => {
+    const held = receive(msg(), NOW)
+    expect(view(held, { connected: true, now: NOW + 100 }).stale).toBe(false)
+    expect(view(markResumed(held), { connected: true, now: NOW + 100 }).stale).toBe(true)
+    expect(view(receive(msg(), NOW + 100), { connected: true, now: NOW + 100 }).stale).toBe(false)
+    expect(markResumed(null)).toBeNull()
+  })
+
+  it('hears visibilitychange to visible and pageshow, and stops when asked', () => {
+    const doc = new EventTarget()
+    const win = new EventTarget()
+    const calls = []
+    const stop = watchResume(() => calls.push(doc.visibilityState), doc, win)
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(calls).toEqual([])
+    doc.visibilityState = 'visible'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    win.dispatchEvent(new Event('pageshow'))
+    expect(calls).toEqual(['visible', 'visible'])
+    stop()
+    doc.dispatchEvent(new Event('visibilitychange'))
+    win.dispatchEvent(new Event('pageshow'))
+    expect(calls).toHaveLength(2)
+  })
+})
+
 describe('the dummy label', () => {
   it('shows whenever the source is dummy, fresh or stale', () => {
     const held = receive(msg(), NOW)
@@ -88,6 +142,13 @@ describe('formatting', () => {
     expect(offText('2026-12-01T19:04:00+00:00')).toBe('19:04')
     expect(offText('2026-07-01T19:04:00+00:00')).toBe('20:04')
     expect(offText(null)).toBe('—')
+  })
+
+  it('writes the fair prices in decimal only, two places', () => {
+    expect(fairText(2.5)).toBe('2.50')
+    expect(fairText(1.37)).toBe('1.37')
+    expect(fairText(null)).toBe('—')
+    expect(fairText({ decimal: 2.5 })).toBe('—')
   })
 
   it('writes prices as the exchange does, and a missing one as a dash', () => {
@@ -123,10 +184,25 @@ describe('connectLive', () => {
   afterEach(() => { vi.useRealTimers() })
 
   const setup = (poll = vi.fn(async () => msg())) => {
-    const got = [], status = []
-    const stop = connectLive({ EventSourceImpl: FakeES, poll, onMessage: m => got.push(m), onConnected: c => status.push(c) })
-    return { got, status, stop, poll, es: () => FakeES.all.at(-1) }
+    const got = [], status = [], resets = []
+    const stop = connectLive({
+      EventSourceImpl: FakeES, poll, onMessage: m => got.push(m), onConnected: c => status.push(c),
+      onReset: () => resets.push(got.length),
+    })
+    return { got, status, resets, stop, poll, es: () => FakeES.all.at(-1) }
   }
+
+  it('resets the clock offset whenever a connection opens', async () => {
+    const { resets, es, stop } = setup()
+    es().onopen()
+    expect(resets).toEqual([0])
+    es().onerror()                       // falls back to polling: a new way in
+    expect(resets).toEqual([0, 0])
+    await vi.advanceTimersByTimeAsync(0)
+    es().onopen()                        // the browser reconnected the stream
+    expect(resets).toHaveLength(3)
+    stop()
+  })
 
   it('reads the stream and does not poll while it works', async () => {
     const { got, status, poll, es, stop } = setup()

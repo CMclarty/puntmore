@@ -18,6 +18,7 @@ T0 = datetime(2026, 12, 1, 19, 0, 0, tzinfo=timezone.utc)
 RACE = Race(track="Dummy Park", off=datetime(2026, 12, 1, 19, 4, tzinfo=timezone.utc))
 TRAPS = {1: (8.2, 8.8), 2: (5.6, 5.8), 3: (9.6, 11.0), 4: (4.5, 4.7), 5: (17.5, None), 6: (3.05, 3.15)}
 SECRET = "k-not-a-real-key-123"
+OK = (200, None)
 
 
 def snap(traps=None, at=T0) -> Snapshot:
@@ -66,7 +67,7 @@ def test_the_payload_carries_the_race_the_traps_and_the_four_fair_prices():
     assert p["traps"][0] == {"trap": 1, "back": 8.2, "lay": 8.8}
     assert p["traps"][4] == {"trap": 5, "back": 17.5, "lay": None}
     assert set(p["fair"]) == {"inside", "outside", "odds", "evens"}
-    assert p["fair"]["outside"]["fraction"] and p["fair"]["outside"]["decimal"] > 1
+    assert all(isinstance(v, float) and v > 1 for v in p["fair"].values())   # decimals only
     assert p["priced_at"] == "2026-12-01T19:00:00+00:00"
     json.dumps(p)
 
@@ -90,27 +91,57 @@ def test_post_sends_the_key_as_x_api_key_to_the_state_route(on):
                     body=json.loads(req.data), ctype=req.get_header("Content-type"), timeout=timeout)
         return Resp()
 
-    assert service.post_state(on, {"a": 1}, opener=opener) == 200
+    assert service.post_state(on, {"a": 1}, opener=opener) == (200, None)
     assert seen["url"] == "https://render.example/api/dogs-live/state"
     assert seen["method"] == "POST" and seen["key"] == SECRET and seen["body"] == {"a": 1}
     assert seen["ctype"] == "application/json" and seen["timeout"] <= 5
 
 
-def test_post_answers_an_http_error_with_its_status_and_a_network_error_with_none(on):
-    def refused(req, timeout):
-        raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+def _refusing(status, body: bytes):
+    import io
 
+    def opener(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, status, "refused", {}, io.BytesIO(body))
+    return opener
+
+
+def test_post_answers_a_refusal_with_its_status_and_renders_detail(on):
+    body = json.dumps({"detail": [{"loc": ["body", "fair"], "msg": "Field required"}]}).encode()
+    status, detail = service.post_state(on, {}, opener=_refusing(422, body))
+    assert status == 422 and "Field required" in detail and "fair" in detail
+    assert service.post_state(on, {}, opener=_refusing(403, b'{"detail": "Insufficient permissions"}')) == (
+        403, "Insufficient permissions")
+    assert service.post_state(on, {}, opener=_refusing(502, b"<html>Bad gateway</html>")) == (
+        502, "<html>Bad gateway</html>")
+    long = service.post_state(on, {}, opener=_refusing(400, b"x" * 5000))[1]
+    assert len(long) == service.DETAIL_CHARS
+
+
+def test_the_key_never_reaches_the_detail(on):
+    _, detail = service.post_state(on, {}, opener=_refusing(401, json.dumps({"detail": f"bad key {SECRET}"}).encode()))
+    assert SECRET not in detail and "[key]" in detail
+
+
+def test_a_network_failure_is_none(on):
     def down(req, timeout):
         raise urllib.error.URLError("connection refused")
+    assert service.post_state(on, {}, opener=down) == (None, None)
 
-    assert service.post_state(on, {}, opener=refused) == 403
-    assert service.post_state(on, {}, opener=down) is None
+
+def test_a_refusal_is_logged_with_renders_detail_and_never_the_key(on, caplog):
+    clock = Clock()
+    with caplog.at_level(logging.INFO, logger="puntmore.dogslive"):
+        service.run(on, Fixed(snap()), post=lambda cfg, p: (422, "priced_at is more than 120s ahead"),
+                    sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=3)
+    assert "answered 422: priced_at is more than 120s ahead" in caplog.text
+    assert caplog.text.count("answered 422") == 1          # the same refusal is not repeated each pass
+    assert SECRET not in caplog.text
 
 
 def test_only_a_change_is_posted_with_a_heartbeat_in_between(on):
     clock, sent = Clock(), []
     src = Fixed(snap())                    # the same prices every second
-    service.run(on, src, post=lambda cfg, p: sent.append((clock.t, p)) or 200,
+    service.run(on, src, post=lambda cfg, p: sent.append((clock.t, p)) or OK,
                 sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=11)
     assert src.reads == 11
     # Unchanged prices: the first post, then a heartbeat every HEARTBEAT_S, never more often.
@@ -130,7 +161,7 @@ def test_a_change_is_posted_at_once(on):
     moved = dict(TRAPS)
     moved[1] = (8.0, 8.6)
     src = Fixed(snap(), snap(), snap(moved), snap(moved))
-    service.run(on, src, post=lambda cfg, p: sent.append(clock.t) or 200,
+    service.run(on, src, post=lambda cfg, p: sent.append(clock.t) or OK,
                 sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=4)
     assert sent == [0, 2]
 
@@ -138,7 +169,7 @@ def test_a_change_is_posted_at_once(on):
 def test_posts_are_about_a_second_apart_while_prices_move(on):
     clock, sent = Clock(), []
     src = DummySource(rng=random.Random(7), lay_missing_p=0.0)
-    service.run(on, src, post=lambda cfg, p: sent.append(clock.t) or 200,
+    service.run(on, src, post=lambda cfg, p: sent.append(clock.t) or OK,
                 sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=10)
     assert len(sent) >= 8
     assert all(b - a >= service.EVERY_S for a, b in zip(sent, sent[1:]))
@@ -146,7 +177,7 @@ def test_posts_are_about_a_second_apart_while_prices_move(on):
 
 def test_a_failed_post_is_tried_again_next_second_and_never_ends_the_service(on, caplog):
     clock, calls = Clock(), []
-    answers = [None, 500, RuntimeError("boom"), 200, 200]
+    answers = [(None, None), (500, None), RuntimeError("boom"), OK, OK]
 
     def post(cfg, p):
         calls.append(clock.t)
@@ -159,22 +190,23 @@ def test_a_failed_post_is_tried_again_next_second_and_never_ends_the_service(on,
         done = service.run(on, Fixed(snap()), post=post, sleep=clock.sleep, clock=clock.mono,
                            now=clock.wall, passes=5)
     assert done == 5
-    # Not delivered: tried again on each of the next passes until Render answers 2xx; then quiet.
-    assert calls == [0, 1, 2, 3]
+    # Not delivered: tried again on the next passes, backing off 1 s, 2 s, 5 s, until Render
+    # answers 2xx; then quiet until the heartbeat.
+    assert calls == [0, 1, 3, 8]
     assert SECRET not in caplog.text
 
 
 def test_a_failing_source_never_ends_the_service(on):
     clock, sent = Clock(), []
     src = Fixed(RuntimeError("source broke"), snap(), snap())
-    assert service.run(on, src, post=lambda cfg, p: sent.append(clock.t) or 200,
+    assert service.run(on, src, post=lambda cfg, p: sent.append(clock.t) or OK,
                        sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=3) == 3
     assert sent == [1]
 
 
 def test_no_race_posts_nothing(on):
     clock, sent = Clock(), []
-    service.run(on, Fixed(None), post=lambda cfg, p: sent.append(p) or 200,
+    service.run(on, Fixed(None), post=lambda cfg, p: sent.append(p) or OK,
                 sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=3)
     assert sent == []
 
@@ -219,3 +251,21 @@ def test_the_unit_runs_the_service_and_update_restarts_it():
     unit = (Path(__file__).resolve().parent.parent / "deploy" / "systemd" / "puntmore-dogslive.service").read_text()
     assert "puntmore dogslive" in unit and "[Install]" in unit
     assert "puntmore-dogslive.service" in update.UNITS
+
+
+def test_failing_posts_back_off_to_ten_seconds_and_reset_on_success(on):
+    clock, calls = Clock(), []
+    answers = [(None, None)] * 6 + [OK]
+    moved = dict(TRAPS)
+    moved[1] = (8.0, 8.6)
+
+    def post(cfg, p):
+        calls.append(clock.t)
+        return answers.pop(0) if answers else OK
+
+    src = Fixed(*([snap()] * 7 + [snap(moved), snap(moved)]))
+    service.run(on, src, post=post, sleep=clock.sleep, clock=clock.mono, now=clock.wall, passes=9)
+    # Gaps 1, 2, 5, 10, 10, 10 while failing; then a success, and the change after it goes a
+    # second later.
+    assert calls == [0, 1, 3, 8, 18, 28, 38, 39]
+    assert [service.wait_after(n) for n in range(6)] == [1.0, 1.0, 2.0, 5.0, 10.0, 10.0]

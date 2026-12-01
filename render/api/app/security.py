@@ -426,6 +426,42 @@ def require_tool(tool: str):
     return guard
 
 
+def _key_auth_briefly(
+    key: str | None = Depends(presented_key),
+    db: Session = Depends(get_db, scope="function"),
+) -> KeyAuth:
+    return api_key_auth(key, db)
+
+
+def _permissions_briefly(
+    request: Request,
+    auth: KeyAuth = Depends(_key_auth_briefly),
+    db: Session = Depends(get_db, scope="function"),
+) -> str:
+    # The tests' bypass of `user_permissions` (conftest) is honoured here as on
+    # every other route; FastAPI only applies an override where the overridden
+    # function is itself the dependency.
+    override = request.app.dependency_overrides.get(user_permissions)
+    if override is not None:
+        return override()
+    return user_permissions(request, db, auth)
+
+
+def require_tool_briefly(tool: str):
+    """`require_tool` for a response that stays open (a Server-Sent Events
+    stream): the same answers, but its database session is closed when the
+    route function returns, not when the response ends. A yielding dependency
+    is otherwise held for the whole response, so each open stream kept a pooled
+    connection, and 20 of them (pool 5 + overflow 10) hung every signed-in
+    route for 30 s and then failed it (review of PR #95, 1 Dec 2026)."""
+
+    def guard(perms: str = Depends(_permissions_briefly)) -> None:
+        if not has_permission(perms, tool):
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    return guard
+
+
 def require_any_grant(perms: str = Depends(user_permissions)) -> str:
     """Any authenticated caller with at least one KNOWN grant — the docs gate.
     A name that is no longer a grant (the dead `hub`) counts for nothing."""

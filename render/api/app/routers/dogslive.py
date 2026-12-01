@@ -2,9 +2,11 @@
 
 Thin: the store is app/dogslive/. `POST /dogs-live/state` (`ingest_router`) is the Hub's post,
 on the `ingest` grant like `/api/2up/bb`, because the Hub's key already holds it and a new key
-grant needs Callum to run a command on Render. The two reads (`router`, behind the `dogslive`
-grant where it is mounted) are the page's: `GET /dogs-live/stream`, Server-Sent Events, and
-`GET /dogs-live/state`, the same message as JSON for when the stream fails. Nothing is stored in
+grant needs Callum to run a command on Render. The two reads (`router`) are the page's, each
+behind the `dogslive` grant on the route: `GET /dogs-live/stream`, Server-Sent Events, and
+`GET /dogs-live/state`, the same message as JSON for when the stream fails. The stream's guard
+(`require_tool_briefly`) closes its database session before the stream starts: a stream stays
+open for as long as the page does, and must not hold a pooled connection all that time. Nothing is stored in
 the database, nothing is priced here, and nothing here loads a page or places a bet.
 """
 from datetime import datetime, timedelta, timezone
@@ -14,6 +16,7 @@ from fastapi.responses import StreamingResponse
 
 from ..dogslive.store import LiveStore, message, stream_events
 from ..schemas import DogsLiveMessage, DogsLivePostOut, DogsLiveStateIn
+from ..security import require_tool, require_tool_briefly
 from .saves_ingest import require_ingest_key
 
 router = APIRouter(prefix="/dogs-live", tags=["dogslive"])
@@ -45,7 +48,8 @@ async def post_state(request: Request, body: DogsLiveStateIn):
     return DogsLivePostOut(received_at=kept["received_at"])
 
 
-@router.get("/state", response_model=DogsLiveMessage)
+@router.get("/state", response_model=DogsLiveMessage,
+            dependencies=[Depends(require_tool("dogslive"))])
 def get_state(request: Request):
     """The latest state (null before the Hub's first post since Render started) and Render's
     clock. The page's fallback when the stream fails."""
@@ -54,6 +58,7 @@ def get_state(request: Request):
 
 
 @router.get("/stream", response_class=StreamingResponse, response_model=None,
+            dependencies=[Depends(require_tool_briefly("dogslive"))],
             responses={200: {"content": {"text/event-stream": {}},
                              "description": "Server-Sent Events: each `data:` line is the "
                                             "DogsLiveMessage of GET /api/dogs-live/state"}})

@@ -77,13 +77,17 @@ offer switch, no bet log, no results: none was asked for.
 
 ## Live dogs (`pages/DogsLivePage.jsx`, 1 Dec 2026)
 At `/dogs-live` on `me`, apart from the Dogs P&L ledger (`/pnl/dogs`). What was asked for and
-nothing else: the race (track, off), the four fair prices (Inside, Outside, Odds, Evens) as
-decimal and fraction, large enough to read on an iPhone, the six traps' back and lay, how old the
+nothing else: the race (track, off), the four fair prices (Inside, Outside, Odds, Evens) in
+decimal only (Callum, 1 Dec 2026: "give numbers in decimel on the dog tool"), large enough to
+read on an iPhone, the six traps' back and lay, how old the
 prices are, a "Dummy prices" label whenever the state's `source` is `dummy`, and old prices
 greyed and marked "Old" when nothing has arrived for more than 5 s, the prices are over 5 s old
-or the connection is down. It reads `EventSource('/api/dogs-live/stream')` and polls
+or the connection is down, and at once when the app comes back on screen (visibilitychange,
+pageshow) until a new message arrives. It reads `EventSource('/api/dogs-live/stream')` and polls
 `/api/dogs-live/state` every 2 s while the stream fails, in place of `useAutoRefresh`; the age
-is measured on Render's clock (`server_time`). Helpers in `dogsLive.js`, pinned by
+is measured on Render's clock: the offset (`server_time` less the phone's clock) is the largest
+seen since the connection opened, never one message's own, so a message delivered late reads as
+old rather than fresh. Helpers in `dogsLive.js`, pinned by
 `dogsLive.test.js`. The service worker leaves the stream to the browser (`public/sw.js`). The
 5 s rule, the layout and the stream are the builder's calls (1 Dec 2026), not Callum's.
 

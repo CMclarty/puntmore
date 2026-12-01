@@ -776,21 +776,18 @@ class DogsLiveTrap(BaseModel):
         return self
 
 
-class DogsLiveFair(BaseModel):
-    """One group's fair price, worked on the Hub: decimal and fraction ("29/19")."""
-    model_config = ConfigDict(extra="forbid")
-    decimal: float = Field(ge=1, le=10000)
-    fraction: str = Field(pattern=r"^\d{1,5}/\d{1,5}$")
+DogsLiveFair = Optional[Annotated[float, Field(ge=1, le=10000)]]
 
 
 class DogsLiveFairs(BaseModel):
-    """The four groups (Inside 1-3, Outside 4-6, Odds 1, 3, 5, Evens 2, 4, 6); a group none of
-    whose traps has a price is null."""
+    """The four groups' fair prices, worked on the Hub, in decimal only (Callum, 1 Dec 2026:
+    "give numbers in decimel on the dog tool"): Inside 1-3, Outside 4-6, Odds 1, 3, 5, Evens
+    2, 4, 6. A group none of whose traps has a price is null."""
     model_config = ConfigDict(extra="forbid")
-    inside: Optional[DogsLiveFair]
-    outside: Optional[DogsLiveFair]
-    odds: Optional[DogsLiveFair]
-    evens: Optional[DogsLiveFair]
+    inside: DogsLiveFair
+    outside: DogsLiveFair
+    odds: DogsLiveFair
+    evens: DogsLiveFair
 
 
 class DogsLiveStateIn(BaseModel):

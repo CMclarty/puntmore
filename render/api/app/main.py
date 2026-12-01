@@ -395,9 +395,10 @@ if settings.enable_finder:
 if settings.enable_props:
     app.include_router(props_router.router, dependencies=[Depends(require_tool("props"))])
 # Live dogs fair prices (app/dogslive/): relayed from the Hub, in memory. The page's two reads
-# take the `dogslive` grant; the Hub's post takes `ingest` on the route itself.
+# take the `dogslive` grant and the Hub's post `ingest`, each on the route itself (the stream's
+# guard lets go of its database session before streaming: routers/dogslive.py).
 if settings.enable_dogslive:
-    app.include_router(dogslive_router.router, dependencies=[Depends(require_tool("dogslive"))])
+    app.include_router(dogslive_router.router)
     app.include_router(dogslive_router.ingest_router)
 
 # The cross-tool value feed: `value` grant sees every source, a tool grant its

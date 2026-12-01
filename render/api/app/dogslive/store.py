@@ -43,6 +43,11 @@ class LiveStore:
             fut.get_loop().call_soon_threadsafe(_wake, fut)
         return kept
 
+    def waiting(self) -> int:
+        """How many streams are waiting for the next state (each open page has one)."""
+        with self._lock:
+            return len(self._waiters)
+
     def latest(self) -> tuple[Optional[dict], int]:
         with self._lock:
             return self._state, self._version

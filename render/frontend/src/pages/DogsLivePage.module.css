@@ -72,7 +72,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-.fraction { font-family: var(--font-mono); font-size: 20px; color: var(--ink); }
 
 .traps { width: 100%; border-collapse: collapse; font-size: 18px; }
 .traps th {
@@ -97,4 +96,4 @@
 .traps tbody tr:nth-child(even) { background: var(--zebra); }
 
 /* Old: every price greyed, the "Old" mark in red beside the age. */
-.stale .off, .stale .decimal, .stale .fraction, .stale .traps td { color: var(--faint); }
+.stale .off, .stale .decimal, .stale .traps td { color: var(--faint); }

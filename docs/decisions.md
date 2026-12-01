@@ -234,9 +234,10 @@ names and no other; older names appear only in `docs/retired.md`.
   `PUNTMORE_DOGSLIVE`), kept apart from the Dogs P&L ledger; one race at a
   time; prices shown as old when nothing has arrived for 5 s, they are over
   5 s old, or the connection is down; the Hub sends the same state again every
-  3 s; the service is off until `PUNTMORE_DOGSLIVE=1`. Where the skill's
-  printed example and its code differ (Inside 3/2 printed, 29/19 from the
-  code), the code is followed until Callum says which.
+  3 s, backing off to every 10 s while posts keep failing; the service is off
+  until `PUNTMORE_DOGSLIVE=1`. **Decimals only** (Callum, 1 Dec 2026): "give
+  numbers in decimel on the dog tool". The fair prices are worked, sent and
+  shown as decimals; no fractions anywhere.
   (`hub/puntmore_hub/dogslive/`, `render/api/app/dogslive/`, `docs/dataflow.md`)
 
 ## Scraping conduct
