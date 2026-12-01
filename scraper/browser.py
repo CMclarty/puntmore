@@ -338,6 +338,16 @@ _UNDER_POINTER = """(el, a) => {
 _MOVED_PX = 2
 
 
+def to_front(page) -> None:
+    """Bring the page's tab to the front before it is driven, as a person
+    clicks a tab before using it. Never raises: a tab that will not come
+    forward is driven where it is."""
+    try:
+        page.bring_to_front()
+    except Exception:
+        pass
+
+
 def screenshot(page, path, full_page=False, timeout_ms=None) -> None:
     """Save a PNG of the page: bring its tab to the front, then take the
     picture with a time limit. Chrome only draws the tab in front, so a
