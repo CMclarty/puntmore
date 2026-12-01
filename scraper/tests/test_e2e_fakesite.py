@@ -537,6 +537,9 @@ def test_market_tabs_are_clicked_and_their_markets_arrive(tmp_path, site):
                                    "Goalscorer": "not offered"}
         labels = {p[4] for p in tab.capture.pinned if "event-page" in p[2]}
         assert labels == {"tab:Corners", "tab:Cards & Fouls"}
+        # the tab keeps its first event-page for good (this fake page has no
+        # arrival event-page, so it is the Corners click's)
+        assert [(f[2].endswith("tab=Corners"), f[4]) for f in tab.capture.first] == [(True, "first")]
         detail = r.status(t0 + 400)["targets"][0]["detail"]
         assert "Corners loaded 1/1" in detail and "Goalscorer not offered 1/1" in detail
         assert (tmp_path / "samples" / "pp-market-tab-not-found" / "page.html").exists()
