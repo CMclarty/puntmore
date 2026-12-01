@@ -215,8 +215,16 @@ def _install(cmd: list[str]) -> None:
         raise UpdateError("install", f"{' '.join(cmd)}: {(p.stderr or p.stdout).strip()[-800:]}")
 
 
-def _systemctl(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60)
+# A restart waits for the unit to stop. The Scraper finishes its pass of the loop
+# first and its unit gives it 90 s (TimeoutStopSec) before killing it; at 60 s
+# here the restart was called failed while systemd carried it out, the update
+# stayed pending, and the Scraper was restarted again every ten minutes
+# (1 Dec 2026). So a restart is given longer than any unit's stop.
+RESTART_TIMEOUT_S = 180
+
+
+def _systemctl(*args: str, timeout: float = 60) -> subprocess.CompletedProcess:
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=timeout)
 
 
 def enabled_units(units: tuple[str, ...] = UNITS + (SCRAPER_UNIT,)) -> list[str]:
@@ -231,7 +239,7 @@ def restart(units: list[str]) -> None:
     failed = []
     for u in units:   # each once; a failure is reported with the rest, not retried
         try:
-            p = _systemctl("restart", u)
+            p = _systemctl("restart", u, timeout=RESTART_TIMEOUT_S)
         except (OSError, subprocess.TimeoutExpired) as exc:
             failed.append(f"{u}: {exc!r}")
             continue

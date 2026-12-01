@@ -438,3 +438,25 @@ def test_the_aw26_worked_example_is_a_body_record_takes(cfg):
     body = aw26.record(cfg, slip, dry_run=True)["dry_run"]        # every printed time reads
     assert body["receipt"] == "B0000000000000-000000-0"
     assert body["offer"] == "boost" and len(body["legs"]) == 5
+
+
+def test_a_restart_is_given_longer_than_the_scraper_takes_to_stop(monkeypatch):
+    """The Scraper's unit lets it stop for 90 s; a restart called failed at 60 s
+    left the update pending and restarted the Scraper every ten minutes."""
+    from pathlib import Path
+
+    from puntmore_hub import update
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append((cmd, kw["timeout"]))
+        return update.subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(update.subprocess, "run", run)
+    update.restart(["puntmore-scraper.service"])
+    assert seen == [(["systemctl", "--user", "restart", "puntmore-scraper.service"],
+                     update.RESTART_TIMEOUT_S)]
+    unit = Path(__file__).resolve().parents[2] / "scraper/deploy/native/puntmore-scraper.service"
+    stop_s = int(next(line.split("=")[1] for line in unit.read_text().splitlines()
+                      if line.startswith("TimeoutStopSec=")))
+    assert update.RESTART_TIMEOUT_S > stop_s + 30
