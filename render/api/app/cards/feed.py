@@ -17,14 +17,14 @@ def price_events(events, min_edge, book=PADDY_POWER):
     team split, or Pinnacle's own rung where nothing fits — cards/laddered.py).
     One entry point so the router, the feed and the scheduler cannot diverge."""
     rows = compute_laddered_value(events, min_edge, book)
-    # Saves are priced off Bookie Bashing's fair figure, not Pinnacle — a
-    # separate path, joined here so every consumer sees them.
-    rows += saves_value(events, min_edge, book=book)
-    # "Most corners / cards": Paddy's price comes from the desktop scraper, the
-    # fair from the team split (cards/most.py). Paddy's only: the scraper
-    # reads paddypower.com, so its prices must never sit on another book.
+    # Paddy's only: the Scraper reads paddypower.com, so its prices must never
+    # sit on another book. "Most corners / cards": Paddy's price from the
+    # Scraper, the fair from the team split (cards/most.py). Goalkeeper saves:
+    # Paddy's price from the Scraper, the fair Bookie Bashing's, not
+    # Pinnacle's (cards/saves.py).
     if book == PADDY_POWER:
         rows += most_value(events, min_edge)
+        rows += saves_value(events, min_edge)
     rows.sort(key=lambda r: r.edge, reverse=True)
     return rows
 
@@ -64,12 +64,16 @@ def market_name(market_key: str) -> str:
 def describe(bet) -> str:
     """The pick as the page and the Discord alert print it — "Over 9.5 corners",
     or "Arsenal Over 4.5 corners" for a team line, since there the match isn't
-    the subject. One decimal always: every line is an x.5 (pushes are never bet).
+    the subject, and "Brentford keeper 4+ saves" for a goalkeeper's saves. One decimal always: every line is an x.5 (pushes are never bet).
     """
     if bet.market_key.startswith("most_"):
         # A three-way: side is Home | Tie | Away, there is no line.
         who = {"Home": bet.home_team, "Away": bet.away_team}.get(bet.side, "Tie")
         return f"{who} most {bet.market_key.split('_', 1)[1]}"
+    if bet.market_key.startswith("keeper_saves_"):
+        # One goalkeeper's "N or more" (cards/saves.py): line is N - 0.5.
+        team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
+        return f"{team} keeper {round(bet.line + 0.5)}+ saves"
     if bet.market_key.startswith("team_"):
         team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
         kind = "corners" if "corners" in bet.market_key else "cards"
@@ -270,10 +274,33 @@ def diagnose(client) -> dict:
     LAST_CARDS_ERROR = _last if book == PADDY_POWER else {}
     if LAST_CARDS_ERROR:
         verdict = f"The last sweep FAILED before pricing: {LAST_CARDS_ERROR['error']}"
-    return {
+    out = {
         "verdict": verdict,
         "sweep_error": dict(LAST_CARDS_ERROR) or None,
         "sweep": sweep,
         "pricing": priced,
         "fit_cache": fit_store.status(),
+    }
+    if book == PADDY_POWER:
+        out["saves"] = saves_status()
+    return out
+
+
+def saves_status() -> dict:
+    """Goalkeeper saves (cards/saves.py): what the Scraper has posted and is
+    held now, and what the last pricing pass made of it. `matched`: Paddy
+    prices joined to a sweep fixture; `paired`: of those, with Bookie
+    Bashing's fair for that keeper at that line; `rows`: cleared the pass's
+    `min_edge`; `unmatched`: up to five games Paddy priced that no fixture
+    matched (a team name the alias table does not fold, or no such fixture)."""
+    from . import saves
+    run = dict(saves.LAST_RUN)
+    return {
+        "paddy_prices_held": len(saves.PADDY_STORE),
+        "fairs_held": len(saves.STORE),
+        "matched": run.get("matched", 0),
+        "paired": run.get("paired", 0),
+        "rows": run.get("rows", 0),
+        "min_edge": run.get("min_edge"),
+        "unmatched": run.get("unmatched", []),
     }

@@ -38,9 +38,9 @@ in UTC, turned from the terminal's printed London time on the Hub (`aw26.py`).
 Each leg's fair comes from Paddy's board as it stood at the slip's printed time
 (`GET /api/paddy/board-at`, kept by the Paddy sweep in `paddy_lines` for 14 days after
 kick-off, `render/api/app/cards/history.py`); a leg not on it is neutral. Paddy's board
-has no saves rows yet (its fairs are per goalkeeper since 1 Dec 2026, and Paddy's own
-per-goalkeeper prices are not read yet), so a per-goalkeeper saves leg is recorded with an
-assumed fair.
+carries a goalkeeper's saves line ("Brentford keeper 4+ saves") only where both Paddy's
+price and Bookie Bashing's fair for that keeper and N had arrived (`cards/saves.py`); a
+saves leg not on it is recorded with an assumed fair.
 
 ## The four rules
 
@@ -86,13 +86,19 @@ assumed fair.
      `GET /api/paddy/feed` with `market` `most_corners` or `most_cards` (its `odds` is Paddy's
      price) proves the price arrived. A fair-only entry in the match's `fairs` does not: it shows
      whenever no outcome clears the minimum edge, whether or not the price arrived
-     (`cards/most.py::most_value`, `cards/feed.py::build_feed`). `/api/paddy/saves-fair`: the
-     feed cannot prove it. These rows are Bookie Bashing's fairs, one goalkeeper's line each (a row
-     with no `side`, the old match total, is answered in `rejected`, "match total: no longer
-     used"); they never make a most-corners or most-cards row, and no saves bet shows until
-     Paddy's own per-goalkeeper prices are read off Paddy's page (`cards/saves.py`). The proof is the 2xx in the
-     daemon's journal ("sent N row(s), Render answered …"); a file in `done/prices/` was handled,
-     and the journal says how.
+     (`cards/most.py::most_value`, `cards/feed.py::build_feed`). Paddy's goalkeeper saves
+     prices ride in the same posts (`market` `keeper_saves`); one out of range, or whose `team`
+     is not its `side`, is named in `rejected`. `/api/paddy/saves-fair`: Bookie Bashing's fairs,
+     one goalkeeper's line each (a row with no `side`, the old match total, is answered in
+     `rejected`, "match total: no longer used"). A saves bet on the feed (`market` `saves`, pick
+     "Brentford keeper 4+ saves", `odds` Paddy's, `fair` Bookie Bashing's) proves both halves
+     arrived and joined; there is no fair-only saves entry, so no bet does not say which half
+     is missing. `GET /api/paddy/diagnostics` → `saves` does: Paddy prices and fairs held, then
+     the last pass's `matched` (a Paddy price joined to a sweep fixture), `paired` (with a fair
+     for that keeper at that line), `rows` (cleared the minimum edge) and up to five
+     `unmatched` games, usually a team name spelt differently (`cards/saves.py`). The proof of
+     a post is the 2xx in the daemon's journal ("sent N row(s), Render answered …"); a file in
+     `done/prices/` was handled, and the journal says how.
 - **What one Scraper job did (paused, failed, delivered, went quiet):** its own log,
   `<scraper data>/logs/<name>.log`: `python -m scraper targets log NAME`, or the newest lines on
   its tile in the Console's Scraper tab.

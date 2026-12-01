@@ -116,3 +116,76 @@ def test_the_ingest_endpoint_stores_what_it_can_read(monkeypatch):
         {"home": "A", "away": "B", "kickoff": _iso(3), "market": "most_goals",
          "home_price": 2.0, "tie_price": 7.0, "away_price": 2.4}]})
     assert bad.status_code == 422
+
+
+# --- Paddy's goalkeeper saves prices ride in the same batches -----------------
+
+def _keeper(**over):
+    row = {"home": "Arsenal", "away": "Chelsea", "kickoff": _iso(3), "market": "keeper_saves",
+           "side": "away", "team": "Chelsea", "n": 4, "price": 2.5}
+    row.update(over)
+    return row
+
+
+def _most_row(**over):
+    row = {"home": "Arsenal", "away": "Chelsea", "kickoff": _iso(3), "market": "most_corners",
+           "home_price": 2.0, "tie_price": 7.0, "away_price": 2.4}
+    row.update(over)
+    return row
+
+
+@pytest.fixture
+def ingest(monkeypatch):
+    from app.cards import saves
+    monkeypatch.setattr(settings, "saves_ingest_key", KEY)
+    saves.PADDY_STORE.clear()
+    yield TestClient(app)
+    saves.PADDY_STORE.clear()
+
+
+def test_a_batch_mixing_most_rows_and_keeper_saves_rows_stores_both(ingest):
+    from app.cards import saves
+    r = ingest.post("/paddy/most-prices", headers={"X-API-Key": KEY}, json={"prices": [
+        _most_row(), _keeper(), _keeper(side="home", team="Arsenal", n=3, price=1.8)]})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"stored": 3, "rejected": []}
+    assert len(most.STORE.values()) == 1
+    held = sorted((p.side, p.team, p.n, p.price) for p in saves.PADDY_STORE.values())
+    assert held == [("away", "Chelsea", 4, 2.5), ("home", "Arsenal", 3, 1.8)]
+
+
+def test_a_bad_keeper_row_is_named_and_never_costs_the_good_rows(ingest):
+    from app.cards import saves
+    bad = [_keeper(n=16), _keeper(n=0), _keeper(price=1.0), _keeper(price=1500),
+           _keeper(n="four"), _keeper(side="draw"), _keeper(price=None),
+           {k: v for k, v in _keeper().items() if k != "side"},
+           _keeper(kickoff="not a time"), _keeper(team="Arsenal")]
+    r = ingest.post("/paddy/most-prices", headers={"X-API-Key": KEY}, json={"prices": [
+        _most_row(), *bad, _keeper(n=10, price=126.0)]})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["stored"] == 2
+    reasons = [x["reason"] for x in out["rejected"]]
+    assert len(reasons) == len(bad)
+    assert all(x["match"] == "Arsenal v Chelsea" for x in out["rejected"])
+    assert [x.split(":")[1].strip() for x in reasons[:8]] == [
+        "n", "n", "price", "price", "n", "side", "price", "side"]
+    assert reasons[8:] == ["kickoff unreadable", "saves: team Arsenal is not the away side"]
+    assert len(most.STORE.values()) == 1
+    assert [(p.n, p.price) for p in saves.PADDY_STORE.values()] == [(10, 126.0)]
+
+
+def test_paddy_names_need_not_equal_the_fixtures(ingest):
+    """Paddy's names ("Betis"), Bookie Bashing's and OddsPapi's are matched by
+    similarity, never equality."""
+    r = ingest.post("/paddy/most-prices", headers={"X-API-Key": KEY}, json={"prices": [
+        _keeper(home="Betis", away="Rayo Vallecano", side="home", team="Betis")]})
+    assert r.json() == {"stored": 1, "rejected": []}
+
+
+def test_an_unknown_market_or_a_bad_most_row_still_refuses_the_post(ingest):
+    for row in (_keeper(market="keeper_goals"), _most_row(home_price=150)):
+        r = ingest.post("/paddy/most-prices", headers={"X-API-Key": KEY},
+                        json={"prices": [_most_row(), _keeper(), row]})
+        assert r.status_code == 422
+    assert len(most.STORE.values()) == 0

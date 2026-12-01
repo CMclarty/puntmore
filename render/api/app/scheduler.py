@@ -349,7 +349,8 @@ def paddy_health(notifier=None) -> list[str]:
     anything. Never allowed to break the daily job."""
     try:
         from .cards import most, saves
-        lines = health.report(saves=len(saves.STORE), most=len(most.STORE))
+        lines = health.report(saves=len(saves.STORE), keeper=len(saves.PADDY_STORE),
+                              most=len(most.STORE))
         # The instance has 512 MB and has been restarted for memory before:
         # the resident size belongs in the morning post, not only in diagnostics.
         from .diagnostics import rss_mb
