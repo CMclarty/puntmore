@@ -228,7 +228,12 @@ prices are `scraper_prices` files that the Hub posts to Render.
   (`scraper/parsers/`, one module each) are written only from what the real
   pages were seen to do: `bb_saves` drives the Bookie Bashing bet builder
   (above; a Bookie Bashing job like any Callum adds, `docs/decisions.md`); `pp_most` reads Paddy's most-corners /
-  most-cards three-ways (written from the 29 Oct 2026 capture); `pp_listing`
+  most-cards three-ways (written from the 29 Oct 2026 capture) and, off the
+  same pages with no further load or click, Paddy's goalkeeper saves
+  (`keeper_saves`, one row per keeper per N saves, full match only; written
+  from the 26 Nov 2026 `ask` capture). The saves are on the page's first tab:
+  the sweep's Corners and Cards clicks are not known to keep them refreshed,
+  so they are sent only while fresh, like every pp_most price; `pp_listing`
   reads the kick-off times off a Paddy listing (written from the 12 Nov 2026
   dump; the coming week's headers, "Tomorrow" and a bare weekday, from the 19 Nov 2026 dump); `tc_reload` reads Team Casino's reload-offers dashboard (written
   from the signed-in page `look` saved on 13 Nov 2026); `bb_2up` reads Bookie

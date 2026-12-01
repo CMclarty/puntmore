@@ -1,5 +1,5 @@
-"""Paddy Power's "most corners" / "most cards" three-ways on a match page,
-for POST /api/paddy/most-prices.
+"""Paddy Power's "most corners" / "most cards" three-ways and its goalkeeper
+saves on a match page, for POST /api/paddy/most-prices.
 
 Written from the 29 Oct 2026 capture (Chelsea v Man Utd, Corners and Cards &
 Fouls tabs clicked; trimmed into tests/fixtures/pp_most/):
@@ -23,14 +23,40 @@ Fouls tabs clicked; trimmed into tests/fixtures/pp_most/):
 Names and kickoff come from the event-page; the newest price for each
 selection wins, whichever payload it came in. trueOdds is the fractional
 price Paddy pays (8/15 = 1.5333), not the rounded display (1.53).
+
+Goalkeeper saves (`keeper_saves`), written from the 26 Nov 2026 capture
+(Betis v Rayo Vallecano, `ask` read: first load, nothing clicked; trimmed
+into tests/fixtures/pp_most/5-*, 6-*):
+
+- The arrival event-page carries GOALKEEPER_TO_MAKE_<N>_OR_MORE_SAVES for
+  N = 3..10 ("Goalkeeper To Make N Or More Saves"), each with two runners
+  "<Team> Goalkeeper"; its layout lists them on the Popular tab (the
+  default) and Bet Builder, not on Corners or Cards & Fouls. Only that
+  whole type is read: Paddy's catalogue also has first-half versions
+  (..._SAVES_IN_THE_FIRST_HALF) and others, which are not.
+- The larger of the page's first two getMarketPrices polls carried all
+  eight saves markets. The capture spans two seconds, one poll of each, so
+  it does not show how often they are polled, nor whether they still are
+  once the sweep has clicked Corners or Cards (by the rule above, likely
+  not). No tab is clicked for them: a saves price is sent only while fresh
+  (PRICE_FRESH_S), like the rest, and names come only from an event-page
+  still in the capture, so on a sweep page they go after the arrival.
+- One row per keeper per N, {home, away, kickoff, market: "keeper_saves",
+  side, team, n, price}: the runner's team (its name less " Goalkeeper")
+  must be exactly the event's home or away name, else no row. Each keeper
+  stands alone: one suspended runner does not take the other's row.
 """
 import json
+import re
 import time
 
 PRICE_FRESH_S = 15 * 60
 MARKETS = {"CORNERS_MATCH_BET": "most_corners",
            "TEAM_TO_RECEIVE_THE_MOST_CARDS": "most_cards"}
 TIE_NAMES = {"draw", "tie"}
+SAVES = "keeper_saves"
+SAVES_TYPE = re.compile(r"GOALKEEPER_TO_MAKE_(\d+)_OR_MORE_SAVES")   # whole type only
+KEEPER = " Goalkeeper"
 
 
 def _odds(runner) -> float | None:
@@ -73,10 +99,13 @@ def pp_most(page, capture, now=None) -> list[dict]:
             for eid, ev in (att.get("events") or {}).items():
                 events[str(eid)] = ev
             for mid, m in (att.get("markets") or {}).items():
-                kind = MARKETS.get(m.get("marketType"))
+                kind, n = MARKETS.get(m.get("marketType")), None
+                saves = SAVES_TYPE.fullmatch(str(m.get("marketType")))
+                if saves:
+                    kind, n = SAVES, int(saves.group(1))
                 if not kind:
                     continue
-                markets[mid] = {"market": kind, "event": str(m.get("eventId")),
+                markets[mid] = {"market": kind, "n": n, "event": str(m.get("eventId")),
                                 "open": m.get("marketStatus") == "OPEN",
                                 "runners": {r.get("selectionId"): r.get("runnerName", "")
                                             for r in m.get("runners", [])}}
@@ -96,6 +125,9 @@ def pp_most(page, capture, now=None) -> list[dict]:
         if not m["open"] or not ev or " v " not in ev.get("name", ""):
             continue
         home, away = (s.strip() for s in ev["name"].split(" v ", 1))
+        if m["market"] == SAVES:
+            rows.extend(_saves_rows(m, mid, prices, home, away, ev.get("openDate"), now))
+            continue
         got = {}
         for sel, name in m["runners"].items():
             seen = prices.get((mid, sel))
@@ -109,4 +141,22 @@ def pp_most(page, capture, now=None) -> list[dict]:
             rows.append({"home": home, "away": away, "kickoff": ev.get("openDate"),
                          "market": m["market"], "home_price": round(got["home"], 4),
                          "tie_price": round(got["tie"], 4), "away_price": round(got["away"], 4)})
+    return rows
+
+
+def _saves_rows(m, mid, prices, home, away, kickoff, now) -> list[dict]:
+    """One row per keeper with a fresh price, each on its own: a runner named
+    "<Team> Goalkeeper" whose team is exactly one of the match's two sides.
+    Anything else is not a row (never a guess at the side)."""
+    rows = []
+    for sel, name in m["runners"].items():
+        seen = prices.get((mid, sel))
+        if seen is None or now - seen[0] > PRICE_FRESH_S or not name.endswith(KEEPER):
+            continue
+        team = name[:-len(KEEPER)].strip()
+        sides = [s for s, t in (("home", home), ("away", away)) if t == team]
+        if len(sides) != 1:
+            continue
+        rows.append({"home": home, "away": away, "kickoff": kickoff, "market": SAVES,
+                     "side": sides[0], "team": team, "n": m["n"], "price": round(seen[1], 4)})
     return rows
