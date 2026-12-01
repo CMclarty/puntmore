@@ -520,14 +520,21 @@ The older product decisions, settled while the coupon tracker was built.
   tool". Its first aim is the load on Bookie Bashing, ahead of freshness. Callum, 1 Dec 2026:
   "technically the prime target is reducing scraping load on BB", and "the fair odds very
   rarely change, it's the paddy odds that get cut and change". So most calls touch nothing on
-  the page and read the table already drawn; "Update Data" is pressed at most every
-  `bb.coupon_update_every_s` (its own setting, 1800 s by default, 300 to 7000), the coupon is
-  selected only when another shows, and the games are added only when there are none or they
-  are over 6 hours old. In steady state that is about 2 actions an hour on Bookie Bashing (the
-  two presses), plus a refresh of the games (10 actions) at most every 6 hours. The rows read
-  are handed over on every call, so Render's copy (priced while under 2 hours old,
-  `FAIR_MAX_AGE_S`) never ages out between presses; the setting stays below 2 hours. Its rows
-  are `bb_saves`' rows, posted to the same `/api/paddy/saves-fair`. It depends on what is in
+  the page and read the table already drawn; "Update Data" is pressed every
+  `bb.coupon_update_every_s` (its own setting, 1800 s by default, 300 to 3300), the coupon is
+  selected only when another shows, and the games are added only when there are none, they
+  are over 6 hours old or from an earlier day. A reload loses the coupon and its games (seen
+  1 Dec 2026), so each fresh page costs the load and about 12 actions (the coupon, three
+  competitions at three actions each, one press); the parser marks the page active on every
+  call, so fresh pages come only from the recycle and restarts, and the job's `every_min` is
+  cleared when it is switched over. Steady state is about 2 actions an hour on Bookie Bashing
+  plus those rebuilds (about 5 an hour with the live 4-hour recycle); each failure path is
+  held by a per-job clock that a reload or restart does not reset, its worst hour stated in
+  the parser's docstring. Old fairs are never posted as fresh: rows are handed over only
+  after the tool's data dot has been seen green following the parser's own press, and only
+  until the fairs are twice the setting old (6600 seconds at most, under Render's 2-hour
+  `FAIR_MAX_AGE_S`); otherwise it says "fairs not refreshed since HH:MM". Its rows are
+  `bb_saves`' rows, posted to the same `/api/paddy/saves-fair`. It depends on what is in
   Callum's Bookie Bashing account, made by hand: the eight presets `Home 3 Saves` ...
   `Home 10 Saves` (the keeper's N or more saves, saved under the bookmaker "Paddy Power") and
   the saved coupon `Keeper saves` holding them. The Scraper never writes to the account from
@@ -535,12 +542,15 @@ The older product decisions, settled while the coupon tracker was built.
   that coupon, a competition and "all" games, and types nothing; a missing coupon is said,
   never made. `bb_saves` stays as the fallback, and the `bb-saves` job keeps it, until the new
   parser has run live and the job's `parser` is changed by a `targets` edit (Callum's, after
-  a live check of what its docstring lists as not yet seen). The builder's calls, not
+  a live check of what its docstring lists as not yet seen); the `bb-coupon-look` job is
+  removed first, as two tabs on one coupon would undo each other. The builder's calls, not
   Callum's: the competitions it adds (the three the Paddy sweep covers: English Premier
   League, Spanish La Liga, Italian Serie A); the 6 hours after which games are added again,
-  and adding them again when the page holds games it did not add; a page just loaded counted
-  as just updated; a call held to about 20 seconds; a rest of at most an hour while any game
-  on the coupon is hidden for want of odds; a keeper's line shown twice gives no row.
+  and adding them again on a new London day and when the page holds games it did not add;
+  fairs handed over until twice the setting old; the retry clocks (10 minutes for a refresh,
+  a failed press and a coupon that did not take; 5 minutes between presses); a coupon left
+  empty resting an hour, doubling; a coupon whose games are all hidden kept open, not rested;
+  a call held to about 20 seconds; a keeper's line shown twice gives no row.
 
 ### Design
 

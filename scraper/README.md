@@ -35,22 +35,37 @@ every keeper's "N or more saves" for every game added, where `bb_saves` takes
 about 70 seconds of every pass. It needs, in Callum's Bookie Bashing account,
 the eight presets `Home 3 Saves` ... `Home 10 Saves` and the saved coupon
 `Keeper saves` holding them (made by hand; the parser never makes or saves
-anything there). Its first aim is little load on Bookie Bashing (Callum:
-"technically the prime target is reducing scraping load on BB"): a call
-(about 20 seconds at most) selects the coupon only when another shows, adds
-the games of its competitions (English Premier League, Spanish La Liga,
-Italian Serie A) only when there are none or they are over 6 hours old,
-presses "Update Data" at most every `bb.coupon_update_every_s` (1800 s by
-default; kept under Render's 2-hour limit on a fair), and otherwise only
-reads the table already drawn: about 2 actions an hour in steady state. It
-hands over the rows it reads on every call, so Render's copy stays fresh
-between presses. It presses nothing but "Clear Games", "Add Game(s)" and
-"Update Data". The
-window and the rest are `bb_saves`'. `bb_saves` stays as the fallback until
-the coupon reader has run live; the switch is `python -m scraper targets set
-bb-saves --parser bb_saves_coupon --url
-https://www.bookiebashing.net/tools/daily/#/coupon`, after the live check of
-what its docstring lists as not yet seen.
+anything there, and presses nothing but "Clear Games", "Add Game(s)" and
+"Update Data"). Its first aim is little load on Bookie Bashing (Callum:
+"technically the prime target is reducing scraping load on BB"): most calls
+only read the table already drawn. It chooses the coupon only when another
+shows, adds its competitions' games (English Premier League, Spanish La
+Liga, Italian Serie A; each competition chosen, Select Date/Game set to "all
+(N)", "Add Game(s)") only when there are none, they are over 6 hours old or
+from an earlier day, and presses "Update Data" every
+`bb.coupon_update_every_s` (1800 s by default, 3300 at most). It hands rows
+over only while the fairs are fresh: the data dot in the tool's bar seen
+green after its own press, and at most twice the setting old (6600 s at
+most, under Render's 2-hour limit); otherwise it says "fairs not refreshed
+since HH:MM". A reload loses the coupon and its games (seen 1 Dec 2026), so
+each fresh page costs the load and a rebuild of about 12 actions (the
+coupon, 3 x 3 for the games, one press); the parser marks the page active
+on every call so it is never reloaded as stale, and fresh pages come only
+from the recycle (`recycle.hours`) and restarts. Steady state is about 2
+actions an hour, plus the rebuilds; its docstring gives the worst case an
+hour on each failure path, each held by a per-job clock kept in
+`data/bb_saves_coupon.json` across reloads and restarts. `bb_saves` stays as
+the fallback until the coupon reader has run live. The switch, after the
+live check of what its docstring lists as not yet seen:
+
+```sh
+python -m scraper targets remove bb-coupon-look      # two tabs on one coupon would undo each other
+python -m scraper targets set bb-saves --parser bb_saves_coupon \
+    --url 'https://www.bookiebashing.net/tools/daily/#/coupon' --every-min none
+```
+
+`--every-min none` clears the job's timed reload (60 minutes on `bb-saves`
+today): each reload would lose the coupon and games and cost a rebuild.
 `bb_builder` only brings the same Bet Builder up and keeps it up ("Update
 Data" until "Standard View", again every `bb.update_every_s`, the logged-out
 check: `bb_saves`' own code, `bring_up`) and returns no rows; it never applies

@@ -28,12 +28,13 @@ it clicks (browser.click). The only selects it sets are the coupon (to
 COUPON only), the competition and "Select Date/Game" (to its "all (N)"). It
 types nothing. Delete Coupon, Save, Remove Preset, Add (a preset), Save
 Current Game List, Save & Add Games, Save full session, Send to tracker, a
-row's "x" and the preset toggles are never pressed.
+row's "x", the preset toggles and the navigation bar's "Update data" link are
+never pressed.
 
 SEEN ON THE REAL PAGE, 1 Dec 2026 (the `bb-coupon-look` job's saved pages,
-data/dumps/bb-coupon-look-20261201-*; cut into tests/fixtures/bb_saves_coupon/:
-keeper_saves.html from -211803/1-end, two_presets.html from -165735/2-end,
-no_games.html from -211420/2-end):
+data/dumps/bb-coupon-look-20261201-*; cut into tests/fixtures/bb_saves_coupon/,
+each file's first line naming its dump: the tool's own part and the data dot,
+never the page's head, which holds the account's details):
 - The tool is drawn inside `div.dashboard` with `h1.title` "Betbuilder
   Coupon". Step "1: Build Coupon Market": a field "Select Coupon" (a static
   button and a select: "Create New", then the saved coupons by name; "Keeper
@@ -41,17 +42,18 @@ no_games.html from -211420/2-end):
   Coupon"; then "Select Preset" and "Add"; then the coupon's panel: one row
   per preset (a static button with the preset's name, "All Players/Teams",
   "Teams", "Home", "Away", "Players", "Remove Preset") and "Save".
-- Step "2: Select Games". Option 1 "Load Saved Game List" (select "Add New",
-  a "Game List Name" box, "Save Current Game List (19 Games)"). Option 2 "Add
-  from Preset Leagues" (From/To dates, "Add All Games, All Leagues", "Add Top
-  Leagues", "Add Second Tier Leagues"; Option 2a "Create League List", "Save &
-  Add Games"). Option 3 "Add Games": a field of a static "Add Games", the
-  competition select (first option "Select Competition", disabled; a
-  "Featured" group then the rest, options like "English Premier League
-  (19/19)", "Spanish La Liga (16/17)", "Italian Serie A (13/13)"), a "Search"
-  box, a static "Select Date/Game" and its select ("all (13)", "Sat (3)",
-  "Sun (4)", "Mon (2)", "12 Dec (2)", then each game), and "Add Game(s)",
-  which is not drawn until a competition is chosen.
+- Step "2: Select Games", drawn once a coupon is chosen. Option 1 "Load
+  Saved Game List" (select "Add New", a "Game List Name" box, "Save Current
+  Game List (19 Games)"). Option 2 "Add from Preset Leagues" (From/To dates,
+  "Add All Games, All Leagues", "Add Top Leagues", "Add Second Tier Leagues";
+  Option 2a "Create League List", "Save & Add Games"). Option 3 "Add Games": a
+  field of a static "Add Games", the competition select (first option
+  "Select Competition", disabled; a "Featured" group then the rest, options
+  like "English Premier League (19/19)", "Spanish La Liga (16/17)", "Italian
+  Serie A (13/13)"), a "Search" box, a static "Select Date/Game" and its
+  select ("all (17)", "tomorrow (2)", "Sat (4)", "Sun (4)", "13 Dec (4)",
+  then each game), and "Add Game(s)", not drawn until a competition is
+  chosen.
 - With games added: a row "19 Games" (static), "Clear Games", "Copy Csv",
   "Download Csv"; "Show Odds Between" with two boxes, "10 games hidden (no
   odds)" and "Update Data" (class is-excellent); then "Selections" and the
@@ -72,106 +74,165 @@ no_games.html from -211420/2-end):
   Crystal Palace's Over 2.5 1.27 and 3.5 1.67. Fairs run past 1000 at the
   top of the ladder (5293.17 for Man City v Leeds "Home 10 Saves Home"),
   written plainly with two decimals and no thousands comma.
-- Kickoff: "20:00" for a game that day, "19:30 tomorrow", and "20:00 Thu"
-  (Tottenham v Fulham, Thursday 3 Dec, seen on Tuesday 1 Dec), London time.
+- Kickoff: "20:00" for a game that day, "19:30 tomorrow", and a bare weekday
+  for later in the week: "20:00 Thu", "20:00 Fri", "13:00 Sat" (seen on
+  Tuesday 1 Dec), London time.
 - Games more than about three days out are not in the table: "10 games
   hidden (no odds)" of 19 (the Premier League's next round, the weekend).
 - At 16:58 there were 20 Premier League games; at 21:14 "English Premier
   League (19/19)", Coventry v Ipswich (20:00 that day) gone from the list.
-- After the coupon was saved (21:14), choosing "English Premier League" and
-  pressing "Add Game(s)" added 19 games (Select Date/Game showed "all (19)"
-  by itself, as "all (20)" did at 16:58). Choosing "Spanish La Liga (16/17)"
-  next and pressing "Add Game(s)", and then "Italian Serie A (13/13)" and
-  pressing it, added NOTHING: still "19 Games", the table only the Premier
-  League's 9 priced games. In both of those pages Select Date/Game showed
-  empty, though its list held "all (13)" and the rest. So after a
-  competition is chosen this parser sets Select Date/Game to its "all (N)"
-  option itself, and checks that the game count rose after each "Add
-  Game(s)"; when it did not, it says so.
-- There is a second "Update data" (small d) in the tool's own navigation bar,
-  a link with a red dot. It is never pressed: the coupon's "Update Data" is.
+- A SECOND COMPETITION. After the coupon was saved (21:14), choosing
+  "English Premier League" and pressing "Add Game(s)" added 19 games: Select
+  Date/Game showed "all (19)" by itself, as "all (20)" had at 16:58. Choosing
+  "Spanish La Liga (16/17)" next showed Select Date/Game EMPTY, though its
+  list held "all (17)" and the rest (22:13, la_liga_chosen.html), and "Add
+  Game(s)" pressed then added nothing (21:14, and Serie A after it). With
+  Select Date/Game set to "all (17)" and "Add Game(s)" pressed, La Liga was
+  added: "36 Games", "22 games hidden (no odds)", 224 table rows, 14 priced
+  games (22:18, two_leagues.html). So after each competition is chosen this
+  parser sets Select Date/Game to its "all (N)", and checks that the game
+  count rose after "Add Game(s)".
+- A RELOAD LOSES EVERYTHING. After a reload (22:07, after_reload.html)
+  Select Coupon is back on "Create New", step 2 is not drawn and there are
+  no games; choosing `Keeper saves` then draws step 2 with no games (22:13).
+- THE DATA DOT. The tool's navigation bar has a link "Update data" with a
+  dot, `span.dg-update-dot--<colour>`. Pressing the coupon's own "Update
+  Data" (22:30:18, update_before.html, the dot red) left the dot red a
+  second later (update_1s_after.html) and made it green, the link reading
+  "Up to date", 11 seconds later (update_11s_after.html); the table did not
+  empty or change its count (224 rows each time). The dot was amber on a
+  page a minute or three after a load (21:09, 22:15, 22:17) and red a dozen
+  minutes or more after one (21:13, 21:18, 22:07). So green is the page's
+  data just pulled, and a just-loaded page is NOT green: amber, then red.
+  The capture held no response for the press (only the page load's own
+  requests: config, user config, coupons, presets, goals config), so what
+  the press fetches is not known.
+- Without a parser setting the page's activity, the `bb-coupon-look` job's
+  page was reloaded as stale about every 23 minutes (21:27, 21:50, 22:14),
+  losing the coupon and games each time.
 
 ASSUMED BUT NOT YET SEEN (check each live, with `python -m scraper look
 <job>` and a dump, before the job is switched over):
-- that choosing "all (N)" in Select Date/Game after a second competition
-  makes "Add Game(s)" add that competition's games (how to add a second
-  competition has not been seen working at all);
-- what "Update Data" does to the table: whether it empties and redraws it,
-  how long that takes, whether the fairs move, and what it fetches (if it
-  is the bet builder's own pull, about 60 MB, two presses an hour are what
-  `bb_saves` pulls); the parser presses it at most every
-  `bb.coupon_update_every_s` and waits up to UPDATE_WAIT_S for rows;
-- whether the page keeps the fairs current without "Update Data" (a page
-  just loaded is taken as fresh: the first press is one interval after it);
-- whether choosing a competition or "Add Game(s)" sends requests (the games
-  are added at most every GAMES_MAX_AGE_S);
+- that a third competition adds the same way (Serie A after La Liga);
+- whether the fairs move when the dot turns green, and how long the dot
+  stays green (fresh_at is taken as the press, never later; see FRESH);
+- what "Update Data" fetches, and whether choosing a competition or "Add
+  Game(s)" sends requests;
 - whether "Clear Games" asks for a confirmation (a browser dialog is
   dismissed by Playwright, so the games would stay: the parser says so and
   adds nothing on top of them);
-- what the page shows right after a reload: whether the selected coupon and
-  its games survive it, and whether "Select Coupon" then shows "Create New";
 - whether choosing the coupon keeps or drops the games already added;
 - whether games that have kicked off leave the table (they are left out by
   the window either way);
-- kickoff wording for games further out than a weekday: a date ("12 Dec",
-  as the Select Date/Game groups are named), an ordinal ("28th", as the bet
-  builder writes them) or "dd/mm" are read; anything else is skipped;
-- whether "tomorrow" and a weekday are reworded when the clock passes
-  midnight with the table left drawn (a table drawn at 23:59 and read at
-  00:01 would put "tomorrow" a day late);
-- whether Bookie Bashing's logged-out page for this url shows a password
-  box (the parser's sign of a logout) or another page (said as not the
-  coupon tool).
+- kickoff wording further out than a weekday: a date ("13 Dec", as the
+  Select Date/Game groups are named), an ordinal ("28th", as the bet builder
+  writes them) or "dd/mm" are read; anything else is skipped;
+- whether "tomorrow", a bare time and a weekday are reworded when midnight
+  passes with the table left drawn (DAYS, below);
+- what a lost login looks like with the tool still drawn (a password box
+  anywhere on the page is taken as logged out; a press that never turns the
+  dot green stops the rows within FRESH's limit either way).
 
 ORDER OF A CALL (the runner calls every minute; the whole call is held to
 about CALL_BUDGET_S, every Playwright call to STEP_TIMEOUT_MS, and what is not
 done is carried to the next call):
 1. The tool is drawn: `div.dashboard h1.title` "Betbuilder Coupon" and the
-   Select Coupon field, waited for up to DRAW_WAIT_S. A password box, or a
-   page that is not the coupon tool, raises CouponNotReady, as `bb_saves`
-   raises BuilderNotReady: never read as "no games".
+   Select Coupon field, waited for up to DRAW_WAIT_S. A visible password box
+   raises CouponNotReady ("logged out"), as does a page that is not the
+   coupon tool: never read as "no games".
 2. The coupon: Select Coupon must hold exactly one COUPON (waited for up to
-   COUPONS_WAIT_S); none (or two) raises CouponNotReady. When another is
-   selected, COUPON is selected.
-3. The games: none loaded, or loaded more than GAMES_MAX_AGE_S ago (or by
-   someone else: the parser does not know when), and no refresh started in
-   the last ADD_RETRY_S: "Clear Games" when there are any (and nothing more if
-   they do not clear), then for each of COMPETITIONS in turn: the competition
-   (by name, the option's text being the name and its "(n/m)" counts),
-   Select Date/Game set to its "all (N)", "Add Game(s)", the count read until
-   it rises (ADD_WAIT_S). Competitions not reached in this call's budget are
-   added on the next.
-4. "Update Data", at most every `bb.coupon_update_every_s` (1800 s by
-   default, its own setting), counted from when the parser first saw the
-   page (a page just loaded has just pulled its data), once games are
-   loaded; the table waited for.
+   COUPONS_WAIT_S); none (or two) raises CouponNotReady. Only when another
+   shows is COUPON selected; a selection that does not take is tried again
+   no sooner than COUPON_RETRY_S later (per job).
+3. The games: touched only when there are none, they were added more than
+   GAMES_MAX_AGE_S ago or on an earlier London day, or this parser did not
+   add them; and at most one refresh starts in ADD_RETRY_S (per job). Then
+   "Clear Games" when there are any (and nothing more if they do not clear),
+   and for each of COMPETITIONS: the competition chosen (its option's text
+   is the name and its "(n/m)" counts), Select Date/Game set to its "all
+   (N)", "Add Game(s)", the count read until it rises (ADD_WAIT_S; said when
+   it does not). Competitions not reached in this call's budget are added on
+   the next. A refresh that ends with no games rests the job (EMPTY, below),
+   and the next refresh waits that rest's length too.
+4. "Update Data" when the fairs on this page are not fresh (FRESH, below):
+   never yet turned green here, or older than `bb.coupon_update_every_s`;
+   and the job's last press was at least PRESS_MIN_GAP_S ago (PRESS_RETRY_S
+   when the last press did not turn the dot green), the games loaded, and
+   UPDATE_WAIT_S of budget left. Then the dot watched for green.
 5. The table read from the page's HTML (`page.content()`, the `dom.py`
-   parse; no request).
-Steps 1-3 only read the page unless something is wrong or missing: the
-coupon is selected only when another shows, the games touched only when
-there are none or they are over GAMES_MAX_AGE_S old.
+   parse; no request), and its rows handed over only while the fairs are
+   fresh.
+Every call ends by marking the page active (`capture.last_activity`), a
+failing one too: the page is never reloaded as stale, which would cost a load
+and the whole rebuild below each time (fact d above). A broken page is still
+swapped by the runner's recycle (`recycle.hours`) and restarts.
 
-LOAD ON BOOKIE BASHING (Callum's prime target, above). In steady state, with
-the coupon selected and its games added, a call presses, selects and types
-nothing: it reads what the page has drawn. The runner calls every minute, so
-in an hour 58 calls touch nothing and 2 press "Update Data" (with the default
-1800 s): about 2 actions an hour. On top of that, at most once every
-GAMES_MAX_AGE_S (6 hours), the games are refreshed: "Clear Games" and, per
-competition, a competition chosen, "all" chosen and "Add Game(s)" pressed, 10
-actions, under 2 an hour averaged. Nothing else scrolls, reads down or
-waits beyond what a click needs (browser.click's own aim). Against that,
-`bb_saves` spends about 70 seconds of every pass clicking, selecting and
-typing in the bet builder: per game a competition and a game chosen and, per
-keeper, the keeper and Over chosen and eight lines typed (each a click, a
-select-all, the typing and a Tab), hundreds of actions an hour, and an
-"Update Data" of about 60 MB every `bb.update_every_s` (30 minutes).
+FRESH. Old fairs are never posted as new. `fresh_at` (per page) is set only
+on positive evidence: the data dot seen green within UPDATE_WAIT_S of this
+parser's press of "Update Data", or within CONFIRM_S on a later call; it is
+the time of the press, never later. A just-loaded page has no `fresh_at` (its
+dot is amber or red), so its rows wait for one press. A press that does not
+turn the dot green sets nothing and is said. Rows are handed over only while
+`fresh_at` is at most twice `bb.coupon_update_every_s` old, and never past
+FAIR_LIMIT_S - FAIR_MARGIN_S (6600 s), under Render's FAIR_MAX_AGE_S (2 hours,
+render/api/app/cards/saves.py); `said` gives the fairs' age every call, or
+"fairs not refreshed since HH:MM" when none are handed over. The rows are
+handed over on every such call, pressed or not, so Render's copy never ages
+out between presses. The setting's upper bound (3300 s) keeps twice it under
+that limit.
 
-FRESH ON RENDER. Render prices a fair only while the post that last carried
-it is under FAIR_MAX_AGE_S old (2 hours, render/api/app/cards/saves.py). The
-rows read off the drawn table are returned on EVERY call, pressed or not, so
-the runner posts them every minute and Render's copy never ages out between
-presses; the fair itself is at most `bb.coupon_update_every_s` old, which is
-why that setting is kept under 2 hours (its upper bound is 7000 s).
+DAYS. A kickoff written relative to the day ("20:00", "tomorrow", a
+weekday, an ordinal) is read against the London day the table was drawn:
+when this parser added the games, else when it first saw the page. A table
+drawn on an earlier London day than now is refreshed (step 3: the games
+added again), and until it is, its relative kickoffs are skipped and said;
+dates ("13 Dec", "05/12") are read as they are.
+
+EMPTY. A refresh that ends with no games on the coupon raises rest.Rest
+for EMPTY_REST_S, doubling with each such refresh in a row (per job), up to
+`games.look_again_s`; the count goes back to 0 when games are added. A coupon
+whose games are all hidden for want of odds is NOT rested: the page is kept
+open, the presses go on at their interval, and odds appear in the table when
+Bookie Bashing has them. A table whose readable games all kick off beyond the
+window rests as `bb_saves` does: until `games.within_h` hours before the
+earliest, or `games.look_again_s`, whichever is sooner.
+
+THE JOB'S CLOCKS (the last refresh, the last press and whether it took, the
+coupon retry, the empty count) are module-wide, not per page, and kept in
+`<data>/bb_saves_coupon.json` (written atomically, never raising), so a
+reload, a recycle or a restart starts none of them from zero. The parser is
+handed no job name: one job runs it.
+
+LOAD ON BOOKIE BASHING (Callum's prime target, above). An "action" is a
+press, a select or a page load.
+- Steady state, the coupon and games in place and the fairs fresh: a call
+  presses, selects and types nothing. "Update Data" every
+  `bb.coupon_update_every_s` (1800 s): 2 actions an hour.
+- Each fresh page (a recycle, every `recycle.hours`, 4 h live and 0.5 h by
+  default; a restart, every `restart.hours`, 8-12 h live) costs the page
+  load, the coupon chosen (1), each competition chosen, "all" chosen and
+  "Add Game(s)" pressed (3 x 3 = 9) and one "Update Data" (1): 12 actions.
+  Live, with a fresh page every 4 hours or so: about 2 + 12/4 = 5 an hour.
+  With the code's default recycle.hours of 0.5: about 24 an hour.
+- Once a London day, the games added again (step 3; DAYS): "Clear Games"
+  and 9, 10 actions, unless a fresh page came first.
+- `bb_saves`, for comparison, spends about 70 seconds of every pass
+  clicking, selecting and typing in the bet builder: per game a competition
+  and a game chosen and, per keeper, the keeper and Over chosen and eight
+  lines typed (each a click, a select-all, the typing and a Tab): hundreds
+  of actions an hour, and an "Update Data" of about 60 MB every
+  `bb.update_every_s` (30 minutes).
+WORST CASE AN HOUR, per failure (each held by a per-job clock):
+- a press that never turns the dot green (the data not pulling, a lost
+  login): one press per PRESS_RETRY_S, 6, and no rows after FRESH's limit;
+- "Add Game(s)" adding nothing: one refresh (9 actions), then a rest of
+  EMPTY_REST_S, doubling: at most 9 + 1 load in the first hour, fewer after;
+- "Clear Games" not clearing: 1 per ADD_RETRY_S, 6;
+- the coupon not taking when chosen: 1 per COUPON_RETRY_S, 6;
+- logged out, not the coupon tool, the coupon missing, the table not drawn:
+  0 (reads only; the page is kept, so no stale reload and rebuild);
+- every game hidden for want of odds: the 2 presses.
+tests/test_bb_saves_coupon.py runs an hour of calls on each and holds these.
 
 A ROW is what `bb_saves` posts, one keeper's "N or more saves": {"home",
 "away" (the Event split at " v "), "kickoff" (UTC ISO, "...Z", from the
@@ -185,29 +246,19 @@ same game, side and N give no row for it, and `said` names the first. Only
 games kicking off within `games.within_h` hours are rows (the "Games"
 setting, as `bb_saves` and `bb_2up` read it: a parser is handed its page and
 capture only; 0 is no limit; a game under way is out).
-
-THE REST, as `bb_saves` rests. On a read with the coupon right and the games
-added in full: a table whose readable rows all kick off beyond the window
-raises rest.Rest until `games.within_h` hours before the earliest of them, or
-`games.look_again_s`, whichever is sooner; with every game hidden (no odds),
-or none ahead at all, EMPTY_REST_S. With games still hidden the rest is at
-most EMPTY_REST_S (a hidden game may be priced, and inside the window, sooner
-than the next priced one). The runner closes the page until then; `python -m
-scraper wake <job>` ends it.
-
-The page is marked active after every call that got as far as the table, so
-the runner never reloads it as stale; a reload only happens when this parser
-keeps failing.
 """
 import json
 import math
+import os
+import pathlib
 import re
+import tempfile
 import time
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from .. import behaviour, browser
+from .. import behaviour, browser, config
 from ..rest import Rest, when
 from .bb_saves import AT_LEAST, MAX_FAIR, _options, _select_prefix, _state as _page_state
 from .dom import Node, parse
@@ -236,19 +287,27 @@ STEP_TIMEOUT_MS = 5000          # every Playwright call
 DRAW_WAIT_S = 6.0               # the tool drawn after a (re)load
 COUPONS_WAIT_S = 3.0            # the saved coupons listed under Select Coupon
 GAMES_MAX_AGE_S = 6 * 3600      # games added longer ago than this are cleared and added again
-ADD_RETRY_S = 600               # at most one refresh of the games started in this long
+ADD_RETRY_S = 600               # per job: at most one refresh of the games started in this long
 ADD_WAIT_S = 5.0                # the game count rising after "Add Game(s)"
 LIST_WAIT_S = 3.0               # Select Date/Game filled after a competition is chosen
 CLEAR_WAIT_S = 3.0              # the count gone after "Clear Games"
-UPDATE_WAIT_S = 8.0             # the table back after "Update Data"
 ADD_NEEDS_S = 8.0               # budget left to start adding a competition
-EMPTY_REST_S = 3600             # a rest when nothing on the coupon is priced
+UPDATE_WAIT_S = 15.0            # the dot green after "Update Data" (seen: red at 1 s, green at 11 s)
+CONFIRM_S = 120                 # a press's green seen on a later call still counts, this long after it
+PRESS_MIN_GAP_S = 300           # per job: presses at least this far apart
+PRESS_RETRY_S = 600             # per job: after a press that did not turn the dot green
+COUPON_RETRY_S = 600            # per job: choosing the coupon again after it did not take
+EMPTY_REST_S = 3600             # the first rest of a coupon left with no games; doubles
+FAIR_LIMIT_S = 7200             # Render's FAIR_MAX_AGE_S (render/api/app/cards/saves.py)
+FAIR_MARGIN_S = 600             # the fairs handed over stay this far inside it
+JOB_FILE = "bb_saves_coupon.json"
 
 _FIELD = "div.field:has(> div.control > button:text-is({label}))"
 _GAMES_RE = re.compile(r"^(\d+) Games?$")
 _HIDDEN_RE = re.compile(r"^(\d+) games? hidden\b")
 _BET_RE = re.compile(r"^Home (\d{1,2}) Saves (Home|Away|match)$")
 _KICKOFF_RE = re.compile(r"^(\d{1,2}):(\d{2})(?:\s+(.+))?$")
+_DOT_RE = re.compile(r"\bdg-update-dot--(\w+)\b")
 _WEEKDAYS = {d: i for i, ds in enumerate((("mon", "monday"), ("tue", "tues", "tuesday"),
                                           ("wed", "wednesday"), ("thu", "thur", "thurs", "thursday"),
                                           ("fri", "friday"), ("sat", "saturday"), ("sun", "sunday")))
@@ -269,25 +328,47 @@ def _now() -> datetime:
     return datetime.now(LONDON)
 
 
+def _clock() -> float:
+    """The clock the job's and the page's times are kept in (a seam for the tests)."""
+    return time.time()
+
+
+def _hhmm(ts: float) -> str:
+    return datetime.fromtimestamp(ts, LONDON).strftime("%H:%M")
+
+
+def _london_day(ts: float) -> date:
+    return datetime.fromtimestamp(ts, LONDON).date()
+
+
 # --- the table (pure: from the page's HTML) ---------------------------------
-def parse_kickoff(text: str, now: datetime) -> str | None:
-    """"19:30 tomorrow" -> "2026-12-02T19:30:00Z". London time. The day after
-    the time: none or "today" (that day), "tomorrow", a weekday ("Thu", the
-    next one 1..7 days on), and, not yet seen, a date ("12 Dec", the next on
-    or after today), an ordinal ("28th", the next date with that day of the
-    month) or "dd/mm" ("dd/mm/yyyy"). None for anything else."""
+def parse_kickoff(text: str, drawn: datetime) -> str | None:
+    """"19:30 tomorrow" -> "2026-12-02T19:30:00Z". London time, read against
+    `drawn` (the moment the table was drawn: DAYS). The day after the time:
+    none or "today" (that day), "tomorrow", a weekday ("Thu", the next one
+    1..7 days on), and, not yet seen, a date ("12 Dec", the next on or after
+    that day), an ordinal ("28th", the next date with that day of the month)
+    or "dd/mm" ("dd/mm/yyyy"). None for anything else."""
     m = _KICKOFF_RE.match(" ".join((text or "").split()))
     if not m:
         return None
     hour, minute = int(m[1]), int(m[2])
     if hour > 23 or minute > 59:
         return None
-    today = now.astimezone(LONDON).date()
-    day = _day(m[3].strip().lower() if m[3] else "", today)
+    day = _day(m[3].strip().lower() if m[3] else "", drawn.astimezone(LONDON).date())
     if day is None:
         return None
     kickoff = datetime(day.year, day.month, day.day, hour, minute, tzinfo=LONDON)
     return kickoff.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def relative(text: str) -> bool:
+    """Whether a kickoff's day is written relative to the day it was drawn
+    (a bare time, "today", "tomorrow", a weekday, an ordinal)."""
+    m = _KICKOFF_RE.match(" ".join((text or "").split()))
+    word = (m[3] or "").strip().lower() if m else ""
+    return (word in ("", "today", "tomorrow") or word in _WEEKDAYS
+            or re.fullmatch(r"\d{1,2}(st|nd|rd|th)", word) is not None)
 
 
 def _day(word: str, today: date) -> date | None:
@@ -358,16 +439,20 @@ def _body_rows(table: Node) -> list[Node]:
 
 def facts(html: str) -> dict:
     """What the page shows, from its HTML: `tool` (the coupon tool is drawn),
-    `password` (a password box: a sign-in form), `presets` (the coupon's
-    preset names, in its panel), `games` and `hidden` (the counts, None when
-    not shown), `table` (the Selections table's body rows, None when there is
-    no such table)."""
+    `password` (a password box: a sign-in form), `dot` (the data dot's colour,
+    None when there is none), `presets` (the coupon's preset names, in its
+    panel), `games` and `hidden` (the counts, None when not shown), `table`
+    (the Selections table's body rows, None when there is no such table)."""
     root = parse(html or "")
     dash = root.find(lambda n: n.tag == "div" and n.has_class("dashboard"))
     tool = dash is not None and dash.find(
         lambda n: n.tag == "h1" and n.has_class("title") and _text(n) == "Betbuilder Coupon") is not None
     password = root.find(lambda n: n.tag == "input" and n.get("type", "").lower() == "password") is not None
-    out = {"tool": tool, "password": password, "presets": [], "games": None, "hidden": None, "table": None}
+    dot = root.find(lambda n: n.tag == "span" and n.has_class("dg-update-dot")
+                    and n.parent is not None and n.parent.tag == "a")
+    colour = _DOT_RE.search(dot.get("class", "")) if dot is not None else None
+    out = {"tool": tool, "password": password, "dot": colour[1] if colour else None, "presets": [],
+           "games": None, "hidden": None, "table": None}
     if not tool:
         return out
     for b in dash.find_all(lambda n: n.tag == "button"):
@@ -402,13 +487,17 @@ def _teams(event: str) -> tuple[str, str] | None:
     return parts[0].strip(), parts[1].strip()
 
 
-def table_rows(trs: list[Node], now: datetime, within_h: float) -> tuple[list[dict], dict]:
-    """The rows from the table's body rows, and what was left out: `skipped`
-    (reason -> count), `first_unknown` (the first Bet not read), `duplicates`
-    (game, side and N named twice), `outside` (readable, beyond the window or
-    under way), `later` (the earliest (kickoff epoch, "Home v Away") beyond the
-    window), `readable` (rows that could be read, in the window or not),
-    `inside` (readable rows in the window, duplicates among them)."""
+def table_rows(trs: list[Node], now: datetime, within_h: float,
+               drawn: datetime | None = None) -> tuple[list[dict], dict]:
+    """The rows from the table's body rows (kickoffs read against `drawn`,
+    else `now`; DAYS), and what was left out: `skipped` (reason -> count),
+    `first_unknown` (the first Bet not read), `duplicates` (game, side and N
+    named twice), `outside` (readable, beyond the window or under way),
+    `later` (the earliest (kickoff epoch, "Home v Away") beyond the window),
+    `readable` (rows that could be read, in the window or not), `inside`
+    (readable rows in the window, duplicates among them)."""
+    drawn = drawn or now
+    stale_day = drawn.astimezone(LONDON).date() != now.astimezone(LONDON).date()
     now_utc = now.astimezone(UTC)
     horizon = now_utc + timedelta(hours=within_h) if within_h else None
     seen: dict[tuple, dict] = {}
@@ -437,7 +526,10 @@ def table_rows(trs: list[Node], now: datetime, within_h: float) -> tuple[list[di
         if teams is None:
             skip("with an Event that is not 'Home v Away'")
             continue
-        kickoff = parse_kickoff(cells[COL["Kickoff"]], now)
+        if stale_day and relative(cells[COL["Kickoff"]]):
+            skip("with a kickoff relative to a table drawn on an earlier day")
+            continue
+        kickoff = parse_kickoff(cells[COL["Kickoff"]], drawn)
         if kickoff is None:
             skip("with a Kickoff that cannot be read")
             continue
@@ -468,15 +560,16 @@ def table_rows(trs: list[Node], now: datetime, within_h: float) -> tuple[list[di
 
 
 def read(html: str, now: datetime, within_h: float, may_rest: bool = False,
-         look_again_s: float | None = None) -> Rows:
-    """The rows from the page's HTML. Raises CouponNotReady when the page is
-    not the coupon tool or its table is not drawn though games are priced;
-    with `may_rest` (the coupon right and its games added in full), Rest when
-    nothing on it is in the window (the module's docstring)."""
+         look_again_s: float | None = None, drawn: datetime | None = None) -> Rows:
+    """The rows from the page's HTML (freshness is not judged here: _fresh).
+    Raises CouponNotReady when the page is logged out, not the coupon tool,
+    or its table is not drawn though games are priced; with `may_rest` (the
+    coupon right and its games added in full), Rest when nothing on it is in
+    the window (the module's docstring)."""
     f = facts(html)
+    if f["password"]:
+        raise CouponNotReady("logged out of Bookie Bashing: a sign-in form is showing")
     if not f["tool"]:
-        if f["password"]:
-            raise CouponNotReady("logged out of Bookie Bashing: a sign-in form is showing")
         raise CouponNotReady("not the Betbuilder Coupon page - logged out of Bookie Bashing?")
     said = []
     missing = [p for p in PRESETS if p not in f["presets"]]
@@ -488,13 +581,11 @@ def read(html: str, now: datetime, within_h: float, may_rest: bool = False,
         if games == 0:
             return Rows([], "; ".join(said + ["no games on the coupon"]))
         if hidden >= games:
-            if may_rest:
-                raise Rest(now.timestamp() + EMPTY_REST_S,
-                           f"every game on the coupon is hidden (no odds): {games} games")
-            return Rows([], "; ".join(said + [f"every game on the coupon is hidden (no odds): {games}"]))
+            return Rows([], "; ".join(said + [f"every game on the coupon is hidden (no odds): {games}; "
+                                              "the page is kept for the next Update Data"]))
         raise CouponNotReady(f"the Selections table is not drawn: {games} games on the coupon, "
                              f"{hidden} hidden (no odds)")
-    rows, info = table_rows(f["table"], now, within_h)
+    rows, info = table_rows(f["table"], now, within_h, drawn)
     if info["skipped"]:
         n = sum(info["skipped"].values())
         parts = [f"{k} {why}" for why, k in sorted(info["skipped"].items())]
@@ -507,27 +598,83 @@ def read(html: str, now: datetime, within_h: float, may_rest: bool = False,
         said.append(f"{len(info['duplicates'])} keeper lines shown twice, none kept (first: {home} v {away}, "
                     f"{side} keeper, {n} or more saves)")
     if may_rest and info["readable"] and not info["inside"]:
-        raise _rest(now, info["later"], within_h, look_again_s, hidden)
+        raise _rest(now, info["later"], within_h, look_again_s)
     if info["outside"] and within_h:
         said.append(f"{info['outside']} rows kicking off outside the next {within_h:g} hours left out")
     return Rows(rows, "; ".join(said) or None)
 
 
-def _rest(now: datetime, later: tuple[float, str] | None, within_h: float, look_again_s: float | None,
-          hidden: int) -> Rest:
+def _rest(now: datetime, later: tuple[float, str] | None, within_h: float, look_again_s: float | None) -> Rest:
     """Nothing in the window: until within_h hours before the earliest game
     beyond it, or games.look_again_s, whichever is sooner (bb_saves._rest);
-    with games hidden (no odds), at most EMPTY_REST_S; with no game ahead,
-    EMPTY_REST_S."""
+    with no game ahead at all, games.look_again_s."""
     t = now.timestamp()
     look_again = t + (behaviour.get("games.look_again_s") if look_again_s is None else look_again_s)
     if later is None:
-        return Rest(t + EMPTY_REST_S, "no game on the coupon is ahead")
+        return Rest(look_again, "no game on the coupon is ahead")
     kickoff, teams = later
-    until = min(kickoff - within_h * 3600, look_again)
-    if hidden:
-        until = min(until, t + EMPTY_REST_S)
-    return Rest(until, f"no game on the coupon within {within_h:g} hours - next is {teams}, {when(kickoff)}")
+    return Rest(min(kickoff - within_h * 3600, look_again),
+                f"no game on the coupon within {within_h:g} hours - next is {teams}, {when(kickoff)}")
+
+
+def max_fair_age() -> float:
+    """How old the fairs may be and still be handed over (FRESH)."""
+    return min(2 * behaviour.get("bb.coupon_update_every_s"), FAIR_LIMIT_S - FAIR_MARGIN_S)
+
+
+def fresh(rows: list, fresh_at: float | None, t: float, said: list) -> list:
+    """The rows, when the fairs are fresh (FRESH); else none. Says the fairs'
+    age either way."""
+    if fresh_at is None:
+        said.append("fairs not refreshed on this page yet (no Update Data has turned the data dot green): "
+                    "no rows handed over")
+        return []
+    age = t - fresh_at
+    if age > max_fair_age():
+        said.append(f"fairs not refreshed since {_hhmm(fresh_at)}: no rows handed over")
+        return []
+    said.append(f"fairs from {_hhmm(fresh_at)}, {int(age // 60)} min old")
+    return rows
+
+
+# --- the job's clocks (module-wide, kept on disk) ----------------------------
+_JOB: dict = {}
+
+
+def _job_path() -> pathlib.Path:
+    return pathlib.Path(os.environ.get("SCRAPER_DATA_DIR", config.HERE / "data")) / JOB_FILE
+
+
+def _job() -> dict:
+    """The job's clocks, read from disk the first time (an unreadable file is
+    an empty one)."""
+    if not _JOB.get("_read"):
+        try:
+            raw = json.loads(_job_path().read_text())
+            if isinstance(raw, dict):
+                _JOB.update({k: v for k, v in raw.items() if k in (
+                    "refresh_at", "pressed_at", "press_failed", "coupon_at", "coupon_failed", "empty")})
+        except (OSError, ValueError):
+            pass
+        _JOB["_read"] = True
+    return _JOB
+
+
+def _save_job() -> None:
+    """Atomic (temp file + rename). Never raises."""
+    try:
+        p = _job_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w") as fh:
+                json.dump({k: v for k, v in _JOB.items() if not k.startswith("_")}, fh)
+            os.replace(tmp, p)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    except Exception:
+        pass
 
 
 # --- the page (Playwright) ---------------------------------------------------
@@ -551,11 +698,19 @@ def _press(page, label: str) -> bool:
     if label not in PRESSED:
         raise ValueError(f"bb_saves_coupon never presses {label!r}")
     loc = page.locator(f"button:text-is({_quote(label)})")
-    for i in range(min(loc.count(), 5)):
-        el = loc.nth(i)
-        if el.is_visible():
+    for attempt in (1, 2):
+        el = next((loc.nth(i) for i in range(min(loc.count(), 5)) if loc.nth(i).is_visible()), None)
+        if el is None:
+            return False
+        try:
             browser.click(page, el)
             return True
+        except Exception:
+            # The page redrew the button before the press (browser.click
+            # presses nothing then): found once more, then given up.
+            if attempt == 2:
+                raise
+            page.wait_for_timeout(300)
     return False
 
 
@@ -571,11 +726,22 @@ _COUNT_JS = """() => {
   return [games, rows];
 }"""
 
+_DOT_JS = """() => {
+  const d = document.querySelector('a > .dg-update-dot');
+  const m = d && d.className.match(/\\bdg-update-dot--(\\w+)/);
+  return m ? m[1] : null;
+}"""
+
 
 def _counts(page) -> tuple[int, int]:
     """(the coupon's game count, the table's rows) as drawn now."""
     games, rows = page.evaluate(_COUNT_JS)
     return int(games), int(rows)
+
+
+def _dot(page) -> str | None:
+    """The data dot's colour as drawn now ("green", "amber", "red"), or None."""
+    return page.evaluate(_DOT_JS)
 
 
 def _until(page, test, wait_s: float, step_ms: int = 250) -> bool:
@@ -597,7 +763,10 @@ def _selected(sel) -> str:
 
 
 def _on_tool(page, deadline: float) -> None:
-    """The coupon tool drawn, or CouponNotReady saying what the page is."""
+    """The coupon tool drawn and signed in, or CouponNotReady saying what the
+    page is."""
+    if page.locator("input[type=password]:visible").count():
+        raise CouponNotReady("logged out of Bookie Bashing: a sign-in form is showing")
     drawn = page.locator(".dashboard h1.title:text-is('Betbuilder Coupon')")
     coupon = _field(page, "Select Coupon").locator("select")
     if _until(page, lambda: drawn.count() > 0 and coupon.count() > 0, min(DRAW_WAIT_S, _left(deadline))):
@@ -612,9 +781,10 @@ def _on_tool(page, deadline: float) -> None:
     raise CouponNotReady(f"the Betbuilder Coupon tool did not draw within {DRAW_WAIT_S:g} s")
 
 
-def _ensure_coupon(page, said: list, deadline: float) -> None:
-    """COUPON selected under Select Coupon; CouponNotReady when it is not
-    there (it is made by hand, never here) or will not take."""
+def _ensure_coupon(page, job: dict, said: list, deadline: float, t: float) -> None:
+    """COUPON selected under Select Coupon, chosen only when another shows;
+    CouponNotReady when it is not there (it is made by hand, never here) or
+    will not take (tried again no sooner than COUPON_RETRY_S, per job)."""
     sel = _field(page, "Select Coupon").locator("select").first
     # The saved coupons may still be arriving on a page just drawn.
     _until(page, lambda: COUPON in _options(sel), min(COUPONS_WAIT_S, max(0.0, _left(deadline))))
@@ -629,11 +799,18 @@ def _ensure_coupon(page, said: list, deadline: float) -> None:
         raise CouponNotReady(f'{k} coupons named "{COUPON}" under Select Coupon: not guessed at')
     shown = _selected(sel)
     if shown == COUPON:
+        job["coupon_failed"] = False
         return
+    if job.get("coupon_failed") and t - job.get("coupon_at", 0.0) < COUPON_RETRY_S:
+        raise CouponNotReady(f'the coupon shows "{shown}", and choosing "{COUPON}" at {_hhmm(job["coupon_at"])} '
+                             f"did not take; tried again after {_hhmm(job['coupon_at'] + COUPON_RETRY_S)}")
+    job["coupon_at"] = t
     sel.select_option(index=opts.index(COUPON))
     page.wait_for_timeout(800)
     if _selected(sel) != COUPON:
+        job["coupon_failed"] = True
         raise CouponNotReady(f'selecting the coupon "{COUPON}" did not take (it shows "{_selected(sel)}")')
+    job["coupon_failed"] = False
     said.append(f'selected the coupon "{COUPON}" (it showed "{shown or "nothing"}")')
 
 
@@ -649,7 +826,8 @@ def _competition(sel, name: str) -> str | None:
 
 def _add(page, name: str, said: list) -> None:
     """One competition onto the coupon: chosen, Select Date/Game set to its
-    "all (N)", "Add Game(s)", and the game count checked to have risen."""
+    "all (N)" (it shows empty after a second competition is chosen: fact b),
+    "Add Game(s)", and the game count checked to have risen."""
     selects = _field(page, "Add Games").locator("select")
     if selects.count() < 2:
         said.append("Option 3 (Add Games) is not on the page: no games added")
@@ -662,8 +840,9 @@ def _add(page, name: str, said: list) -> None:
     if not _until(page, lambda: any(o.startswith("all (") for o in _options(day)), LIST_WAIT_S):
         said.append(f'{label}: Select Date/Game has no "all" ({", ".join(_options(day)) or "empty"}) - not added')
         return
-    _select_prefix(day, "all (")
-    page.wait_for_timeout(300)
+    if not _selected(day).startswith("all ("):
+        _select_prefix(day, "all (")
+        page.wait_for_timeout(300)
     before = _counts(page)[0]
     if not _press(page, "Add Game(s)"):
         said.append(f'{label}: no "Add Game(s)" button showing - not added')
@@ -674,59 +853,107 @@ def _add(page, name: str, said: list) -> None:
         said.append(f"adding {label} did not raise the game count ({before} before, {after} after)")
 
 
-def _keep_games(page, state: dict, said: list, deadline: float) -> None:
-    """Games on the coupon, added by this parser within GAMES_MAX_AGE_S; a
-    refresh (clear, then COMPETITIONS one by one) carried across calls in
-    state["to_add"]."""
-    now = time.time()
+def _empty_rest_s(job: dict) -> float:
+    """The rest after the job's last refresh left the coupon empty (EMPTY)."""
+    return min(EMPTY_REST_S * 2 ** (job.get("empty", 1) - 1), behaviour.get("games.look_again_s"))
+
+
+def _refresh_gap(job: dict) -> float:
+    """How long after the job's last refresh another may start: ADD_RETRY_S,
+    or, after refreshes that left the coupon empty, that rest's length (so a
+    wake or a fresh page does not refresh sooner)."""
+    return _empty_rest_s(job) if job.get("empty") else ADD_RETRY_S
+
+
+def _keep_games(page, state: dict, job: dict, said: list, deadline: float, t: float, now: datetime) -> bool:
+    """Games on the coupon, added by this parser on this page, within
+    GAMES_MAX_AGE_S and on this London day; a refresh (clear, then
+    COMPETITIONS one by one) carried across calls in state["to_add"], at most
+    one started per ADD_RETRY_S (per job). True when the page was touched.
+    Raises Rest when a refresh ends with no games (EMPTY)."""
+    touched = False
     if not state.get("to_add"):
         games = _counts(page)[0]
-        fresh = state.get("games_at") is not None and now - state["games_at"] <= GAMES_MAX_AGE_S
-        if games and fresh:
-            return
-        if now - state.get("refresh_at", 0.0) < ADD_RETRY_S:
-            return
-        state["refresh_at"] = now
+        at = state.get("games_at")
+        current = (at is not None and t - at <= GAMES_MAX_AGE_S
+                   and _london_day(at) == now.astimezone(LONDON).date())
+        if games and current:
+            return False
+        after = job.get("refresh_at", 0.0) + _refresh_gap(job)
+        if t < after:
+            if not games:
+                said.append(f"no games on the coupon; the next adding is after {_hhmm(after)}")
+            return False
+        job["refresh_at"] = t
         if games:
+            touched = True
             if not _press(page, "Clear Games"):
                 said.append('no "Clear Games" button showing: the games were not refreshed')
-                return
+                return touched
             if not _until(page, lambda: _counts(page)[0] == 0, CLEAR_WAIT_S):
                 said.append(f'"Clear Games" did not clear the games ({_counts(page)[0]} still listed): '
                             "nothing added on top of them")
-                return
+                return touched
         state["to_add"] = list(COMPETITIONS)
     while state["to_add"] and _left(deadline) >= ADD_NEEDS_S:
+        touched = True
         _add(page, state["to_add"].pop(0), said)
-    if not state["to_add"]:
-        state.pop("to_add")
-        state["games_at"] = time.time()
-        games = _counts(page)[0]
-        if not games:
-            said.append(f"no games were added from {', '.join(COMPETITIONS)}")
+    if state["to_add"]:
+        return touched
+    state.pop("to_add")
+    state["games_at"] = t
+    if _counts(page)[0]:
+        job["empty"] = 0
+        return touched
+    job["empty"] = job.get("empty", 0) + 1
+    raise Rest(t + _empty_rest_s(job), f"no games on the coupon after adding {', '.join(COMPETITIONS)} "
+                           f"({job['empty']} time{'s' if job['empty'] != 1 else ''} running"
+                           + (f"; {said[-1]}" if said else "") + ")")
 
 
-def _update(page, state: dict, said: list, deadline: float) -> bool:
-    """"Update Data" when bb.coupon_update_every_s has passed since the last
-    press (or since the parser first saw the page, which had just pulled its
-    data), the games loaded and the budget allowing; then the table waited
-    for. True when pressed."""
-    if time.time() - state.get("updated", 0.0) < behaviour.get("bb.coupon_update_every_s"):
+def _update(page, state: dict, job: dict, said: list, deadline: float, t: float) -> bool:
+    """"Update Data" when the fairs on this page are not fresh (FRESH), the
+    job's last press far enough back, the games loaded and the budget
+    allowing; then the dot watched for green. True when pressed."""
+    pending = state.get("pending_press")
+    if pending is not None:
+        dot = _dot(page)
+        if dot == "green":
+            state["fresh_at"] = state.pop("pending_press")
+            job["press_failed"] = False
+        elif t - pending > CONFIRM_S:
+            state.pop("pending_press")
+            job["press_failed"] = True
+            said.append(f'"Update Data" pressed at {_hhmm(pending)} did not turn the data dot green '
+                        f"(it is {dot or 'not shown'}): the fairs are not counted as refreshed")
+        else:
+            return False
+    at = state.get("fresh_at")
+    if at is not None and t - at < behaviour.get("bb.coupon_update_every_s"):
         return False
-    if _counts(page)[0] == 0 or _left(deadline) < 4.0:
+    gap = PRESS_RETRY_S if job.get("press_failed") else PRESS_MIN_GAP_S
+    if t - job.get("pressed_at", 0.0) < gap:
+        return False
+    if _counts(page)[0] == 0 or _left(deadline) < UPDATE_WAIT_S + 1:
         return False
     if not _press(page, "Update Data"):
         said.append('no "Update Data" button showing')
         return False
-    state["updated"] = time.time()
-    page.wait_for_timeout(1000)
-    _until(page, lambda: _counts(page)[1] > 0, min(UPDATE_WAIT_S, max(0.0, _left(deadline))))
+    job["pressed_at"] = t
+    if _until(page, lambda: _dot(page) == "green", UPDATE_WAIT_S):
+        state["fresh_at"] = t
+        job["press_failed"] = False
+    else:
+        state["pending_press"] = t
+        said.append(f'"Update Data" pressed: the data dot is still {_dot(page) or "not shown"} after '
+                    f"{UPDATE_WAIT_S:g} s")
     return True
 
 
-# Per page, by id(page): when its games were added, a refresh under way, when
-# "Update Data" was last pressed. bb_saves._state's rules (an entry holds its
-# page; a closed page's entry is dropped).
+# Per page, by id(page): when it was first seen, when its games were added, a
+# refresh under way, its fairs' fresh_at and a press waiting for green.
+# bb_saves._state's rules (an entry holds its page; a closed page's entry is
+# dropped). The job's own clocks are _JOB.
 _STATE: dict[int, dict] = {}
 
 
@@ -734,31 +961,36 @@ def bb_saves_coupon(page, capture) -> Rows:
     """The Keeper saves coupon kept right and its table read, in about
     CALL_BUDGET_S; the module's docstring has the order. Raises CouponNotReady
     when the page cannot be read as the coupon, Rest when nothing on it is in
-    the window."""
+    the window or no games could be added."""
     state = _page_state(page, _STATE)
+    job = _job()
     started = time.time()
-    state.setdefault("updated", started)    # a page just loaded has just pulled its data
     deadline = started + CALL_BUDGET_S
+    t = _clock()
     now = _now()
+    state.setdefault("seen_at", t)
     page.set_default_timeout(STEP_TIMEOUT_MS)
     said: list[str] = []
-    _on_tool(page, deadline)
-    _ensure_coupon(page, said, deadline)
-    _keep_games(page, state, said, deadline)
-    pressed = _update(page, state, said, deadline)
-    may_rest = not state.get("to_add") and state.get("games_at") is not None
     try:
-        rows = read(page.content(), now, behaviour.get("games.within_h"), may_rest=may_rest)
+        _on_tool(page, deadline)
+        _ensure_coupon(page, job, said, deadline, t)
+        touched = _keep_games(page, state, job, said, deadline, t, now)
+        pressed = _update(page, state, job, said, deadline, t)
+        drawn = datetime.fromtimestamp(state.get("games_at") or state["seen_at"], LONDON)
+        may_rest = not state.get("to_add") and state.get("games_at") is not None
+        try:
+            rows = read(page.content(), now, behaviour.get("games.within_h"), may_rest=may_rest, drawn=drawn)
+        except CouponNotReady as exc:
+            if not (pressed or touched or state.get("to_add")) or "logged out" in str(exc):
+                raise
+            rows = Rows([], f"{exc} - " + ("redrawing after Update Data" if pressed else "games being added"))
     except Rest:
         _STATE.pop(id(page), None)          # the runner closes the page
         raise
-    except CouponNotReady as exc:
-        added = state.get("games_at", 0.0) >= started
-        if not (pressed or added or state.get("to_add")):
-            raise
-        rows = Rows([], f"{exc} - " + ("redrawing after Update Data" if pressed else
-                                       "games just added" if added else "games still being added"))
+    finally:
+        capture.last_activity = time.time()     # never reloaded as stale (the docstring)
+        _save_job()
     if rows.said:
         said.append(rows.said)
-    capture.last_activity = time.time()     # driven, not idle: never reload as stale
-    return Rows(rows, "; ".join(said) or None)
+    handed = fresh(rows, state.get("fresh_at"), t, said)
+    return Rows(handed, "; ".join(said) or None)

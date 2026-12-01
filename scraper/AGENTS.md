@@ -87,11 +87,17 @@ prices are `scraper_prices` files that the Hub posts to Render.
   never writes to the account (it presses only "Clear Games", "Add Game(s)"
   and "Update Data", through its `_press`, and says a missing coupon, never
   makes one). Its first aim is the load on Bookie Bashing: most calls only
-  read the drawn table, "Update Data" at most every
-  `bb.coupon_update_every_s` (1800 s, kept under Render's 2-hour limit on a
-  fair), about 2 actions an hour in steady state; the rows are handed over
-  on every call. `bb_saves` stays as the fallback until it has run live; the
-  switch is a `targets` edit. `dom.py`
+  read the drawn table, "Update Data" every `bb.coupon_update_every_s`
+  (1800 s), about 2 actions an hour in steady state plus a rebuild of about
+  12 for each fresh page (a reload loses the coupon and games; the parser
+  marks the page active on every call so it is never reloaded as stale).
+  Its rows are handed over only while the fairs are fresh (the data dot
+  seen green after its own press, at most twice the setting old, under
+  Render's 2-hour limit). Its per-job clocks live in
+  `data/bb_saves_coupon.json`. `bb_saves` stays as the fallback until it
+  has run live; the switch is a `targets` edit that also clears the job's
+  `every_min`, after the `bb-coupon-look` job is removed (`README.md`).
+  `dom.py`
   is a small DOM over a page's HTML (the standard library's html.parser),
   so such a parser's tests need no browser. A parser may return
   `rows.Rows` (a list with `said`): a line about the page, which the runner
