@@ -107,3 +107,44 @@ def test_the_ring_is_capped_by_bytes_too(tmp_path):
         cap._keep("http", "https://www.paddypower.com/p", big)
     assert len(cap.recent) == 3
     assert sum(len(r[3]) for r in cap.recent) <= cap_mod.RING_BYTES
+
+
+EP = "https://apisms.paddypower.com/smspp/event-page/v5?eventId=1"
+
+
+def test_the_first_matching_payload_is_kept_for_the_life_of_the_tab(tmp_path):
+    """The arrival event-page names markets whose prices are polled for long
+    after; it is kept apart, as it came, whatever the ring and the pins do."""
+    page = _Page()
+    cap = Capture(page, tmp_path / "a", DiskBudget(10), keep_first=r"/smspp/event-page/v\d+")
+    page.handlers["response"](_Resp(page, PP, "p" * 300))
+    page.handlers["response"](_Resp(page, EP, "first" * 100))
+    page.handlers["response"](_Resp(page, EP, "second" * 100))
+    for i in range(cap.recent.maxlen + 1):
+        page.handlers["response"](_Resp(page, PP, "q" * (300 + i)))
+    assert not any(r[2] == EP for r in cap.recent)
+    assert [(r[2], r[3], r[4]) for r in cap.first] == [(EP, "first" * 100, "first")]
+    assert not cap.pinned                               # a mark() is what pins
+    cap.attach(_Page())                                 # a fresh page for the same tab
+    assert len(cap.first) == 1
+
+
+def test_a_mark_pins_what_it_did_with_a_first_payload_kept(tmp_path):
+    page = _Page()
+    cap = Capture(page, tmp_path / "a", DiskBudget(10), keep_first=r"/smspp/event-page/v\d+")
+    page.handlers["response"](_Resp(page, EP, "a" * 300))
+    cap.mark("tab:Corners")
+    page.handlers["response"](_Resp(page, EP + "&t=2", "b" * 300))
+    assert [(p[3], p[4]) for p in cap.pinned] == [("b" * 300, "tab:Corners")]
+    assert [r[3] for r in cap.first] == ["a" * 300]
+
+
+def test_without_a_pattern_or_over_the_pin_cap_nothing_is_kept_first(tmp_path):
+    from scraper import capture as cap_mod
+    page = _Page()
+    cap = Capture(page, tmp_path / "a", DiskBudget(10))
+    page.handlers["response"](_Resp(page, EP, "a" * 300))
+    assert not cap.first
+    cap = Capture(page, tmp_path / "b", DiskBudget(10), keep_first=r"/smspp/event-page/v\d+")
+    cap._keep("http", EP, "x" * (cap_mod.PIN_BYTES + 1))
+    assert not cap.first

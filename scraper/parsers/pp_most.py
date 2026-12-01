@@ -39,12 +39,15 @@ into tests/fixtures/pp_most/5-*, 6-*):
   it does not show how often they are polled, nor whether they still are
   once the sweep has clicked Corners or Cards (by the rule above, likely
   not). No tab is clicked for them: a saves price is sent only while fresh
-  (PRICE_FRESH_S), like the rest, and names come only from an event-page
-  still in the capture, so on a sweep page they go after the arrival.
+  (PRICE_FRESH_S), like the rest. Their names come from the arrival
+  event-page, which the tab keeps for its life (capture.py `first`), so a
+  poll that still carries them gives rows however far the ring has rolled.
 - One row per keeper per N, {home, away, kickoff, market: "keeper_saves",
   side, team, n, price}: the runner's team (its name less " Goalkeeper")
-  must be exactly the event's home or away name, else no row. Each keeper
-  stands alone: one suspended runner does not take the other's row.
+  must be exactly the event's home or away name, and the only runner on
+  that side in the market, else no row. Each keeper stands alone: one
+  suspended or nameless runner does not take the other's row, and a market
+  with no runners is no rows, never a failed parse.
 """
 import json
 import re
@@ -68,8 +71,11 @@ def _odds(runner) -> float | None:
 
 def _payloads(capture):
     """Every kept payload, oldest first: the ring plus the pins (the
-    event-page a click brought in may have rolled out of the ring)."""
-    seen = {(r[0], r[2]): r[3] for r in capture.pinned}
+    event-page a click brought in may have rolled out of the ring) plus the
+    tab's first event-page (capture.py `first`: the arrival, which alone
+    names the saves)."""
+    seen = {(r[0], r[2]): r[3] for r in getattr(capture, "first", ())}
+    seen.update({(r[0], r[2]): r[3] for r in capture.pinned})
     seen.update({(r[0], r[2]): r[3] for r in capture.recent})
     return [(ts, url, text) for (ts, url), text in sorted(seen.items(), key=lambda kv: kv[0][0])]
 
@@ -108,15 +114,15 @@ def pp_most(page, capture, now=None) -> list[dict]:
                 markets[mid] = {"market": kind, "n": n, "event": str(m.get("eventId")),
                                 "open": m.get("marketStatus") == "OPEN",
                                 "runners": {r.get("selectionId"): r.get("runnerName", "")
-                                            for r in m.get("runners", [])}}
-                for r in m.get("runners", []):
+                                            for r in _runners(m, "runners")}}
+                for r in _runners(m, "runners"):
                     price(mid, r, ts)
         elif isinstance(body, list):
             for m in body:
                 if not isinstance(m, dict) or m.get("marketId") not in markets:
                     continue
                 markets[m["marketId"]]["open"] = m.get("marketStatus") == "OPEN"
-                for r in m.get("runnerDetails", []):
+                for r in _runners(m, "runnerDetails"):
                     price(m["marketId"], r, ts)
 
     rows = []
@@ -144,19 +150,33 @@ def pp_most(page, capture, now=None) -> list[dict]:
     return rows
 
 
+def _runners(m, key) -> list[dict]:
+    """A market's runners, or none when the payload has null or not a list."""
+    got = m.get(key)
+    return [r for r in got if isinstance(r, dict)] if isinstance(got, list) else []
+
+
 def _saves_rows(m, mid, prices, home, away, kickoff, now) -> list[dict]:
     """One row per keeper with a fresh price, each on its own: a runner named
-    "<Team> Goalkeeper" whose team is exactly one of the match's two sides.
-    Anything else is not a row (never a guess at the side)."""
-    rows = []
+    "<Team> Goalkeeper" whose team is exactly one of the match's two sides,
+    and the only runner in the market on that side. Anything else is not a
+    row (never a guess at the side)."""
+    keepers = {}                                   # side -> [(team, selectionId)]
     for sel, name in m["runners"].items():
-        seen = prices.get((mid, sel))
-        if seen is None or now - seen[0] > PRICE_FRESH_S or not name.endswith(KEEPER):
+        if not isinstance(name, str) or not name.endswith(KEEPER):
             continue
         team = name[:-len(KEEPER)].strip()
         sides = [s for s, t in (("home", home), ("away", away)) if t == team]
-        if len(sides) != 1:
+        if len(sides) == 1:
+            keepers.setdefault(sides[0], []).append((team, sel))
+    rows = []
+    for side, found in keepers.items():
+        if len(found) != 1:
+            continue                               # two runners on one side: neither is sent
+        team, sel = found[0]
+        seen = prices.get((mid, sel))
+        if seen is None or now - seen[0] > PRICE_FRESH_S:
             continue
         rows.append({"home": home, "away": away, "kickoff": kickoff, "market": SAVES,
-                     "side": sides[0], "team": team, "n": m["n"], "price": round(seen[1], 4)})
+                     "side": side, "team": team, "n": m["n"], "price": round(seen[1], 4)})
     return rows

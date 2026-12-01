@@ -4,6 +4,7 @@ goalkeeper saves, from the 26 Nov 2026 capture (5-*, 6-*)."""
 import collections
 import json
 import pathlib
+import time
 
 from scraper.parsers.pp_most import PRICE_FRESH_S, pp_most
 
@@ -192,3 +193,81 @@ def test_saves_and_the_three_ways_come_out_together():
     assert most["most_corners"]["home_price"] == 1.5333
     assert most["most_cards"]["tie_price"] == 4.3333
     assert len(_saves(rows)) == 16
+
+
+def test_a_keeper_with_no_name_gives_no_row_and_breaks_nothing():
+    def unname(body):
+        _ep_market(body, 3)["runners"][0]["runnerName"] = None       # Betis' keeper
+    ep = _edit(SAVES_EP, unname)
+    rows = pp_most(None, _Cap([(S0 - 10 + i, *p[1:]) for i, p in enumerate(_payloads())]
+                              + _saves_payloads(ep)), now=S0 + 60)
+    got = _saves(rows)
+    assert ("home", 3) not in got and got[("away", 3)]["price"] == 1.2222
+    assert len(got) == 15
+    assert {"most_corners", "most_cards"} <= {r["market"] for r in rows}
+
+
+def test_a_saves_market_with_no_runners_gives_no_row_and_breaks_nothing():
+    ep = _edit(SAVES_EP, lambda b: _ep_market(b, 4).__setitem__("runners", None))
+    poll = json.loads(SAVES_PRICES)
+    mid = _ep_market(json.loads(SAVES_EP), 6)["marketId"]
+    next(m for m in poll if m["marketId"] == mid)["runnerDetails"] = None
+    rows = pp_most(None, _Cap([(S0 - 10 + i, *p[1:]) for i, p in enumerate(_payloads())]
+                              + _saves_payloads(ep, json.dumps(poll))), now=S0 + 60)
+    got = _saves(rows)
+    assert {n for _, n in got} == set(SAVES) - {4}      # 6 keeps its event-page prices
+    assert {"most_corners", "most_cards"} <= {r["market"] for r in rows}
+
+
+def test_two_keepers_on_one_side_give_that_side_no_row():
+    def twin(body):
+        m = _ep_market(body, 5)
+        m["runners"].append(dict(m["runners"][0], selectionId=99999999))   # a second "Betis Goalkeeper"
+    got = _saves(pp_most(None, _Cap(_saves_payloads(_edit(SAVES_EP, twin))), now=S0 + 60))
+    assert ("home", 5) not in got and got[("away", 5)]["price"] == 2.2
+    assert len(got) == 15
+
+
+def test_a_newer_open_event_page_reopens_a_market_a_poll_suspended():
+    poll = json.loads(SAVES_PRICES)
+    for m in poll:
+        m["marketStatus"] = "SUSPENDED"
+    p = _saves_payloads(prices=json.dumps(poll)) + [(S0 + 5, "http", EP, SAVES_EP)]
+    assert len(_saves(pp_most(None, _Cap(p), now=S0 + 60))) == 16
+    assert _saves(pp_most(None, _Cap(p[:2]), now=S0 + 60)) == {}
+
+
+def test_payloads_out_of_order_give_the_same_rows():
+    ordered = _payloads()[:2] + _saves_payloads()
+    ordered = [(S0 - 10 + i, *r[1:]) for i, r in enumerate(ordered[:2])] + ordered[2:]
+    want = pp_most(None, _Cap(ordered), now=S0 + 60)
+    shuffled = [ordered[3], ordered[0], ordered[2], ordered[1]]
+    assert pp_most(None, _Cap(shuffled), now=S0 + 60) == want
+    split = pp_most(None, _Cap([ordered[3], ordered[1]], [(*ordered[2], "x"), (*ordered[0], "y")]),
+                    now=S0 + 60)
+    assert split == want
+    assert len(_saves(want)) == 16 and any(r["market"] == "most_corners" for r in want)
+
+
+def test_saves_still_read_after_the_ring_rolls_past_the_arrival_event_page(tmp_path):
+    """The arrival event-page is the only one that names the saves (a Corners
+    or Cards click brings only that tab's markets): the tab keeps it, so a
+    fresh poll long after still gives rows."""
+    from scraper.capture import Capture, DiskBudget
+    from scraper.sites import SITES
+
+    class _Page:
+        def on(self, *_):
+            pass
+
+    cap = Capture(_Page(), tmp_path, DiskBudget(10), keep_first=SITES["paddypower"].keep_first)
+    cap._keep("http", EP, SAVES_EP)
+    other = (FIX / "2-prices-corners.json").read_text()
+    for _ in range(cap.recent.maxlen + 5):
+        cap._keep("http", PRICES, other)
+    assert not any("event-page" in r[2] for r in cap.recent)
+    # the arrival an hour back: its own prices are stale, its names are not
+    cap.first[0] = (time.time() - 3600, *cap.first[0][1:])
+    assert _saves(pp_most(None, cap)) == {}
+    cap._keep("http", PRICES, SAVES_PRICES)
+    assert len(_saves(pp_most(None, cap))) == 16

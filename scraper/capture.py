@@ -8,6 +8,11 @@ response and websocket frame goes to:
   pinned   the payloads that arrived just after `mark()` (a market-tab
            click), kept apart so the market list a click brought in is still
            there after the ring has rolled over.
+  first    the tab's first payload whose url matches `keep_first` (the site's
+           `sites.Site.keep_first`: Paddy's arrival event-page), kept for the
+           life of the tab, labelled "first": it names markets (the saves)
+           that no click brings in again while their prices are still polled.
+           One payload, at most PIN_BYTES; a later match never replaces it.
   disk     data/samples/<run>/<tab>/, so parsers can be written from real
            payloads. Each TAB has its own budget (bytes and files) inside the
            run's ceiling, so the first busy tab cannot starve the rest: every
@@ -78,11 +83,14 @@ class DiskBudget:
 
 
 class Capture:
-    def __init__(self, page, outdir: pathlib.Path, budget: DiskBudget, ring: int = 200):
+    def __init__(self, page, outdir: pathlib.Path, budget: DiskBudget, ring: int = 200,
+                 keep_first: str | None = None):
         self.outdir = outdir
         self.budget = budget
         self.recent = collections.deque(maxlen=ring)    # (ts, kind, url, text)
         self.pinned = collections.deque(maxlen=80)      # (ts, kind, url, text, label)
+        self.first: list = []                           # [(ts, kind, url, text, "first")], 0 or 1
+        self._keep_first = re.compile(keep_first) if keep_first else None
         self.last_activity = time.time()
         self.status = None                              # last main-document status
         self.documents = 0                              # main-document responses seen
@@ -153,6 +161,9 @@ class Capture:
         self._push(self.recent, (now, kind, url, text), RING_BYTES)
         if self._mark[1] and now - self._mark[0] <= PIN_WINDOW_S:
             self._push(self.pinned, (now, kind, url, text, self._mark[1]), PIN_BYTES)
+        if (self._keep_first and not self.first and len(text) <= PIN_BYTES
+                and self._keep_first.search(url or "")):
+            self.first.append((now, kind, url, text, "first"))
         self._write(kind, url, text.encode("utf-8", "replace")[:_MAX_FILE], now)
 
     def _on_response(self, resp):

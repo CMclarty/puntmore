@@ -463,7 +463,8 @@ class Runner:
         try:
             if tab is None:
                 page = self.ctx.new_page()
-                cap = Capture(page, self.run_dir / _safe(key), self.budget)
+                cap = Capture(page, self.run_dir / _safe(key), self.budget,
+                              keep_first=SITES[site].keep_first if site in SITES else None)
                 tab = Tab(target, url, page, cap)
                 self.tabs[key] = tab
                 resp = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
