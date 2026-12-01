@@ -510,6 +510,37 @@ The older product decisions, settled while the coupon tracker was built.
   deal with it". The window is the Games setting: Callum, 1 Dec 2026, "It should only scrape
   for games in the next 72 hours" (`games.within_h` set to 72 that day).
   Callum, 1 Dec 2026: "set a limit of 10 odds as the upper limit and 1.1 as the lowest".
+- **The saves fairs are read off Bookie Bashing's Betbuilder Coupon** (1 Dec 2026), parser
+  `bb_saves_coupon`, on `https://www.bookiebashing.net/tools/daily/#/coupon`: one table prices
+  every keeper's "N or more saves" for every game added, where `bb_saves` drives the bet
+  builder one keeper and one line at a time (about 70 seconds of clicking, selecting and
+  typing in every pass of the Scraper's loop, and it does not get round every game). Callum,
+  1 Dec 2026: "Actually I think the betbuilder coupon tool might be a faster way of pulling the
+  whole coupon in one request", and, once it was shown working, "ok great, lets use that in the
+  tool". Its first aim is the load on Bookie Bashing, ahead of freshness. Callum, 1 Dec 2026:
+  "technically the prime target is reducing scraping load on BB", and "the fair odds very
+  rarely change, it's the paddy odds that get cut and change". So most calls touch nothing on
+  the page and read the table already drawn; "Update Data" is pressed at most every
+  `bb.coupon_update_every_s` (its own setting, 1800 s by default, 300 to 7000), the coupon is
+  selected only when another shows, and the games are added only when there are none or they
+  are over 6 hours old. In steady state that is about 2 actions an hour on Bookie Bashing (the
+  two presses), plus a refresh of the games (10 actions) at most every 6 hours. The rows read
+  are handed over on every call, so Render's copy (priced while under 2 hours old,
+  `FAIR_MAX_AGE_S`) never ages out between presses; the setting stays below 2 hours. Its rows
+  are `bb_saves`' rows, posted to the same `/api/paddy/saves-fair`. It depends on what is in
+  Callum's Bookie Bashing account, made by hand: the eight presets `Home 3 Saves` ...
+  `Home 10 Saves` (the keeper's N or more saves, saved under the bookmaker "Paddy Power") and
+  the saved coupon `Keeper saves` holding them. The Scraper never writes to the account from
+  this parser: it presses only "Clear Games", "Add Game(s)" and "Update Data", selects only
+  that coupon, a competition and "all" games, and types nothing; a missing coupon is said,
+  never made. `bb_saves` stays as the fallback, and the `bb-saves` job keeps it, until the new
+  parser has run live and the job's `parser` is changed by a `targets` edit (Callum's, after
+  a live check of what its docstring lists as not yet seen). The builder's calls, not
+  Callum's: the competitions it adds (the three the Paddy sweep covers: English Premier
+  League, Spanish La Liga, Italian Serie A); the 6 hours after which games are added again,
+  and adding them again when the page holds games it did not add; a page just loaded counted
+  as just updated; a call held to about 20 seconds; a rest of at most an hour while any game
+  on the coupon is hidden for want of odds; a keeper's line shown twice gives no row.
 
 ### Design
 

@@ -28,6 +28,29 @@ kicking off within 48 hours (`games.within_h`, below; Callum, 11 and 12 Nov
 until 48 hours before the next game it saw, or a day (`games.look_again_s`),
 whichever is sooner. `status` shows it `paused` with the reason; `wake
 bb-saves` ends the rest by hand.
+`bb_saves_coupon` reads the same rows off Bookie Bashing's Betbuilder Coupon
+(`https://www.bookiebashing.net/tools/daily/#/coupon`, signed in) and is the
+reader to use for the saves fairs (the register, 1 Dec 2026): one table prices
+every keeper's "N or more saves" for every game added, where `bb_saves` takes
+about 70 seconds of every pass. It needs, in Callum's Bookie Bashing account,
+the eight presets `Home 3 Saves` ... `Home 10 Saves` and the saved coupon
+`Keeper saves` holding them (made by hand; the parser never makes or saves
+anything there). Its first aim is little load on Bookie Bashing (Callum:
+"technically the prime target is reducing scraping load on BB"): a call
+(about 20 seconds at most) selects the coupon only when another shows, adds
+the games of its competitions (English Premier League, Spanish La Liga,
+Italian Serie A) only when there are none or they are over 6 hours old,
+presses "Update Data" at most every `bb.coupon_update_every_s` (1800 s by
+default; kept under Render's 2-hour limit on a fair), and otherwise only
+reads the table already drawn: about 2 actions an hour in steady state. It
+hands over the rows it reads on every call, so Render's copy stays fresh
+between presses. It presses nothing but "Clear Games", "Add Game(s)" and
+"Update Data". The
+window and the rest are `bb_saves`'. `bb_saves` stays as the fallback until
+the coupon reader has run live; the switch is `python -m scraper targets set
+bb-saves --parser bb_saves_coupon --url
+https://www.bookiebashing.net/tools/daily/#/coupon`, after the live check of
+what its docstring lists as not yet seen.
 `bb_builder` only brings the same Bet Builder up and keeps it up ("Update
 Data" until "Standard View", again every `bb.update_every_s`, the logged-out
 check: `bb_saves`' own code, `bring_up`) and returns no rows; it never applies

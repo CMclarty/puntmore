@@ -78,7 +78,20 @@ prices are `scraper_prices` files that the Hub posts to Render.
   the table as the check that the page drew it; it posts nothing when the
   payload is over 3 minutes old, the settings changed, or the board is short,
   and on a healthy read with no game within `games.within_h` it rests as
-  `bb_saves` does. `dom.py`
+  `bb_saves` does. `bb_saves_coupon` is the reader to use for the saves
+  fairs (1 Dec 2026, the register): it keeps Bookie Bashing's Betbuilder
+  Coupon (`/tools/daily/#/coupon`) on the `Keeper saves` coupon and reads its
+  one table from the page's HTML, `bb_saves`' rows for the same route. It
+  depends on Callum's Bookie Bashing account holding the eight presets
+  `Home 3 Saves` ... `Home 10 Saves` and that coupon, made by hand; it
+  never writes to the account (it presses only "Clear Games", "Add Game(s)"
+  and "Update Data", through its `_press`, and says a missing coupon, never
+  makes one). Its first aim is the load on Bookie Bashing: most calls only
+  read the drawn table, "Update Data" at most every
+  `bb.coupon_update_every_s` (1800 s, kept under Render's 2-hour limit on a
+  fair), about 2 actions an hour in steady state; the rows are handed over
+  on every call. `bb_saves` stays as the fallback until it has run live; the
+  switch is a `targets` edit. `dom.py`
   is a small DOM over a page's HTML (the standard library's html.parser),
   so such a parser's tests need no browser. A parser may return
   `rows.Rows` (a list with `said`): a line about the page, which the runner
@@ -259,7 +272,12 @@ prices are `scraper_prices` files that the Hub posts to Render.
   per keeper and N with his `team` and `side`
   (Paddy sells saves per goalkeeper and has no match total; the register,
   1 Dec 2026; what the docstring lists as unseen on the real builder is to be
-  checked live before a row is trusted); `pp_most` reads Paddy's most-corners /
+  checked live before a row is trusted); `bb_saves_coupon` reads the same
+  rows off Bookie Bashing's Betbuilder Coupon (written from the
+  `bb-coupon-look` job's saved pages of 1 Dec 2026; its docstring lists what
+  was seen and what is still to be checked live, how a second competition is
+  added among them) and is the reader to use once that check is done, with
+  `bb_saves` the fallback; `pp_most` reads Paddy's most-corners /
   most-cards three-ways (written from the 29 Oct 2026 capture) and, off the
   same pages with no further load or click, Paddy's goalkeeper saves
   (`keeper_saves`, one row per keeper per N saves, full match only; written
