@@ -4,8 +4,8 @@
 the morning post can answer the questions that otherwise need someone to open
 /paddy/diagnostics: is the sweep running, is the team split throwing fixtures
 away (`split_disagreement` — a systematic count means the handicap sign
-convention is wrong), and is the desktop scraper feeding saves and "most"
-prices.
+convention is wrong), and is the Scraper feeding saves (Bookie Bashing's
+fairs and Paddy's prices) and "most" prices.
 
 `record` is called once per sweep; `report` builds the lines and starts the
 next day. Both are cheap and never raise into the sweep.
@@ -43,9 +43,10 @@ def record(last_run: dict | None, rows: int, *, error: bool = False) -> None:
             _DAY["by_market"][market] = _DAY["by_market"].get(market, 0) + tally.get("rows", 0)
 
 
-def report(*, saves: int = 0, most: int = 0) -> list[str]:
-    """The day's lines, then start the next day. `saves` and `most` are the
-    scraper stores' sizes."""
+def report(*, saves: int = 0, keeper: int = 0, most: int = 0) -> list[str]:
+    """The day's lines, then start the next day. `saves` (Bookie Bashing's
+    keeper fairs), `keeper` (Paddy's keeper saves prices) and `most` are the
+    Scraper stores' sizes (cards/saves.py, cards/most.py)."""
     global _DAY
     with _LOCK:
         d, _DAY = _DAY, _fresh()
@@ -63,6 +64,6 @@ def report(*, saves: int = 0, most: int = 0) -> list[str]:
             and d["split_disagreement"] >= DISAGREE_WARN_FRACTION * attempts):
         split += " ⚠ check the handicap sign"
     lines.append(split)
-    lines.append(f"Scraper: saves {saves} · most {most}"
-                 + ("" if saves or most else " ⚠ nothing posted"))
+    lines.append(f"Scraper: saves fairs {saves} · Paddy saves {keeper} · most {most}"
+                 + ("" if saves or keeper or most else " ⚠ nothing posted"))
     return lines

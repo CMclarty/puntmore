@@ -187,8 +187,9 @@ def corner_card_markets(catalogue) -> dict[str, tuple[str, float, dict[str, str]
 def match_total_markets(catalogue, kinds=(CORNERS, CARDS, SAVES, GOALS)
                         ) -> dict[str, tuple[str, float, dict[str, str]]]:
     """As corner_card_markets, for any of `kinds`. The sweep takes all four:
-    corners, cards and goals priced off Pinnacle's ladder, saves off Bookie
-    Bashing (cards/saves.py)."""
+    corners, cards and goals priced off Pinnacle's ladder; saves for Hills'
+    OddsPapi legs and the catalogue check (none has ever been found). Paddy's
+    saves never come from here (cards/saves.py)."""
     out = {}
     for m in _as_list(catalogue):
         name = str(_first(m, "marketName", "name", "marketType", "type") or "")
@@ -971,9 +972,11 @@ class OddsPapiPaddySource:
         per = max(1, settings.oddspapi_tournaments_per_request)
         errors = []
         try:
-            # Saves ride along on Paddy's side; their fair price comes from
-            # Bookie Bashing (cards/saves.py), never from a book here. Goals
-            # are priced off Pinnacle's goals ladder like corners and cards.
+            # Goals are priced off Pinnacle's goals ladder like corners and
+            # cards. Saves are still mapped for Hills' OddsPapi legs
+            # (hills/legs.py), though the catalogue has never carried one;
+            # Paddy's saves are priced off the Scraper's prices, never these
+            # (cards/saves.py).
             markets = match_total_markets(self._client.catalogue(),
                                           kinds=(CORNERS, CARDS, SAVES, GOALS))
             markets.update(team_markets(self._client.catalogue()))  # one team's corners/cards

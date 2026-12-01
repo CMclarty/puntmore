@@ -117,7 +117,8 @@ def test_a_drop_from_before_the_envelope_still_reads(cfg, store):
 
 MOST_ROW = {"home": "A", "away": "B", "kickoff": "2026-11-08T16:30:00Z", "market": "most_corners",
             "home_price": 1.5333, "tie_price": 9.0, "away_price": 2.375}
-SAVES_ROW = {"home": "Arsenal", "away": "Spurs", "kickoff": "2026-11-08T16:30:00Z", "line": 6.5, "over": 1.952}
+SAVES_ROW = {"home": "Arsenal", "away": "Spurs", "kickoff": "2026-11-08T16:30:00Z", "team": "Spurs",
+             "side": "away", "line": 3.5, "over": 1.952}     # one keeper's "4 or more saves"
 
 
 class _Resp:

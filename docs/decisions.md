@@ -288,7 +288,8 @@ names and no other; older names appear only in `docs/retired.md`.
   whichever is sooner (`python -m scraper wake <job>` ends a rest by hand). (12 Nov 2026,
   Callum: "I wouldn't want to waste budget on scraping games more than 48 hours out";
   bb-saves since 11 Nov 2026) A request (below) is not a job: it may read games further
-  out. (Callum, 26 Nov 2026)
+  out. (Callum, 26 Nov 2026) The live setting is 72 hours since 1 Dec 2026 (see "Saves are
+  priced per goalkeeper", under Pricing); the code's default stays 48.
 - **The Scraper reads Paddy Power on request, outside Paddy's budget.** `python -m scraper
   ask` (`scraper/ask.py`; Claude Code on the Hub) has the running Scraper read Paddy Power
   match pages now, one at a time, each in a tab of its own, clicking nothing but the cookie
@@ -456,6 +457,16 @@ The older product decisions, settled while the coupon tracker was built.
   log. A `me` tool behind the `props` grant, held by Callum's account and by no API client.
   Built before Pinnacle's props reached the feed (Callum: "assume they will and carry on"), so
   its diagnostics say so in one line while that lasts.
+- **Saves are priced per goalkeeper** (1 Dec 2026), because that is how Paddy sells them:
+  "Goalkeeper To Make N Or More Saves" (N = 3..10 on Paddy's page, 26 Nov 2026), and no
+  match-total saves market. The fair
+  is Bookie Bashing's for that keeper (`bb-saves`, one team at a time in the bet builder,
+  never the two combined), stored per game, side and line; a match-total row is no longer
+  used. Paddy's saves prices are scraped from Paddy's page, never OddsPapi. Callum,
+  11 Nov 2026: "The saves prices come from paddy and bookiebashing, oddspapi has nothing to
+  deal with it". The window is the Games setting: Callum, 1 Dec 2026, "It should only scrape
+  for games in the next 72 hours" (`games.within_h` set to 72 that day).
+  Callum, 1 Dec 2026: "set a limit of 10 odds as the upper limit and 1.1 as the lowest".
 
 ### Design
 
