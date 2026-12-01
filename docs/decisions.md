@@ -300,6 +300,19 @@ names and no other; older names appear only in `docs/retired.md`.
   and stops at once on a cool-off, and a challenge on a requested load is a block like any
   other (every Paddy page closed, the cool-off, `resume`); nothing answers it. (Callum,
   26 Nov 2026)
+- **The saves jobs are never stopped by the budget.** Callum, 1 Dec 2026, about the
+  goalkeeper saves scraping: "Do not stop this ever because of budget. But do make sure the
+  tool is reusing the same tab where possible". A job may be set `no_budget = true`, only
+  through the targets CLI (`python -m scraper targets set <job> --no-budget true`); it is
+  meant for the two jobs that feed saves, the Paddy sweep (`pp-epl-most`) and `bb-saves`. Such
+  a job's page loads and market-tab clicks are never refused for its site's hourly or daily
+  load count. Its loads are still recorded and still count in the site's totals, so `status`
+  may show a site over its limit and every other job of that site stays held by the count. It
+  is the one `targets.toml` field that loosens a behaviour limit. What still stops a saves
+  job: a site's cool-off after a block (a challenge is never answered, and the cool-off still
+  needs its hours and a `resume`), the site's quiet hours, the spacing between loads
+  (`<site>.load_gap_s`, `load.any_gap_s`), the hosts rule and the sign-in limits. Its open
+  pages are kept and reused, not reloaded, wherever the settings allow. (1 Dec 2026, Callum)
 - **Never guess a tip.** Parsers are written from real pages only; a parser
   that cannot read the page returns nothing and `min_rows` raises the alarm.
 

@@ -25,8 +25,9 @@ Targets are targets.toml on the Hub, changed only through scraper/targets.py
 (an atomic rename, so a half-written file is never read). The file is checked every
 TARGETS_CHECK_S: after an edit a removed or changed target's tabs close, a new
 one opens on the next tick - no restart. A change to its timing, priority,
-window, days, until, min_rows, trust_weight or within_h only is applied to
-the open tabs in place (RESCHEDULE_FIELDS). A file that will not parse is reported and
+window, days, until, min_rows, trust_weight, within_h or no_budget only, and
+to a matches job's relist_min, open_gap_min or tab_max_hours, is applied to
+the open tabs in place (RESCHEDULE_FIELDS, MATCH_RESCHEDULE_FIELDS). A file that will not parse is reported and
 the running targets are kept. The runner writes its state to
 data/status.json every STATUS_EVERY_S, which the Hub reads.
 
@@ -94,7 +95,10 @@ PARSE_EVERY_S = 60
 # to any other (url, site, mode, parser, post, wait_for, matches) closes the
 # target's tabs and reopens them.
 RESCHEDULE_FIELDS = ("every_min", "stale_min", "priority", "window", "min_rows", "trust_weight",
-                     "near_min", "near_hours", "days", "until", "within_h")
+                     "near_min", "near_hours", "days", "until", "within_h", "no_budget")
+# ... and of a matches job's [target.matches], these: when its pages are
+# loaded or retired, not which pages are open.
+MATCH_RESCHEDULE_FIELDS = ("relist_min", "open_gap_min", "tab_max_hours")
 TARGETS_CHECK_S = 60             # a stat of targets.toml; read only when it changed
 # A matches job with a window whose listings show match links but no kick-off
 # it can read (Paddy's layout moved?): said once in its log, its status detail.
@@ -105,6 +109,8 @@ BEHAVIOUR_LOG = "behaviour"      # data/logs/behaviour.log (joblog's file for th
 DELIVERY_SAID_S = 600
 ASK_LOG = "ask"                  # data/logs/ask.log: what each request did
 ASK_SITE = "paddypower"          # the site a `read` request loads
+# A job with `no_budget` (config.Target): said in its status detail.
+NOT_HELD = "not held by the budget"
 
 
 class Tab:
@@ -113,7 +119,10 @@ class Tab:
         self.opened = time.time()
         self.last_load = self.opened
         self.fresh_page(page, self.opened)
-        self.reloaded_stale = False        # reloaded once for going quiet
+        # reloaded once for going quiet, at this time; forgotten once the page
+        # has had traffic a stale_min after that reload (_tick_matches)
+        self.reloaded_stale = False
+        self.stale_reload_at: float | None = None
         self.due_at: float | None = None   # next timed reload, drawn once per load
         self.next_parse = 0.0
         self.market_tabs: dict[str, str] = {}   # market tab name -> what the click did
@@ -445,7 +454,8 @@ class Runner:
         site = target.site
         if not self._may_load(site, now):
             return None
-        ok, _why = self.guard.can_load(site, now, quiet_applies=_quiet_applies(site))
+        ok, _why = self.guard.can_load(site, now, quiet_applies=_quiet_applies(site),
+                                       budget_applies=not target.no_budget)
         if not ok or not host_allowed(url, site):
             return None
         return self._open(target, key, url, now)[0]
@@ -854,6 +864,9 @@ class Runner:
                           if old[n] != new[n] and reschedule_only(old[n], new[n]))
         for name in in_place:
             self._reschedule(new[name])
+            if old[name].no_budget != new[name].no_budget:
+                self._say(name, "not held by the budget now" if new[name].no_budget
+                          else "held by the budget again")
             # a new window: a job resting for want of a game that near looks again
             if old[name].within_h != new[name].within_h and self._end_rest(name):
                 self._say(name, "within_h changed - rest ended, running")
@@ -888,14 +901,17 @@ class Runner:
         self.targets = list(targets)
 
     def _reschedule(self, t):
-        """A change to RESCHEDULE_FIELDS only: the open tabs keep their pages
-        and take the new definition. A timed reload is redrawn from the last
-        load with the new every_min; a fetch target's next run likewise. The
-        window, days, until and priority apply from the next tick."""
+        """A change to RESCHEDULE_FIELDS (and MATCH_RESCHEDULE_FIELDS) only:
+        the open tabs keep their pages and take the new definition. A timed
+        reload is redrawn from the last load with the new every_min, a
+        listing's relist with the new relist_min; a fetch target's next run
+        likewise. The window, days, until, priority, open_gap_min (from the
+        next match opened) and tab_max_hours apply from the next tick."""
+        relist = lambda x: x.matches.relist_min if x.matches else None
         for tab in self.tabs.values():
             if tab.target.name == t.name:
-                if (tab.target.every_min, tab.target.near_min, tab.target.near_hours) != \
-                        (t.every_min, t.near_min, t.near_hours):
+                if (tab.target.every_min, tab.target.near_min, tab.target.near_hours, relist(tab.target)) != \
+                        (t.every_min, t.near_min, t.near_hours, relist(t)):
                     tab.due_at = None
                 tab.target = t
         self.near.discard(t.name)              # re-entered on the next tick with the new fields
@@ -921,7 +937,8 @@ class Runner:
         due = self._fetch_due(t, now)
         if due is not None and now < due:
             return
-        ok, _why = self.guard.can_load(t.site, now, quiet_applies=_quiet_applies(t.site))
+        ok, _why = self.guard.can_load(t.site, now, quiet_applies=_quiet_applies(t.site),
+                                       budget_applies=not t.no_budget)
         if not ok or not self._may_load(t.site, now):
             return                                  # budget or spacing: try next tick
         key = f"fetch:{t.name}"
@@ -1074,6 +1091,10 @@ class Runner:
             f = seen.get(tab.url) if seen else None
             if f is not None and f.kickoff is not None:
                 tab.kickoff = f.kickoff
+            # A page alive a whole stale_min after its stale reload was not
+            # dead: its next quiet spell is reloaded once again, not retired.
+            if tab.reloaded_stale and tab.capture.last_activity >= tab.stale_reload_at + t.stale_min * 60:
+                tab.reloaded_stale, tab.stale_reload_at = False, None
             quiet = tab.capture.quiet_for(now) >= t.stale_min * 60
             gone = bool(within_h) and tab.kickoff is not None and not _inside(tab.kickoff, now, within_h)
             if gone or now - tab.opened >= m.tab_max_hours * 3600 or (quiet and tab.reloaded_stale
@@ -1083,7 +1104,7 @@ class Runner:
                 self._close(key)
             elif quiet and now - tab.last_load >= t.stale_min * 60:
                 if self._load(t, key, tab.url, now):
-                    tab.reloaded_stale = True
+                    tab.reloaded_stale, tab.stale_reload_at = True, now
             elif tab.worn(now):
                 if self._load(t, key, tab.url, now):
                     self._open_market_tabs(t, tab, now)
@@ -1171,7 +1192,8 @@ class Runner:
         page, cap = tab.page, tab.capture
         browser.dismiss_consent(page)       # a banner drawn after the load's own try
         for name in t.matches.market_tabs:
-            if not self.guard.can_load(t.site, now)[0]:
+            if not self.guard.can_load(t.site, now, quiet_applies=_quiet_applies(t.site),
+                                       budget_applies=not t.no_budget)[0]:
                 tab.market_tabs[name] = "not clicked (budget)"
                 continue
             found = browser.find_tab(page, name)
@@ -1319,6 +1341,7 @@ class Runner:
         mine = [tab for tab in self.tabs.values() if tab.target.name == t.name]
         n = len(mine)
         return "running", "; ".join(x for x in (f"{n} tab{'s' if n != 1 else ''} open",
+                                                NOT_HELD if t.no_budget else None,
                                                 market_tabs_said(mine),
                                                 self.listing_said.get(t.name),
                                                 self.read_said.get(t.name),
@@ -1714,7 +1737,15 @@ def _rest_detail(r: dict) -> str:
 
 
 def reschedule_only(old, new) -> bool:
-    """True when the two definitions differ only in RESCHEDULE_FIELDS."""
+    """True when the two definitions differ only in RESCHEDULE_FIELDS (and,
+    both being matches jobs, their matches tables only in
+    MATCH_RESCHEDULE_FIELDS)."""
+    if old.matches is not None and new.matches is not None:
+        kept = dataclasses.replace(old.matches, **{f: getattr(new.matches, f)
+                                                   for f in MATCH_RESCHEDULE_FIELDS})
+        if kept != new.matches:
+            return False
+        old = dataclasses.replace(old, matches=new.matches)
     return dataclasses.replace(old, **{f: getattr(new, f) for f in RESCHEDULE_FIELDS}) == new
 
 

@@ -3,7 +3,8 @@
   heartbeat     data/heartbeat, the time of the last tick (and an optional
                 healthchecks ping every HEALTH_PING_S)
   status.json   per target: state, detail, last load/parse, rows posted, the
-                standing alert (standing.py) or null; per
+                standing alert (standing.py) or null, whether it is held by
+                its site's budget (`no_budget`: not held); per
                 site: budget spent, loads made for requests (ask.py; not
                 in the budget) and cool-off. Written every STATUS_EVERY_S.
 
@@ -52,7 +53,7 @@ def target_entry(t, state, detail, last_load, last_parse, rows_posted,
     return {"name": t.name, "site": t.site, "url": t.url, "state": state, "mode": t.mode,
             "detail": detail, "last_load": last_load, "last_parse": last_parse,
             "rows_posted": rows_posted, "next_kickoff": next_kickoff, "near": bool(near),
-            "alert": alert}
+            "alert": alert, "no_budget": bool(getattr(t, "no_budget", False))}
 
 
 def site_status(guard, now) -> list[dict]:

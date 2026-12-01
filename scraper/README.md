@@ -127,7 +127,8 @@ python -m scraper targets set bb-2up --post /api/2up/bb --every-min none --stale
   Finder's `generic` sources (never one of the other three), within budgets
   (`behaviour.py`; these are the defaults): Paddy 15 loads/h and 120/day,
   Bookie Bashing 8/h and 120/day, Team Casino 6/h and 30/day, generic 60/h
-  and 400/day.
+  and 400/day. A job set `no_budget = true` is the exception (Callum,
+  1 Dec 2026, for the saves jobs; below, "Not held by the budget").
   `targets.toml` cannot raise them; only Callum changes them, from the
   Console's Behaviour pane or `python -m scraper behaviour set` ("Changing
   how it behaves", below); HubAI does not. A request (`ask`, below) is
@@ -277,11 +278,14 @@ python -m scraper targets log racing-tips -n 50   # the job's own log, newest la
   hand-written file as `targets.toml.bak`.
 - The running Scraper picks a change up within 60 s (its re-read of the
   file). A change to only `every_min`, `stale_min`, `near_min`, `near_hours`,
-  `priority`, `window`, `days`, `until`, `min_rows`, `trust_weight` or `within_h` is applied in place: the open tabs stay and
-  are rescheduled (a timed reload is redrawn from the last load), so it
-  costs no load. A change to `url`, `site`, `mode`, `parser`, `post`,
-  `wait_for` or `matches` closes the target's tabs and reopens them on the
-  next tick. Disabling or removing a target closes its tabs.
+  `priority`, `window`, `days`, `until`, `min_rows`, `trust_weight`,
+  `within_h` or `no_budget`, or to a matches job's `relist_min`,
+  `open_gap_min` or `tab_max_hours`, is applied in place: the open tabs stay
+  and are rescheduled (a timed reload is redrawn from the last load, a
+  listing's relist likewise), so it costs no load. A change to `url`,
+  `site`, `mode`, `parser`, `post`, `wait_for` or the rest of `matches`
+  closes the target's tabs and reopens them on the next tick. Disabling or
+  removing a target closes its tabs.
 - `priority` (higher goes first when a site's hourly budget is short),
   `window` (`"HH:MM-HH:MM"` local time; outside it the target's tabs close),
   `days` (`--days fri,sat`: only on those days; none = every day) and `until`
@@ -725,7 +729,39 @@ Targets are of these kinds:
   a timing change redraws its next run, after a restart too.
 
 Timings are clamped to the floors in `config._target`, and the site budgets
-(`behaviour.py`) stay the ceiling whatever the file says.
+(`behaviour.py`) stay the ceiling whatever the file says, except for a job
+set `no_budget = true`.
+
+### Not held by the budget
+
+Callum, 1 Dec 2026, about the goalkeeper saves scraping: "Do not stop this
+ever because of budget." The two jobs that feed saves, the Paddy sweep and
+Bookie Bashing's fair prices, are set so:
+
+```sh
+python -m scraper targets set pp-epl-most --no-budget true
+python -m scraper targets set bb-saves --no-budget true
+python -m scraper targets set bb-saves --no-budget false    # held by the budget again
+```
+
+The running Scraper takes the change up within 60 s, in place (no page is
+closed or reloaded), and says it in the job's log ("not held by the budget
+now"). Such a job's page loads and market-tab clicks are never refused for
+the site's hourly or daily count. Its loads are recorded in the guard's
+`loads` table like any other and count in the site's totals, so `status`
+can read over the limit and names the job:
+
+```
+paddypower     loads 19/15 this hour, 150/120 today  not held by the budget: pp-epl-most
+```
+
+and every other job of that site stays held by the same count. The job's
+status detail says "not held by the budget"; `targets list` marks it
+`no budget`. Nothing else changes for it: a block still closes the site's
+pages and starts the cool-off (a challenge is never answered; the cool-off
+still needs its hours and a `resume`), Paddy's quiet hours still close its
+pages, its loads keep `<site>.load_gap_s` and `load.any_gap_s` apart, and
+the hosts rule and sign-in limits hold.
 
 Six fields say when and who first (`schedule.py`):
 - **`near_min`** and **`near_hours`** (default 3): the kick-off sweep. A
