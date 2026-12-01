@@ -370,7 +370,11 @@ and the same state again at least every 3 s:
 
 ```
 {"source": "dummy",                                   // a short lowercase name; "dummy" = invented prices
- "race": {"track": "Dummy Park", "off": "2026-12-01T19:04:00Z"},
+ "races": [{"id": "dummy-0-dummy-park-r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"},
+           {"id": "dummy-0-pretend-lane-r1", "track": "Pretend Lane", "off": "2026-12-01T19:08:00Z"}],
+                                                      // the upcoming races on the card (1 Dec 2026)
+ "race": {"id": "dummy-0-dummy-park-r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"},
+                                                      // the race in focus: always the next to go off
  "traps": [{"trap": 1, "back": 8.2, "lay": 8.8},      // the traps in the market, each once, 1 to 6
            {"trap": 5, "back": 17.5, "lay": null}],   // lay null: none offered; back may be null too
  "fair": {"inside": 2.52, "outside": 1.66,           // decimal only; a group with no priced
@@ -378,12 +382,15 @@ and the same state again at least every 3 s:
  "priced_at": "<ISO UTC>"}                            // when the Hub read the prices
 ```
 
-Every key is required and an unknown one is a 422, as is a price outside 1.01 to 1000, a lay
+Every key is required but `races` and the race `id` (a Hub from before the race list sends
+neither, and is taken: the page then shows no list), and an unknown key is a 422, as is a price outside 1.01 to 1000, a lay
 under its back, a trap twice, or a fair price that is not a decimal from 1 to 10000 (the fair
 prices are decimal only: Callum, 1 Dec 2026, "give numbers in decimel on the dog tool"). A
 `priced_at` more than 120 s
-ahead of Render's clock is a 422 saying so. The newest post wins. The answer is
-`{"received_at"}`.
+ahead of Render's clock is a 422 saying so. With `races` sent, every race on it needs an id, no id
+twice, at most 200 races, and the race in focus must be on it with the same track and off; the
+races are kept in off-time order. The newest post wins. The answer is `{"received_at"}`.
+Render does not choose or move the focus; the Hub does, and the page goes by the off times.
 
 `GET /dogs-live/state` (`dogslive`) answers `{"state": <the post, plus "received_at"> | null,
 "server_time"}`: null before the Hub's first post since Render started. `server_time` is

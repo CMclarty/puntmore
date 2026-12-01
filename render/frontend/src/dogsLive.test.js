@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   POLL_MS, REOPEN_MS, STALE_AFTER_MS, STREAM_URL, ageText, connectLive, fairText, markResumed,
-  offText, priceText, receive, trapRows, view, watchResume,
+  offText, priceText, raceKey, receive, trapRows, view, watchResume,
 } from './dogsLive'
 
 const NOW = Date.UTC(2026, 11, 1, 19, 0, 0)
@@ -58,13 +58,87 @@ describe('the stale state', () => {
 
   it('is old with no state at all', () => {
     expect(view(receive({ state: null, server_time: iso(0) }, NOW), { connected: true, now: NOW }).stale).toBe(true)
-    expect(view(null, { connected: true, now: NOW })).toEqual({ state: null, dummy: false, ageMs: null, stale: true })
+    expect(view(null, { connected: true, now: NOW })).toEqual({
+      state: null, dummy: false, ageMs: null, stale: true, focus: null, waiting: false, prices: null, races: [],
+    })
   })
 
   it('takes nothing from a response that is not a message', () => {
     expect(receive([])).toBeNull()                 // the service worker's answer to a failed fetch
     expect(receive(null)).toBeNull()
     expect(receive({ detail: 'x' })).toBeNull()
+  })
+})
+
+describe('the race list and the race in focus', () => {
+  // NOW is 19:00:00. Three races ahead, sent out of order; one already gone off.
+  const R1 = { id: 'r1', track: 'Dummy Park', off: '2026-12-01T19:04:00Z' }
+  const R2 = { id: 'r2', track: 'Pretend Lane', off: '2026-12-01T19:08:00Z' }
+  const R3 = { id: 'r3', track: 'Madeup Meadows', off: '2026-12-01T19:12:00Z' }
+  const GONE = { id: 'r0', track: 'Madeup Meadows', off: '2026-12-01T18:59:00Z' }
+  const onCard = (over = {}) => state({ races: [R3, GONE, R1, R2], race: R1, ...over })
+
+  it('lists the upcoming races in off-time order, gone-off ones dropped, the focus marked', () => {
+    const v = view(receive(msg(onCard()), NOW), { connected: true, now: NOW })
+    expect(v.races.map(r => r.id)).toEqual(['r1', 'r2', 'r3'])
+    expect(v.races.map(r => r.inFocus)).toEqual([true, false, false])
+    expect(v.focus.id).toBe('r1')
+    expect(v.waiting).toBe(false)
+    expect(v.prices.fair.inside).toBe(2.52)
+  })
+
+  it("never shows the last race's prices under the next race's name: it waits", () => {
+    const held = receive(msg(onCard()), NOW)
+    // 19:04:00 on Render's clock: r1 is off, r2 in focus, and no state for r2 has arrived.
+    const at = NOW + 4 * 60_000
+    const v = view(held, { connected: true, now: at })
+    expect(v.focus.id).toBe('r2')
+    expect(v.waiting).toBe(true)
+    expect(v.prices).toBeNull()
+    expect(trapRows(v.prices).every(r => r.back === null && r.lay === null)).toBe(true)
+    expect(v.races.map(r => r.id)).toEqual(['r2', 'r3'])
+    expect(v.races[0].inFocus).toBe(true)
+    // The Hub's state for r2 arrives: its prices show.
+    const next = receive(msg(onCard({ race: R2, races: [R2, R3], priced_at: iso(300, at), received_at: iso(200, at) }), at), at)
+    const w = view(next, { connected: true, now: at + 100 })
+    expect(w.waiting).toBe(false)
+    expect(w.focus.id).toBe('r2')
+    expect(w.prices.race.id).toBe('r2')
+  })
+
+  it('goes by off time to the second, on the page as on the Hub', () => {
+    const held = receive(msg(onCard()), NOW)
+    expect(view(held, { connected: true, now: NOW + 4 * 60_000 - 1 }).focus.id).toBe('r1')
+    expect(view(held, { connected: true, now: NOW + 4 * 60_000 }).focus.id).toBe('r2')
+  })
+
+  it("uses Render's clock for the off, not the phone's", () => {
+    // The phone is 5 minutes slow: by its own clock r1 has not gone off, by Render's it has.
+    const phone = NOW - 5 * 60_000
+    const held = receive(msg(onCard(), NOW + 4 * 60_000), phone + 4 * 60_000)
+    expect(view(held, { connected: true, now: phone + 4 * 60_000 }).focus.id).toBe('r2')
+  })
+
+  it('waits with nothing in focus once every race on the card has gone off', () => {
+    const v = view(receive(msg(onCard()), NOW), { connected: true, now: NOW + 13 * 60_000 })
+    expect(v.races).toEqual([])
+    expect(v.focus).toBeNull()
+    expect(v.waiting).toBe(true)
+    expect(v.prices).toBeNull()
+  })
+
+  it('a state from a Hub before the race list shows its race and no list', () => {
+    const v = view(receive(msg(), NOW), { connected: true, now: NOW })
+    expect(v.races).toEqual([])
+    expect(v.focus.track).toBe('Dummy Park')
+    expect(v.waiting).toBe(false)
+    expect(v.prices.fair.inside).toBe(2.52)
+  })
+
+  it('names a race without an id by its track and off', () => {
+    expect(raceKey({ track: 'Dummy Park', off: 'x' })).toBe('Dummy Park|x')
+    expect(raceKey({ id: 'r1', track: 'Dummy Park', off: 'x' })).toBe('r1')
+    expect(raceKey(null)).toBeNull()
   })
 })
 

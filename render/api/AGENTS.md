@@ -429,7 +429,11 @@ stores nothing in the database.
   call). Validated whole (`schemas.DogsLiveStateIn`): a price from 1.01 to 1000, a lay never
   under its back, each trap 1 to 6 at most once, all four groups present (each a decimal from 1
   to 10000, or null; decimal only, Callum, 1 Dec 2026); a `priced_at` more than 120 s ahead of
-  Render's clock is a 422.
+  Render's clock is a 422. The upcoming races (`races`, 1 Dec 2026) are relayed in off-time
+  order: each with an id, none twice, at most 200, the race in focus on the list with the same
+  track and off. A post with no `races` and no race id (a Hub from before the race list) is
+  taken. Render never picks or moves the race in focus: the Hub does (always the next race to go
+  off; the phone chooses nothing, the register).
 - **The reads take the `dogslive` grant** (on each route): `GET /dogs-live/stream`,
   Server-Sent Events (the current state at once, each new one as it arrives, `: keep-alive`
   after 15 s), and `GET /dogs-live/state`, the same message as JSON, the page's fallback. Each

@@ -756,7 +756,10 @@ class AdminUsersOut(BaseModel):
 # The Hub works the prices; Render validates the post, keeps the newest in memory and relays it.
 
 class DogsLiveRace(BaseModel):
+    """A race on the card: the source's id for it, the track and the scheduled off. A Hub from
+    before the race list sends no id (tolerated during a deploy)."""
     model_config = ConfigDict(extra="forbid")
+    id: Optional[str] = Field(default=None, min_length=1, max_length=100)
     track: str = Field(min_length=1, max_length=80)
     off: UTCDatetime                                 # the off time; UTC if no offset
 
@@ -791,10 +794,14 @@ class DogsLiveFairs(BaseModel):
 
 
 class DogsLiveStateIn(BaseModel):
-    """What the Hub posts: the source ("dummy" while the prices are invented), the race, the
-    traps in the market and the four fair prices, and when the Hub read the prices."""
+    """What the Hub posts: the source ("dummy" while the prices are invented), the upcoming
+    races on the card (`races`, each with an id, at most 200), the race in focus (`race`, always
+    the next to go off: the register, 1 Dec 2026), its traps and the four fair prices, and when
+    the Hub read the prices. A Hub from before the race list sends no `races` and no race id;
+    that is accepted, and the page then shows no list."""
     model_config = ConfigDict(extra="forbid")
     source: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    races: list[DogsLiveRace] = Field(default_factory=list, max_length=200)
     race: DogsLiveRace
     traps: list[DogsLiveTrap] = Field(max_length=6)
     fair: DogsLiveFairs
@@ -805,6 +812,22 @@ class DogsLiveStateIn(BaseModel):
         numbers = [t.trap for t in self.traps]
         if len(numbers) != len(set(numbers)):
             raise ValueError("a trap appears twice")
+        return self
+
+    @model_validator(mode="after")
+    def _a_card_of_named_races_holding_the_race_in_focus(self):
+        if not self.races:
+            return self
+        ids = [r.id for r in self.races]
+        if any(i is None for i in ids):
+            raise ValueError("every race on the card needs an id")
+        if len(ids) != len(set(ids)):
+            raise ValueError("a race appears twice on the card")
+        if self.race.id is None or self.race.id not in ids:
+            raise ValueError("the race in focus is not on the card")
+        listed = next(r for r in self.races if r.id == self.race.id)
+        if (listed.track, listed.off) != (self.race.track, self.race.off):
+            raise ValueError("the race in focus does not match its line on the card")
         return self
 
 

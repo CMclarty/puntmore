@@ -46,19 +46,25 @@ saves leg not on it is recorded with an assumed fair.
 
 Live dogs prices go their own short way, not through the chain: they are no value bet and no tip,
 and nothing places them. The Hub's live dogs service (`puntmore dogslive`,
-`hub/puntmore_hub/dogslive/`, its own unit, off until `PUNTMORE_DOGSLIVE=1`) reads one race's
-win market from its price source once a second → works the four fair prices on the Hub
+`hub/puntmore_hub/dogslive/`, its own unit, off until `PUNTMORE_DOGSLIVE=1`) reads the day's card
+from its price source once a second and takes the race in focus, always the next to go off (at
+its off time, to the second, the following race; the phone chooses nothing) → reads that one
+race's win market → works the four fair prices on the Hub
 (`dogslive/sums.py`, Callum's method: each trap's chance the average of 1/back and 1/lay, scaled
-to 100%; Inside 1-3, Outside 4-6, Odds 1, 3, 5, Evens 2, 4, 6; decimal only) → posts the race, the traps and
-the prices to `POST /api/dogs-live/state` on the ingest key when anything changed, and the same
+to 100%; Inside 1-3, Outside 4-6, Odds 1, 3, 5, Evens 2, 4, 6; decimal only) → posts the upcoming races, the race in
+focus, its traps and the prices to `POST /api/dogs-live/state` on the ingest key when anything changed, and the same
 state every 3 s (backing off to every 10 s while posts keep failing) → Render keeps the newest in memory with `received_at` (`app/dogslive/store.py`;
 lost on a restart, refilled by the next post) and sends it at once to every open page over
 `GET /api/dogs-live/stream` (Server-Sent Events; `GET /api/dogs-live/state` is the same as JSON,
-polled every 2 s while the stream fails) → the page on `me` shows it, greyed and marked old when
-nothing has arrived for 5 s, the prices are over 5 s old or the connection is down.
-Slice 1's only price source is the dummy (`source: "dummy"`, track "Dummy Park"): invented
-prices, no page loaded, labelled "Dummy prices" on the page. The record is the whole state; it
-has no id and no status words, and nothing is stored on either box. Render never loads Betfair.
+polled every 2 s while the stream fails) → the page on `me` shows the race in focus and a
+read-only list of the upcoming races, greyed and marked old when nothing has arrived for 5 s, the
+prices are over 5 s old or the connection is down. The page works the focus out by Render's clock
+too: once the race in focus goes off, the next is shown as waiting until its state arrives.
+The only price source so far is the dummy (`source: "dummy"`; a day of three invented tracks,
+Dummy Park, Pretend Lane and Madeup Meadows, eight races each): invented prices, no page loaded,
+labelled "Dummy prices" on the page. The record is the whole state, the race carrying the
+source's own race id; it has no status words, and nothing is stored on either box. Render never
+loads Betfair.
 
 Where to look when the page says old: the unit (`systemctl --user status puntmore-dogslive`,
 `journalctl --user -u puntmore-dogslive`: a post Render refused, with Render's `detail`, or
