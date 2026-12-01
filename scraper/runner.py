@@ -1211,6 +1211,11 @@ class Runner:
         navigates counts as a load."""
         feed = re.compile(SITES[t.site].market_list or r"$^")
         page, cap = tab.page, tab.capture
+        # Chrome only draws the tab in front, and a tab behind another answers
+        # each pointer move about once a second: clicking two market tabs on
+        # one took 175 s on 1 Dec 2026, against 21-23 s on a page just loaded
+        # (which is in front), and held the whole loop.
+        browser.to_front(page)
         browser.dismiss_consent(page)       # a banner drawn after the load's own try
         for name in t.matches.market_tabs:
             if not self.guard.can_load(t.site, now)[0]:
