@@ -51,6 +51,7 @@ class Settings:
     profile_dir: Path             # its own Chrome profile
     chrome_path: str
     env_file: Path = ENV_FILE
+    live: bool = False            # PUNTMORE_DOGSREADER_LIVE=1: hand prices over as live (else OBSERVE)
 
     @property
     def live_file(self) -> Path:
@@ -73,6 +74,7 @@ def load(env_file: Path = ENV_FILE) -> Settings:
         profile_dir=Path(_get("DOGSREADER_PROFILE_DIR", file, str(data / "profile"))),
         chrome_path=_get("DOGSREADER_CHROME_PATH", file, "/usr/bin/google-chrome"),
         env_file=env_file,
+        live=_flag(_get("PUNTMORE_DOGSREADER_LIVE", file, "0")),
     )
 
 

@@ -28,7 +28,9 @@ Restart=on-failure
 RestartSec=10
 KillMode=mixed
 TimeoutStopSec=60
-MemoryMax=2G
+# Two pages and the browser: about 0.35-0.9 GB a page as the Scraper's Chrome measures, so 3 GB
+# leaves room; over it the kernel kills Chrome and the unit restarts.
+MemoryMax=3G
 
 [Install]
 WantedBy=default.target

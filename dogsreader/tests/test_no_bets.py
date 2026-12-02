@@ -77,15 +77,16 @@ def test_the_parser_only_reads():
     assert ".locator(" not in src and ".click(" not in src and ".goto(" not in src
 
 
-def test_the_reader_uses_only_the_scrapers_launch_and_its_challenge_check():
-    """It imports the Scraper's browser module for its launch options, its display check and
-    its challenge check; never its clicks, its consent banner or its scrolling."""
+def test_the_reader_uses_only_the_scrapers_launch_its_challenge_check_and_its_screenshot():
+    """It imports the Scraper's browser module for its launch options, its challenge check and
+    its time-limited screenshot (OBSERVE mode's saves); never its clicks, its consent banner or
+    its scrolling."""
     used = set()
     for path in MODULES:
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "browser":
                 used.add(node.attr)
-    assert used == {"launch_options", "need_display", "blocked"}
+    assert used == {"launch_options", "blocked", "screenshot"}
 
 
 def test_the_page_extract_clicks_nothing():

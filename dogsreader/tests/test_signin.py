@@ -61,11 +61,11 @@ def test_a_password_in_a_url_is_what_the_route_stops():
 
 def test_the_login_comes_from_the_env_file_and_never_reaches_chrome(tmp_path, monkeypatch):
     env = tmp_path / ".env"
-    env.write_text("PUNTMORE_DOGSREADER=1\nBETFAIR_USERNAME=u\nBETFAIR_PASSWORD='p w'\n")
-    for name in config.LOGIN_NAMES + ("PUNTMORE_DOGSREADER",):
+    env.write_text("PUNTMORE_DOGSREADER=1\nPUNTMORE_DOGSREADER_LIVE=1\nBETFAIR_USERNAME=u\nBETFAIR_PASSWORD='p w'\n")
+    for name in config.LOGIN_NAMES + ("PUNTMORE_DOGSREADER", "PUNTMORE_DOGSREADER_LIVE"):
         monkeypatch.delenv(name, raising=False)
     cfg = config.load(env)
-    assert cfg.enabled
+    assert cfg.enabled and cfg.live
     assert config.credentials(cfg) == ("u", "p w")
     import os
     assert "BETFAIR_PASSWORD" not in os.environ              # read into a dict, not the environment
@@ -75,6 +75,7 @@ def test_the_login_comes_from_the_env_file_and_never_reaches_chrome(tmp_path, mo
 
 def test_off_by_default(tmp_path, monkeypatch):
     monkeypatch.delenv("PUNTMORE_DOGSREADER", raising=False)
+    monkeypatch.delenv("PUNTMORE_DOGSREADER_LIVE", raising=False)
     cfg = config.load(tmp_path / "missing.env")
-    assert not cfg.enabled and config.credentials(cfg) is None
+    assert not cfg.enabled and not cfg.live and config.credentials(cfg) is None
     assert cfg.data_dir.name == "data" and cfg.profile_dir == cfg.data_dir / "profile"

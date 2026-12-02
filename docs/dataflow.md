@@ -63,12 +63,14 @@ too: once the race in focus goes off, the next is shown as waiting until its sta
 The price source is `PUNTMORE_DOGSLIVE_SOURCE`. The default is the dummy (`source: "dummy"`; a
 day of three invented tracks, Dummy Park, Pretend Lane and Madeup Meadows, eight races each):
 invented prices, no page loaded, labelled "Dummy prices" on the page. With `betfair` (2 Dec 2026)
-it is the Betfair reader (`dogsreader/`, unit `puntmore-dogsreader`, its own service, off until
+it is the Betfair reader, once it runs in LIVE mode (it ships in OBSERVE mode, which hands nothing
+over as live, until a signed-in page has been seen; `dogsreader/AGENTS.md`) (`dogsreader/`, unit `puntmore-dogsreader`, its own service, off until
 `PUNTMORE_DOGSREADER=1`): one signed-in Chrome on the Scraper's screen with its own profile →
 the greyhound page's schedule (loaded every 15 min, its DOM read every 30 s: today's races, track,
 off and Betfair market id) and ONE race page, the race in focus (the same rule: the next to go
 off, moving at its scheduled off), its DOM read once a second (no request) → each trap's best back
-and best lay, only when signed in and with nothing unseen on the page → `dogsreader/data/live.json`,
+and best lay, only when the race page's own signed-in mark shows, the race was read whole and its
+prices were seen moving within 20 s (60 s more than 10 minutes before the off) → `dogsreader/data/live.json`,
 written atomically once a second (the card, the race in focus, `live`, `why`, the traps, the read
 time, `signed_in`; `dogsreader/handoff.py`) → the Hub's source (`dogslive/betfair.py`, stdlib)
 gives the service a snapshot only from a file under 3 s old, signed in, live, about the Hub's own

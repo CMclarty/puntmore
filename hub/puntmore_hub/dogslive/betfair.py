@@ -9,7 +9,9 @@ sides to it). This source only reads that file:
   otherwise none, so the service posts nothing.
 - `read(race_id, now)`: that race's best back and best lay per trap, only when ALL of: the file
   was written within `MAX_AGE_S`, the reader says it is signed in, its race in focus is this
-  race, it marks the race live, the read itself is within `MAX_AGE_S`, and it carries traps.
+  race, it marks the race live, the read itself is within `MAX_AGE_S`, and it carries at least
+  `MIN_RUNNERS` traps, each with a back price on Betfair's ladder and a lay (when there is one)
+  on the ladder and above its back. One bad trap and the whole read is refused.
   Anything less is None: the service posts nothing and the page shows the prices as old within
   5 s, then "waiting" when the focus moves. A signed-out (delayed) price is never handed over:
   the reader writes none, and this source would refuse one.
@@ -33,6 +35,24 @@ log = logging.getLogger("puntmore.dogslive.betfair")
 VERSION = 1
 MAX_AGE_S = 3.0            # the file and its read: the reader writes every second
 CARD_MAX_AGE_S = 1800.0    # the card: the reader reads it every 30 s and reloads it every 15 min
+MIN_RUNNERS = 5            # traps with a back price, as the reader requires (dogsreader/pages.py)
+
+# Betfair's price ladder: up to each bound (inclusive), the step from the bound before, in
+# hundredths. The reader reads only prices on it; this side checks again.
+_LADDER = ((200, 1), (300, 2), (400, 5), (600, 10), (1000, 20), (2000, 50), (3000, 100),
+           (5000, 200), (10000, 500), (100000, 1000))
+
+
+def on_ladder(p: float) -> bool:
+    c = round(p * 100)
+    if abs(c - p * 100) > 1e-6 or not 101 <= c <= 100000:
+        return False
+    low = 100
+    for bound, step in _LADDER:
+        if c <= bound:
+            return (c - low) % step == 0
+        low = bound
+    return False
 
 
 def _when(raw) -> Optional[datetime]:
@@ -48,7 +68,7 @@ def _when(raw) -> Optional[datetime]:
 def _price(raw) -> tuple[bool, Optional[float]]:
     if raw is None:
         return True, None
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not 1.01 <= raw <= 1000:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not on_ladder(raw):
         return False, None
     return True, float(raw)
 
@@ -144,12 +164,12 @@ class BetfairFileSource:
             ok_b, back = _price(t.get("back"))
             ok_l, lay = _price(t.get("lay"))
             if (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 6 or n in traps
-                    or not (ok_b and ok_l) or (back is not None and lay is not None and lay < back)):
+                    or not (ok_b and ok_l) or back is None or (lay is not None and lay <= back)):
                 self._say("a trap could not be read")
                 return None
             traps[n] = (back, lay)
-        if not traps:
-            self._say("no traps")
+        if len(traps) < MIN_RUNNERS:
+            self._say(f"only {len(traps)} traps (at least {MIN_RUNNERS})")
             return None
         self._said = None
         return Snapshot(source=self.name, race=race, traps=traps, priced_at=read_at)

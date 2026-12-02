@@ -298,7 +298,18 @@ names and no other; older names appear only in `docs/retired.md`.
   non-runner, left out; the cookie banner is left alone; the login read from `dogsreader/.env`
   into the reader alone, never its environment; the Hub updater restarts the reader only when a
   pull changes `dogsreader/` or the Scraper modules it imports (a restart reloads its pages and
-  may cost a sign-in). (`dogsreader/AGENTS.md`, `docs/dataflow.md`)
+  may cost a sign-in). After review the same day, because Callum bets off these prices and
+  everything fails closed: it runs in OBSERVE mode (signs in, keeps and saves its two pages, never
+  live) until a mark only a signed-in page carries has been read off a saved page; LIVE mode
+  (`PUNTMORE_DOGSREADER_LIVE=1`) refuses to start until then. Live then needs, every second, the
+  race page's own signed-in mark (never the card's older word), the race read whole (every row
+  drawn, at least 5 runners with a back price, each price on Betfair's ladder and agreeing with its
+  button's fractional title, a lay above its back) and the price cells seen moving within 20 s near
+  the off (10 minutes), 60 s further out, a still page reloaded at most once a minute. A card is
+  dated by the day it was loaded, so a failed reload after midnight leaves no card. It starts only
+  on the Scraper's screen, gives every page call a time limit, opens a closed page again, exits for
+  systemd on a hung pass or 30 failed passes in a row, and has 3 GB of memory. These numbers are
+  the builder's calls. (`dogsreader/AGENTS.md`, `docs/dataflow.md`)
 
 ## Scraping conduct
 

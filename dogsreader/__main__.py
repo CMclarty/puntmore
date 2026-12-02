@@ -36,12 +36,16 @@ def status_lines(doc, now: datetime, stop=None) -> list[str]:
     if not doc:
         return ["no status yet: the reader has not run (or its data dir is elsewhere)"]
     lines = [f"state        {doc.get('state')}{'  (LIVE)' if doc.get('live') else ''}   written {_age(doc.get('at'), now)}"]
+    if doc.get("mode"):
+        lines.append(f"mode         {doc['mode']}" + ("  (nothing is handed over as live)" if doc["mode"] == "observe" else ""))
     if stop:
         lines.append(f"STOPPED      {stop.get('why')} (since {stop.get('at')}); python -m dogsreader resume")
     if doc.get("why"):
         lines.append(f"why          {doc['why']}")
     s = doc.get("signed_in")
-    lines.append("signed in    " + ("yes" if s is True else "no" if s is False else "cannot tell"))
+    lines.append("signed in    " + ("yes (the signed-in mark is on the page)" if s is True else "no" if s is False
+                                    else "looks signed in (no sign-in form), not proven" if doc.get("looks_signed_in")
+                                    else "cannot tell"))
     f = doc.get("focus")
     lines.append("focus        " + (f"{f['track']} {f['off']} ({f['id']})" if f else "none"))
     lines.append(f"last read    {_age(doc.get('last_read_at'), now)}"
@@ -58,6 +62,8 @@ def status_lines(doc, now: datetime, stop=None) -> list[str]:
     if "loads_last_hour" in doc:
         lines.append(f"loads        {doc['loads_last_hour']} in the last hour; pages open {doc.get('pages_open')}")
         lines.append(f"sign-ins     {doc.get('signins_in_window')} of {doc.get('signin_limit')}")
+    if doc.get("saves_dir"):
+        lines.append(f"saved pages  {doc.get('saves_today')} today, in {doc['saves_dir']}")
     return lines
 
 
@@ -94,14 +100,14 @@ def main(argv=None) -> int:
     html = Path(a.file).read_text()
     if a.card:
         day = date.fromisoformat(a.day) if a.day else reader.london_day(now)
-        card = pages.parse_card(html, day)
-        print(f"signed in: {card.signed_in}; tab {card.tab!r}; {len(card.races)} races"
+        card = pages.parse_card(html, day, pages.SIGNED_IN_MARK)
+        print(f"login: {card.login}; tab {card.tab!r}; {len(card.races)} races"
               + (f"; UNREADABLE: {card.why}" if card.why else ""))
         for r in card.races:
             print(f"  {r.off.astimezone(pages.LONDON):%H:%M} {r.track:<16} {r.id}")
         return 0 if not card.why else 1
-    read = pages.parse_race(html)
-    print(f"signed in: {read.signed_in}; {read.venue!r}; status {read.status!r}"
+    read = pages.parse_race(html, pages.SIGNED_IN_MARK)
+    print(f"login: {read.login}; {read.venue!r}; status {read.status!r}"
           + (f"; non-runners {read.non_runners}" if read.non_runners else "")
           + (f"; UNREADABLE: {read.why}" if read.why else ""))
     for t, (b, l) in sorted(read.traps.items()):

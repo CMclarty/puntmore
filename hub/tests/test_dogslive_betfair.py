@@ -66,12 +66,35 @@ def test_a_fresh_signed_in_live_read_is_a_snapshot(path):
     {"focus": {"traps": [{"trap": 1, "back": 5.0, "lay": 4.0}]}},       # lay under back
     {"focus": {"traps": [{"trap": 7, "back": 5.0, "lay": None}]}},
     {"focus": {"traps": [{"trap": 1, "back": "5", "lay": None}]}},
+    {"focus": {"traps": TRAPS[:4]}},                                          # four runners
+    {"focus": {"traps": TRAPS[:5] + [{"trap": 6, "back": None, "lay": None}]}},
+    {"focus": {"traps": TRAPS[:5] + [{"trap": 6, "back": None, "lay": 7.4}]}},
+    {"focus": {"traps": TRAPS[:5] + [{"trap": 6, "back": 6.8, "lay": 6.8}]}},  # lay not above back
+    {"focus": {"traps": TRAPS[:5] + [{"trap": 6, "back": 6.7, "lay": None}]}},  # 6.7: not a tick
+    {"focus": {"traps": TRAPS[:5] + [{"trap": 6, "back": 1001, "lay": None}]}},
     {"v": 2},
     {"source": "dummy"},
     {"focus": None},
 ])
 def test_anything_less_is_no_price(path, change):
     assert put(path, doc(**change)).read(R1["id"], NOW) is None
+
+
+def test_five_runners_are_enough():
+    assert put_ok(TRAPS[:5])
+
+
+def put_ok(traps, tmp=None):
+    import tempfile
+    from pathlib import Path
+    p = Path(tempfile.mkdtemp()) / "live.json"
+    return put(p, doc(focus={"traps": traps})).read(R1["id"], NOW) is not None
+
+
+def test_the_ladder():
+    from puntmore_hub.dogslive.betfair import on_ladder
+    assert all(on_ladder(x) for x in (1.01, 1.99, 2.02, 3.05, 4.1, 6.2, 10.5, 21, 32, 55, 110, 1000))
+    assert not any(on_ladder(x) for x in (1.0, 2.01, 3.01, 4.05, 6.1, 10.2, 20.5, 31, 52, 105, 1010))
 
 
 def test_a_missing_or_broken_file_is_nothing(path):

@@ -18,14 +18,15 @@ def test_the_unit_runs_the_reader_on_the_scrapers_screen_not_the_desktop():
     assert "EnvironmentFile=%t/puntmore-screen.env" in text
     assert "UnsetEnvironment=WAYLAND_DISPLAY XAUTHORITY" in text
     assert "dogsreader/.env" not in [l.split("=", 1)[-1] for l in text.splitlines() if l.startswith("EnvironmentFile")]
-    assert "Restart=on-failure" in text      # off exits 0 and stays down
+    assert "Restart=on-failure" in text      # off exits 0 and stays down; 1 or 3 restart it
+    assert "StartLimitBurst=5" in text and "MemoryMax=3G" in text
 
 
 def test_the_env_template_has_blank_logins_and_is_off():
     lines = dict(l.split("=", 1) for l in (PKG / ".env.example").read_text().splitlines()
                  if l and not l.startswith("#"))
     assert lines["BETFAIR_USERNAME"] == "" and lines["BETFAIR_PASSWORD"] == ""
-    assert lines["PUNTMORE_DOGSREADER"] == "0"
+    assert lines["PUNTMORE_DOGSREADER"] == "0" and lines["PUNTMORE_DOGSREADER_LIVE"] == "0"
 
 
 def test_the_hub_updater_knows_the_unit_and_what_it_runs():

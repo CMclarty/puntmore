@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 from dogsreader import pages
 from dogsreader.tests.conftest import fixture, without_signed_out_marks
 
+# DERIVED, for the tests only: no mark of a signed-in page is known (pages.SIGNED_IN_MARK is None).
+TEST_MARK = "div#dr-test-signed-in"
 SHEFFIELD = "1.266268675"      # 11:01 Sheffield, the first race on the saved card
 NEWCASTLE = "1.266282088"      # 11:09 Newcastle, the second
 T0 = datetime(2026, 12, 1, 10, 58, 0, tzinfo=timezone.utc)
@@ -26,7 +28,11 @@ class Site:
         self.challenge = False
         self.signin_works = True
         self.race_status = "APPROACHING"
+        self.mark_shown = True      # the TEST_MARK on a signed-in page
+        self.moving = True          # the race page's money changes on each read
+        self.reads = 0
         self.loads: list[str] = []
+        self.dead = False           # Chrome gone: every call raises
 
     def html(self, url: str) -> str:
         if url == pages.CARD_URL:
@@ -38,7 +44,14 @@ class Site:
             if market == NEWCASTLE:
                 # DERIVED: the saved Sheffield page standing in for Newcastle's next race.
                 html = html.replace("11:01 Sheffield", "11:09 Newcastle")
-        return without_signed_out_marks(html) if self.signed_in else html
+            if self.moving:
+                # DERIVED: trap 1's best back money ticking up, as a live page would move.
+                self.reads += 1
+                html = html.replace(">£10</label>", f">£{10 + self.reads}</label>", 1)
+        if not self.signed_in:
+            return html
+        html = without_signed_out_marks(html)
+        return html + '\n<div id="dr-test-signed-in"></div>\n' if self.mark_shown else html
 
 
 class Locator:
@@ -70,13 +83,33 @@ class Page:
         self.url = "about:blank"
         self.closed = False
 
+    def _alive(self):
+        if self.site.dead:
+            raise RuntimeError("Target page, context or browser has been closed")
+
+    def is_closed(self):
+        return self.closed
+
+    def content(self):
+        self._alive()
+        return self.site.html(self.url)
+
+    def bring_to_front(self):
+        pass
+
+    def screenshot(self, path=None, full_page=False, timeout=None):
+        self._alive()
+        open(path, "wb").write(b"PNG")
+
     def goto(self, url, wait_until=None, timeout=None):
+        self._alive()
         self.site.loads.append(url)
         self.url = url
         return Resp(self.site.status)
 
-    def evaluate(self, js, content):
-        assert js == pages.EXTRACT_JS
+    def evaluate(self, js, arg):
+        self._alive()
+        assert js == pages.EXTRACT_JS and set(arg) == {"marks", "content"}
         if self.url == "about:blank":
             return {"html": "", "url": self.url}
         return {"html": self.site.html(self.url), "url": self.url}
@@ -109,6 +142,8 @@ class Context:
         self.most_pages = 1
 
     def new_page(self):
+        if self.site.dead:
+            raise RuntimeError("Browser has been closed")
         p = Page(self)
         self.pages.append(p)
         self.most_pages = max(self.most_pages, len(self.pages))
