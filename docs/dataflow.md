@@ -105,6 +105,11 @@ then `GET /api/dogs-live/state` on Render
   HubAI) or its `finder_posted` row (posted, with the status Render stored); then
   `GET /api/finder/board` on Render (its status, and `reason` for a rejected or duplicate row).
 - **A Paddy price that never reached the board:**
+  0. whether the sweep holds a page for that game at all: `python -m scraper status` gives
+     `pp-epl-most`'s pages ("match pages: 6 clicked, 4 watch" once it may hold watch pages,
+     `matches.watch_tabs`), and its log names each match page retired and each watch page
+     promoted or closed. A game with no page has no Paddy price; a watch page has saves but never
+     corners or cards;
   1. the Scraper's journal (`journalctl --user -u puntmore-scraper`, "price row(s) handed to
      the Hub");
   2. `<scraper data>/hub/prices/` (waiting) and `done/prices/` (handled);

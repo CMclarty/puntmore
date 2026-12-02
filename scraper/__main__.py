@@ -788,7 +788,9 @@ def main(argv=None):
         print(f"targets from {s.targets_file}")
         for t in s.targets:
             print(f"{t.name}: {t.site} {t.url}"
-                  + (f"  matches(max {t.matches.max_tabs}, tabs {list(t.matches.market_tabs)})" if t.matches else "")
+                  + (f"  matches(max {t.matches.max_tabs}, tabs {list(t.matches.market_tabs)}"
+                     + (f", watch {t.matches.watch_tabs}" if t.matches.watch_tabs else "") + ")"
+                     if t.matches else "")
                   + (f"  parser={t.parser}" if t.parser else "") + (f"  post={t.post}" if t.post else ""))
         print(f"{len(s.targets)} target(s) OK")
     else:
