@@ -37,7 +37,20 @@ refusal.
 `refusals` records every 403/429 the page's OWN requests get (on the site's
 hosts - a third-party widget's 403 says nothing about us). A kept-open page
 makes no page loads, so a block shows up here first, not as a load failing.
+
+How it listens (2 Dec 2026): HTTP through a CDP session of the page's own
+(`Network` events, each body read once with `Network.getResponseBody`), not
+Playwright's `page.on("response")`. Playwright's driver keeps the newest
+10,000 Response objects of a connection alive, and a Response whose body was
+read keeps that body with it; at Paddy's ~0.5 MB polls the driver grew to
+~5 GB and stayed there. A CDP event is passed through the driver and
+forgotten. What this session does not see: a page's dedicated and service
+workers and its cross-site iframes (other renderers), which Playwright
+reported. Websocket frames still come through Playwright (`page.on
+("websocket")`): frames are events, nothing is kept. Where a CDP session
+cannot be opened, Playwright's response event is used, as before, and said.
 """
+import base64
 import collections
 import itertools
 import json
@@ -64,6 +77,124 @@ def _signs_in(req) -> bool:
     except Exception:
         return True                                  # unreadable: not kept
     return login.names_a_password(data)
+
+
+# Our CDP session's own body buffer in each renderer (Network.enable). Chrome
+# fills it to the cap on a busy page whatever is read, so it costs this much
+# per page; a body is read as soon as it has arrived, so it only has to hold
+# the newest few (Chrome's default is larger; each session keeps its own).
+CDP_BUFFER_BYTES = 16 * 1024 * 1024
+CDP_RESOURCE_BYTES = 8 * 1024 * 1024           # a bigger body cannot be read (PIN_BYTES is 6 MB)
+_MAX_PENDING = 4000                            # requests in flight remembered per page
+
+
+class _Req:
+    """What `_on_response` asks of a request: method, post data, kind. The
+    post data is read only when asked for (a POST's), and only searched."""
+
+    def __init__(self, session, rid, req: dict, rtype: str | None):
+        self._session, self._rid = session, rid
+        self.method = req.get("method", "GET")
+        self._data = req.get("postData")
+        self._entries = req.get("postDataEntries")
+        self._has = req.get("hasPostData", False)
+        self.resource_type = (rtype or "other").lower()
+
+    @property
+    def post_data(self):
+        if self._data is not None:
+            return self._data
+        if self._entries:                            # raises on bytes that are not UTF-8, as Playwright's
+            return b"".join(base64.b64decode(e.get("bytes", "")) for e in self._entries).decode()
+        if self._has:
+            return self._session.send("Network.getRequestPostData",
+                                      {"requestId": self._rid})["postData"]
+        return None
+
+
+class _Frame:
+    """`resp.frame` for `_on_response`: only `frame == frame.page.main_frame`
+    is asked of it."""
+
+    def __init__(self, main: bool):
+        self.page = self
+        self.main_frame = self if main else None
+
+
+class _Resp:
+    """A response as `_on_response` reads it (Playwright's Response's names);
+    its body is fetched from Chrome when asked for, once."""
+
+    def __init__(self, session, rid, req: _Req, resp: dict, main: bool, finished: bool):
+        self._session, self._rid, self._finished = session, rid, finished
+        self.request = req
+        self.url = resp.get("url", "")
+        self.status = resp.get("status", 0)
+        self.headers = {k.lower(): v for k, v in (resp.get("headers") or {}).items()}
+        self.frame = _Frame(main)
+
+    def body(self) -> bytes:
+        if not self._finished:
+            raise RuntimeError("no body: the request failed")
+        got = self._session.send("Network.getResponseBody", {"requestId": self._rid})
+        raw = got.get("body", "")
+        return base64.b64decode(raw) if got.get("base64Encoded") else raw.encode("utf-8")
+
+    def text(self) -> str:
+        return self.body().decode()                  # strict, as Playwright's text()
+
+
+class _Network:
+    """A page's HTTP, from a CDP session of its own: each response handed to
+    `on_response` once its body has arrived (or its load failed, with no
+    body), a redirect at once. The driver passes the events through and keeps
+    nothing; the session ends with the page."""
+
+    def __init__(self, page, on_response):
+        self.on_response = on_response
+        self.session = s = page.context.new_cdp_session(page)
+        self.main = s.send("Page.getFrameTree")["frameTree"]["frame"]["id"]
+        self.reqs: dict = {}                         # requestId -> _Req
+        self.resps: dict = {}                        # requestId -> (response, frameId)
+        s.on("Network.requestWillBeSent", self._sent)
+        s.on("Network.responseReceived", self._received)
+        s.on("Network.loadingFinished", lambda e: self._done(e, True))
+        s.on("Network.loadingFailed", lambda e: self._done(e, False))
+        s.send("Network.enable", {"maxTotalBufferSize": CDP_BUFFER_BYTES,
+                                  "maxResourceBufferSize": CDP_RESOURCE_BYTES})
+
+    def _hand(self, rid, resp, frame_id, finished):
+        req = self.reqs.get(rid) or _Req(self.session, rid, {}, None)
+        main = frame_id == self.main
+        try:
+            self.on_response(_Resp(self.session, rid, req, resp, main, finished))
+        except Exception:
+            pass
+
+    def _sent(self, e):
+        rid = e.get("requestId")
+        if e.get("redirectResponse") and rid in self.reqs:   # a 3xx, as Playwright reports it
+            self._hand(rid, e["redirectResponse"], e.get("frameId"), False)
+        if e.get("type") == "Preflight":
+            return
+        self.reqs[rid] = _Req(self.session, rid, e.get("request") or {}, e.get("type"))
+        self.resps.pop(rid, None)
+        while len(self.reqs) > _MAX_PENDING:         # never finished: forget the oldest
+            old = next(iter(self.reqs))
+            self.reqs.pop(old)
+            self.resps.pop(old, None)
+
+    def _received(self, e):
+        rid = e.get("requestId")
+        if rid in self.reqs:
+            self.resps[rid] = (e.get("response") or {}, e.get("frameId"))
+
+    def _done(self, e, finished):
+        rid = e.get("requestId")
+        got = self.resps.pop(rid, None)
+        if got is not None:
+            self._hand(rid, got[0], got[1], finished)
+        self.reqs.pop(rid, None)
 
 
 class DiskBudget:
@@ -107,8 +238,15 @@ class Capture:
     def attach(self, page):
         """Listen to `page` - the tab's first page, or the fresh one that
         replaces it (`recycle.hours`, behaviour.py). The ring, pins and disk
-        record carry over: they are the tab's, not the page's."""
-        page.on("response", self._on_response)
+        record carry over: they are the tab's, not the page's. HTTP through
+        the page's own CDP session (`_Network`), websocket frames through
+        Playwright."""
+        try:
+            _Network(page, self._on_response)
+        except Exception as exc:                     # not Chromium, or the page went
+            print(f"capture: no CDP session ({exc.__class__.__name__}); "
+                  "Playwright's response event instead", flush=True)
+            page.on("response", self._on_response)
         page.on("websocket", self._on_ws)
 
     # --- disk ---------------------------------------------------------------

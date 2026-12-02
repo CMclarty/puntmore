@@ -91,7 +91,7 @@ from .parsers import PARSERS, pp_listing
 from .sinks import Sinks, _safe, deliver_to_hub, emit_event  # noqa: F401  (re-exported)
 from .sites import SITES
 from .status import (HEALTH_PING_S, STATUS_EVERY_S, Reporter, market_tabs_said,  # noqa: F401
-                     site_status, target_entry)
+                     memory, site_status, target_entry)
 
 PARSE_EVERY_S = 60
 # A change to only these fields is applied to the open tabs in place; a change
@@ -1549,7 +1549,8 @@ class Runner:
         return {"at": now, "targets_file": str(self.targets_file) if self.targets_file else None,
                 "targets": targets, "sites": site_status(self.guard, now),
                 "behaviour": {"changed": len(behaviour.changed()),
-                              "problems": list(self.behaviour_problems)}}
+                              "problems": list(self.behaviour_problems)},
+                "memory": memory()}
 
     def _state(self, t, now) -> tuple[str, str]:
         """A target's (state, detail), as status.json gives them."""

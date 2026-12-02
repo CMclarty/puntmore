@@ -1,4 +1,5 @@
 """Capture's disk budget and activity rules, with a stand-in page (no browser)."""
+import base64
 import json
 
 from scraper.capture import Capture, DiskBudget
@@ -148,3 +149,172 @@ def test_without_a_pattern_or_over_the_pin_cap_nothing_is_kept_first(tmp_path):
     cap = Capture(page, tmp_path / "b", DiskBudget(10), keep_first=r"/smspp/event-page/v\d+")
     cap._keep("http", EP, "x" * (cap_mod.PIN_BYTES + 1))
     assert not cap.first
+
+
+# --- the CDP session (capture._Network) -----------------------------------------------
+# The tests above hand `_on_response` Playwright-shaped responses (a stand-in page
+# with no CDP session takes Playwright's response event, as capture.attach falls
+# back to); these drive the page's own CDP session, which the real browser uses
+# (test_capture_memory.py, the e2e tests).
+
+class _Session:
+    def __init__(self, bodies=None, posts=None):
+        self.handlers, self.sent = {}, []
+        self.bodies, self.posts = bodies or {}, posts or {}
+
+    def on(self, event, fn):
+        self.handlers[event] = fn
+
+    def send(self, method, params=None):
+        self.sent.append((method, params))
+        if method == "Page.getFrameTree":
+            return {"frameTree": {"frame": {"id": "MAIN"}}}
+        if method == "Network.getResponseBody":
+            got = self.bodies[params["requestId"]]
+            if isinstance(got, Exception):
+                raise got
+            return got
+        if method == "Network.getRequestPostData":
+            return {"postData": self.posts[params["requestId"]]}
+        return {}
+
+    def fire(self, event, **params):
+        self.handlers[event](params)
+
+    def load(self, rid, url, body=None, status=200, rtype="XHR", frame="MAIN", method="GET",
+             ctype="application/json", failed=False, **req):
+        self.fire("Network.requestWillBeSent", requestId=rid, type=rtype, frameId=frame,
+                  request={"url": url, "method": method, **req})
+        self.fire("Network.responseReceived", requestId=rid, type=rtype, frameId=frame,
+                  response={"url": url, "status": status, "headers": {"Content-Type": ctype}})
+        if body is not None:
+            self.bodies[rid] = {"body": body, "base64Encoded": False}
+        self.fire("Network.loadingFailed" if failed else "Network.loadingFinished", requestId=rid)
+
+    def bodies_read(self):
+        return [p["requestId"] for m, p in self.sent if m == "Network.getResponseBody"]
+
+
+class _CdpPage(_Page):
+    def __init__(self, session):
+        super().__init__()
+        self.session = session
+        self.context = self
+
+    def new_cdp_session(self, page):
+        assert page is self
+        return self.session
+
+
+def _cdp(tmp_path, **kw):
+    s = _Session(**kw)
+    return s, Capture(_CdpPage(s), tmp_path / "a", DiskBudget(10))
+
+
+def test_a_body_is_read_once_it_has_arrived_and_kept(tmp_path):
+    from scraper import capture as cap_mod
+    s, cap = _cdp(tmp_path)
+    assert ("Network.enable", {"maxTotalBufferSize": cap_mod.CDP_BUFFER_BYTES,
+                               "maxResourceBufferSize": cap_mod.CDP_RESOURCE_BYTES}) in s.sent
+    body = json.dumps({"prices": [2.5] * 100})
+    s.fire("Network.requestWillBeSent", requestId="1", type="Fetch", frameId="MAIN",
+           request={"url": PP, "method": "GET"})
+    s.fire("Network.responseReceived", requestId="1", type="Fetch", frameId="MAIN",
+           response={"url": PP, "status": 200, "headers": {"Content-Type": "application/json"}})
+    assert not cap.recent and s.bodies_read() == []      # not before it has all arrived
+    s.bodies["1"] = {"body": base64.b64encode(body.encode()).decode(), "base64Encoded": True}
+    s.fire("Network.loadingFinished", requestId="1")
+    assert [(r[1], r[2], r[3]) for r in cap.recent] == [("http", PP, body)]
+    assert s.bodies_read() == ["1"] and _files(tmp_path, "a")
+    s.fire("Network.loadingFinished", requestId="1")       # said twice: read once
+    assert s.bodies_read() == ["1"] and len(cap.recent) == 1
+
+
+def test_only_textual_xhr_fetch_and_documents_are_read(tmp_path):
+    s, cap = _cdp(tmp_path)
+    s.load("1", PP + "?img", "i" * 300, rtype="Image", ctype="image/png")
+    s.load("2", PP + "?js", "s" * 300, rtype="Script", ctype="application/javascript")
+    s.load("3", PP + "?bin", "b" * 300, ctype="application/octet-stream")
+    s.load("4", PP + "?pre", "p" * 300, rtype="Preflight")
+    assert s.bodies_read() == [] and not cap.recent and not cap.refusals
+
+
+def test_main_documents_and_their_redirects_are_counted(tmp_path):
+    s, cap = _cdp(tmp_path)
+    url = "https://www.paddypower.com/football"
+    s.fire("Network.requestWillBeSent", requestId="d", type="Document", frameId="MAIN",
+           request={"url": url + "/old", "method": "GET"})
+    s.fire("Network.requestWillBeSent", requestId="d", type="Document", frameId="MAIN",
+           request={"url": url, "method": "GET"},
+           redirectResponse={"url": url + "/old", "status": 301, "headers": {}})
+    assert (cap.documents, cap.status) == (1, 301)
+    s.fire("Network.responseReceived", requestId="d", type="Document", frameId="MAIN",
+           response={"url": url, "status": 200, "headers": {"content-type": "text/html"}})
+    s.bodies["d"] = {"body": "<html>" + "h" * 300 + "</html>", "base64Encoded": False}
+    s.fire("Network.loadingFinished", requestId="d")
+    assert (cap.documents, cap.status) == (2, 200)
+    assert len(list((tmp_path / "a").glob("*-doc.html"))) == 1
+    s.load("f", url + "/frame", "<html>" + "f" * 300, rtype="Document", frame="IFRAME",
+           ctype="text/html")
+    assert cap.documents == 2                              # an iframe's is not the page's
+
+
+def test_a_sign_in_is_known_by_its_post_data_however_chrome_gives_it(tmp_path):
+    from scraper import login
+    s, cap = _cdp(tmp_path, posts={"3": "xoo-el-username=u&xoo-el-password=pw"})
+    form = "xoo-el-username=u&xoo-el-password=pw"
+    assert login.names_a_password(form)
+    s.load("1", PP, "e" * 300, method="POST", postData=form)
+    s.load("2", PP, "e" * 300, method="POST",
+           postDataEntries=[{"bytes": base64.b64encode(form.encode()).decode()}])
+    s.load("3", PP, "e" * 300, method="POST", hasPostData=True)     # too big to come with it
+    s.load("4", PP, "e" * 300, method="POST",
+           postDataEntries=[{"bytes": base64.b64encode(b"\xff\xfe").decode()}])  # unreadable
+    assert not cap.recent and s.bodies_read() == []
+    assert ("Network.getRequestPostData", {"requestId": "3"}) in s.sent
+    s.load("5", PP, "k" * 300, method="POST", postData="marketIds=1.2")
+    assert [r[3] for r in cap.recent] == ["k" * 300]
+
+
+def test_a_failed_load_counts_its_refusal_and_reads_nothing(tmp_path):
+    s, cap = _cdp(tmp_path)
+    s.load("1", PP, status=403, failed=True)
+    s.load("2", PP, status=200, failed=True)
+    assert cap.refused_within(600) == 1 and not cap.recent and s.bodies_read() == []
+
+
+def test_a_body_chrome_no_longer_holds_is_skipped(tmp_path):
+    s, cap = _cdp(tmp_path, bodies={})
+    s.fire("Network.requestWillBeSent", requestId="1", type="XHR", frameId="MAIN",
+           request={"url": PP, "method": "GET"})
+    s.fire("Network.responseReceived", requestId="1", type="XHR", frameId="MAIN",
+           response={"url": PP, "status": 200, "headers": {"content-type": "application/json"}})
+    s.bodies["1"] = RuntimeError("No resource with given identifier found")
+    s.fire("Network.loadingFinished", requestId="1")
+    assert not cap.recent
+    s.load("2", PP, "n" * 300)
+    assert [r[3] for r in cap.recent] == ["n" * 300]
+
+
+def test_requests_that_never_finish_are_forgotten(tmp_path):
+    from scraper import capture as cap_mod
+    s = _Session()
+    net = cap_mod._Network(_CdpPage(s), lambda r: None)
+    for i in range(cap_mod._MAX_PENDING + 50):
+        s.fire("Network.requestWillBeSent", requestId=str(i), type="XHR", frameId="MAIN",
+               request={"url": PP, "method": "GET"})
+        s.fire("Network.responseReceived", requestId=str(i), type="XHR", frameId="MAIN",
+               response={"url": PP, "status": 200, "headers": {}})
+    assert len(net.reqs) == cap_mod._MAX_PENDING and len(net.resps) <= cap_mod._MAX_PENDING
+    assert "0" not in net.reqs and str(cap_mod._MAX_PENDING + 49) in net.reqs
+
+
+def test_a_page_with_no_cdp_session_falls_back_to_playwrights_event(tmp_path, capsys):
+    page, cap = _cap(tmp_path, "a", DiskBudget(10))
+    assert set(page.handlers) == {"response", "websocket"}
+    assert "no CDP session" in capsys.readouterr().out
+    s = _Session()
+    cdp_page = _CdpPage(s)
+    Capture(cdp_page, tmp_path / "b", DiskBudget(10))
+    assert set(cdp_page.handlers) == {"websocket"}         # HTTP is the session's
+    assert "Network.requestWillBeSent" in s.handlers

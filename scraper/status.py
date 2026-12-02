@@ -6,12 +6,15 @@
                 standing alert (standing.py) or null, whether it is held by
                 its site's budget (`no_budget`: not held); per
                 site: budget spent, loads made for requests (ask.py; not
-                in the budget) and cool-off. Written every STATUS_EVERY_S.
+                in the budget) and cool-off; `memory`: the Scraper's, its
+                Playwright driver's and its Chrome's anonymous memory
+                (`memory()`). Written every STATUS_EVERY_S.
 
 Nothing here is sent off the box except the healthcheck ping.
 """
 import collections
 import json
+import os
 
 from .sites import SITES
 
@@ -74,6 +77,70 @@ def site_status(guard, now) -> list[dict]:
                     "cooloff_left_h": None if left is None else round(left, 2),
                     "needs_resume": bool(cooling and not c["resumed"])})
     return out
+
+
+def _anon_mb(pid) -> int:
+    with open(f"/proc/{pid}/status") as f:
+        for line in f:
+            if line.startswith("RssAnon:"):
+                return int(line.split()[1]) // 1024
+    return 0
+
+
+def memory(pid=None) -> dict | None:
+    """The anonymous memory (RssAnon, MB) of this process, of the Playwright
+    driver it started and of every Chrome process under that driver: what
+    grows when the capture keeps what it should not (capture.py). Read from
+    /proc, once a status; None where there is no /proc or no driver. Never
+    raises."""
+    try:
+        me = os.getpid() if pid is None else pid
+        kids: dict = {}
+        for d in os.listdir("/proc"):
+            if not d.isdigit():
+                continue
+            try:
+                with open(f"/proc/{d}/stat") as f:
+                    parent = int(f.read().rsplit(")", 1)[1].split()[1])
+                kids.setdefault(parent, []).append(int(d))
+            except (OSError, ValueError, IndexError):
+                continue
+        driver = None
+        for k in kids.get(me, []):
+            try:
+                with open(f"/proc/{k}/cmdline", "rb") as f:
+                    if b"playwright" in f.read():
+                        driver = k
+                        break
+            except OSError:
+                continue
+        if driver is None:
+            return None
+        chrome, procs, todo = 0, 0, list(kids.get(driver, []))
+        while todo:
+            k = todo.pop()
+            todo.extend(kids.get(k, []))
+            try:
+                chrome += _anon_mb(k)
+                procs += 1
+            except (OSError, ValueError, IndexError):
+                continue
+        return {"driver_mb": _anon_mb(driver), "chrome_mb": chrome, "chrome_procs": procs,
+                "scraper_mb": _anon_mb(me)}
+    except Exception:
+        return None
+
+
+def memory_line(mem) -> str:
+    """One line for `python -m scraper status`."""
+    if not isinstance(mem, dict):
+        return "memory         not reported"
+    try:
+        gb = lambda mb: f"{mb / 1024:.1f} GB"
+        return (f"memory         driver {gb(mem['driver_mb'])}, Chrome {gb(mem['chrome_mb'])} "
+                f"({mem['chrome_procs']} processes), Scraper {gb(mem['scraper_mb'])} (RssAnon)")
+    except (KeyError, TypeError, ValueError):
+        return "memory         not reported"
 
 
 def market_tabs_said(tabs) -> str:
