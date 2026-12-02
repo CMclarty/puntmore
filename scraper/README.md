@@ -42,9 +42,13 @@ refreshes a call only reads the table already drawn. A refresh, every
 `bb.coupon_update_every_s` (3600 s by default), on a new London day, or on a
 fresh page: "Update Data" pressed; the data dot in the tool's bar seen not
 green and then green (a dot that stays green is no proof); "Clear Games";
-each competition (English Premier League, Spanish La Liga, Italian Serie A)
-chosen, Select Date/Game set to "all (N)", "Add Game(s)"; the table drawn.
-Only then are the fairs fresh, from the press: 11 actions. (Nothing seen yet
+each competition (`bb_saves.COMPETITIONS`, the same ten the bet builder
+walked, in its order: 2 Dec 2026) chosen, Select Date/Game set to "all (N)",
+"Add Game(s)"; the table drawn. A competition not on the tool's list is said
+and costs nothing; one listed with no games ("all (0)") costs its select and
+is said; neither fails the refresh or rests the coupon while others have
+games. Only then are the fairs fresh, from the press: 2 actions and 3 a
+competition with games, up to 32 (11 when three had games). (Nothing seen yet
 shows that "Update Data" alone re-prices the table; a live check could cut
 the refresh to the press.) A fresh page (a reload loses the coupon and its
 games, seen 1 Dec 2026) first chooses the coupon and adds one competition,
@@ -54,7 +58,7 @@ under 6600 s old, each with `fresh_at` (the press), and Render's
 re-send, so none is priced more than 2 hours after the refresh that made it.
 The page is marked active on every call that works, and on failing calls for
 their first 30 minutes, then let go for one stale reload. Steady state is
-about 11 actions an hour (a fresh page about 15); its docstring gives the
+up to 32 actions an hour (a fresh page up to about 36); its docstring gives the
 worst hour on each failure path, each held by a per-job clock kept in
 `data/bb_saves_coupon.json` across reloads and restarts. A second job (or tab)
 running the parser is refused. `bb_saves` stays as the fallback until the
@@ -294,6 +298,10 @@ python -m scraper targets log racing-tips -n 50   # the job's own log, newest la
 - `--matches` replaces the whole `[target.matches]` table: a field it leaves
   out goes back to its default, so give every field the job uses (as the
   `listings` example above does).
+- `watch_tabs` (in `--matches`; 0 to 60, default 0) is how many watch pages a matches job
+  may hold beyond `max_tabs`; 60, the ceiling, lets its league list decide: see "Watch
+  pages", below, for the command that sets it on `pp-epl-most` and keeps the rest of its
+  table, and for adding a league.
 - `--listings url,url` changes only a matches job's further league pages and keeps the rest of
   its matches table (`none` clears them). The Console's edit form has the same field, "more leagues".
 - `--within-h 72` gives a job its own window: only games kicking off within 72 hours are read
@@ -321,8 +329,8 @@ python -m scraper targets log racing-tips -n 50   # the job's own log, newest la
 - The running Scraper picks a change up within 60 s (its re-read of the
   file). A change to only `every_min`, `stale_min`, `near_min`, `near_hours`,
   `priority`, `window`, `days`, `until`, `min_rows`, `trust_weight`,
-  `within_h` or `no_budget`, or to a matches job's `relist_min` or
-  `open_gap_min`, is applied in place: the open tabs stay and are
+  `within_h` or `no_budget`, or to a matches job's `relist_min`,
+  `open_gap_min` or `watch_tabs`, is applied in place: the open tabs stay and are
   rescheduled (a timed reload is redrawn from the last load, a listing's
   relist likewise). The edit itself loads nothing, but a shortened
   `every_min`, `stale_min` or `relist_min` can make a load due at once. A
@@ -723,7 +731,8 @@ Targets are of these kinds:
   match links are interleaved (the first of each listing, then the second of
   each, ...), so every competition gets a tab before any gets two;
   `max_tabs` is for the whole job. A listing tab is parsed like any other of
-  the job's tabs.
+  the job's tabs. `watch_tabs` adds match pages that are never clicked
+  ("Watch pages", below).
   Only games kicking off within the job's window are opened (`within_h`, or
   `games.within_h`, 48 h; Callum, 12 Nov 2026): the kick-off of each match
   link is read off the listing the job already has open (`parsers/
@@ -825,6 +834,113 @@ or a recycle opens a fresh page in place of the old one and costs one load
 same decision stops is tabs being thrown away earlier than their settings
 say (a match tab that came back to life after a stale reload is reloaded
 again, not retired; a `relist_min` or `open_gap_min` edit keeps the pages).
+
+### Watch pages
+
+Callum, 2 Dec 2026: "there are 8 prem games tomorrow that will all have saves
+at least". The Paddy sweep's six clicked match pages (`max_tabs`, at most 6)
+are shared by its three competitions, so most Premier League games had no
+Paddy saves price. Paddy's goalkeeper saves arrive on a match page's first
+load and keep refreshing while its first tab, Popular, is the one on screen,
+which is what a page just loaded shows; the market-tab clicks (36-59 s a page
+a round) are what costs. A watch page is a match page the job opens and then
+never clicks: no market tab, no scroll, nothing beyond what the runner does
+to any page it reads. `pp_most` reads its saves off the arrival event-page and
+the polls as on any match page; it has no corners or cards rows, and that
+absence deletes nothing (Render keeps each row it is sent until it ages out),
+fails nothing and raises no alert.
+
+Callum, 2 Dec 2026: "the limit should just be the same as the league list,
+so IIRC it's like 6 or 7 leagues". So the number is not tuned: the job covers
+every game in the window (`games.within_h`, or its own `within_h`) from every
+league it lists, its `url` and `matches.listings`. `matches.watch_tabs` (0 to
+60, default 0) is how many watch pages the job may hold beyond `max_tabs`;
+set to 60, the ceiling (`config.MAX_WATCH_TABS`), the league list and the
+window decide. With 0 the sweep is as it was. Whatever the number, when every
+page is taken and games in the window still have none, the job says so once
+in its log and shows it in its status detail ("watch_tabs 60 reached: 3 games
+in the window with no page") until there is room again; never silently. The clicked pages take links as
+the opener always has (the first in link order that is not open and not
+retired: each listing in page order, the competitions in turn); the watch
+pages take the next ones, once the clicked pages are full. A game never holds
+two pages. When a clicked page closes (its game kicked off, its stale reload
+did not bring it back, its `tab_max_hours`), its slot goes to the first link
+in that order with no clicked page; when that game is open as a watch page,
+the page is promoted where it is (clicked from then on, no reload), and the
+freed watch slot opens the next game after the gap. Watch pages keep every
+limit a match page has: one load path (the guard, the pacer, the hosts
+rule), `open_gap_min` between any two openings of either kind,
+`tab_max_hours`, the recycle (`recycle.hours`), the stale reload, the budget
+(or `no_budget`), quiet hours and the job's window. `status`, `targets list`
+and `targets show` give the job's detail as "match pages: 6 clicked, 4 watch".
+
+**The league list is `matches.listings`** (with the job's `url` first), at
+most 8 further listing pages, each a Paddy competition listing on Paddy's own
+hosts. Each league added is one more listing tab, relisted every
+`relist_min`, and all of its games in the window become pages. A listing url
+is taken from Paddy's real site (the competition's page, as
+`https://www.paddypower.com/football/spanish-la-liga`), never made up. To add
+one without wiping the rest, `--listings` replaces only the listings and keeps
+the rest of `[target.matches]` (`watch_tabs` included), so give every league
+the job has now plus the new one:
+
+```sh
+python -m scraper targets show pp-epl-most     # the listings it has now
+python -m scraper targets set pp-epl-most --listings https://www.paddypower.com/football/spanish-la-liga,https://www.paddypower.com/football/italian-serie-a,<the new league's Paddy listing url>
+```
+
+Never add a league with `--matches` unless the whole table is given: it
+replaces all of it (it has wiped `listings` before).
+
+**Deploy first.** Code from before this setting drops `watch_tabs` when it
+rewrites `targets.toml` (the Hub's Console imports the same library), so the
+Scraper and the Hub run the new code before it is set. `--matches` replaces
+the whole `[target.matches]` table, so the command gives every field
+`pp-epl-most` uses today, with `watch_tabs` added at the ceiling:
+
+```sh
+python -m scraper targets set pp-epl-most --matches '{"link_re": "-v-", "max_tabs": 6, "market_tabs": ["Corners", "Cards", "Popular"], "open_gap_min": 4.0, "tab_max_hours": 8.0, "relist_min": 60.0, "listings": ["https://www.paddypower.com/football/spanish-la-liga", "https://www.paddypower.com/football/italian-serie-a"], "watch_tabs": 60}'
+python -m scraper targets show pp-epl-most     # check listings and the rest came through
+```
+
+Check the job's current table with `targets show pp-epl-most --json` first;
+if it differs from the one above, copy that instead. A change to `watch_tabs`
+alone is applied in place within 60 s: raised, more pages open through the
+opener; lowered, the newest watch pages close (not retired, so a game may
+come back) and nothing else is touched.
+
+Watch the memory once it is set (`systemctl --user status puntmore-scraper`,
+the Memory line), and again after a league is added: the service has
+MemoryMax 16G and peaked at 6.3G with six clicked pages and the other jobs.
+To bring the number up gently, set `watch_tabs` lower first (4, 8, 16, ...)
+and raise it in steps; a lower number is also the brake if memory runs high. Each page is one more
+Chrome renderer, and its capture in the Scraper (up to 12 MB of payloads and
+up to 6 MB for the arrival event-page), parsed every minute. The Scraper does no
+memory management of its own.
+
+What the existing limits mean for the number, at the code's defaults
+(`python -m scraper behaviour` shows the live values):
+- Opening: one match page every `open_gap_min` (4) times 1.0-1.6, so 4 to 6.4
+  minutes each; 25 watch pages after the six clicked take 100 to 160 minutes,
+  31 pages 2 to 3.3 hours, 66 pages (six clicked and the ceiling) 4.4 to 7
+  hours. There is no shorter gap for watch pages.
+- Restarts: the service restarts itself every 1.5 to 2 hours (`restart.hours`)
+  and every page opens again from the start, nearest games first, so at most
+  about 14 to 30 match pages are open before the next restart.
+- Spacing: Paddy's loads are `paddypower.load_gap_s` (90 s) times 1.0-1.8
+  apart, about 22 to 40 an hour, and every open page is recycled (a load) every
+  25 to 36 minutes (`recycle.hours` 0.5), about 2 loads an hour a page, plus
+  the three listings' relists. At about 13 match pages in all the recycles
+  fill the spacing; a page due a recycle is served before a new page
+  is opened, so beyond that more `watch_tabs` opens little more until
+  `recycle.hours` is raised.
+- `tab_max_hours` closes a page that long after it opened. Since 2 Dec 2026 a
+  game still inside the window is not retired for it: the opener opens it
+  again in its turn, after `open_gap_min` and through the pacer (before, it
+  stayed off until the job changed or the Scraper restarted). A game that has
+  kicked off or left the window, a page still dead after its stale reload,
+  and any page of a job with no window (`within_h` 0, no kick-off known) are
+  retired as before.
 
 Six fields say when and who first (`schedule.py`):
 - **`near_min`** and **`near_hours`** (default 3): the kick-off sweep. A

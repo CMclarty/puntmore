@@ -38,6 +38,23 @@ prices are `scraper_prices` files that the Hub posts to Render.
 - `runner.py` - the loop: wires the modules below, owns the tabs, loads
   through the guard, applies a targets.toml edit (in place for a timing-only
   change) and a behaviour.toml edit (the guard follows; each change logged).
+  A matches job's match pages are of two kinds (`_tick_matches`, 2 Dec 2026):
+  up to `max_tabs` (0..6) clicked pages, whose market tabs are clicked, and
+  up to `matches.watch_tabs` (0..60, default 0: none; 60, the ceiling, lets the
+  job's league list, `url` and `listings`, decide) watch pages, opened,
+  reloaded, recycled and retired the same way and through the same `_load`
+  and `open_gap_min`, but never clicked or scrolled (`Tab.watch`), so they stay
+  on Paddy's Popular tab, where the saves refresh. Watch pages take the links
+  the clicked pages do not, in the opener's order; a game holds one page; a
+  freed clicked slot promotes the next watch page in place (no reload);
+  `watch_tabs` changes in place. Status: "match pages: N clicked, M watch";
+  every page taken with games in the window still without one is said once in
+  the job's log and shown in its status ("watch_tabs 60 reached: ...").
+  A match page closed at `tab_max_hours` whose game is still in the window
+  is not retired: the opener may open it again (a job with no window retires
+  it, as before).
+  The number is raised in steps while watching the service's memory
+  (`README.md`, "Watch pages").
 - `schedule.py` - when each target is due: `every_min`, `stale_min`, jitter
   drawn once per load, the per-site load gaps, whether a job is active at
   all (`inactive`: `until`, `days`, `window`; a window past midnight belongs
@@ -90,7 +107,9 @@ prices are `scraper_prices` files that the Hub posts to Render.
   a call only reads the drawn table. A refresh (every
   `bb.coupon_update_every_s`, 3600 s; a new day; a fresh page) is "Update
   Data", the data dot seen not green then green, "Clear Games" and every
-  competition added again: 11 actions, and only then are the fairs fresh,
+  competition added again (`bb_saves.COMPETITIONS`, one list of ten; one not
+  on the tool's list costs nothing, one with no games its select, each said):
+  2 actions and 3 a competition with games, up to 32, and only then are the fairs fresh,
   from the press. Rows go only while the fairs are under 6600 s old, each
   carrying `fresh_at`, which Render's saves ingest ages the fair from. A
   reload loses the coupon and games; the page is marked active on calls that
@@ -292,7 +311,10 @@ prices are `scraper_prices` files that the Hub posts to Render.
   from the 26 Nov 2026 `ask` capture). The saves are on the page's first tab:
   the sweep's Corners and Cards clicks are not known to keep them refreshed,
   so they are sent only while fresh, like every pp_most price, named from
-  the arrival event-page the tab keeps (`capture.py`); `pp_listing`
+  the arrival event-page the tab keeps (`capture.py`); a watch page
+  (`matches.watch_tabs`, never clicked, so it stays on that tab) gives the
+  saves rows alone, and its missing corners and cards rows delete nothing,
+  fail nothing and raise no alert; `pp_listing`
   reads the kick-off times off a Paddy listing (written from the 12 Nov 2026
   dump; the coming week's headers, "Tomorrow" and a bare weekday, from the 19 Nov 2026 dump); `tc_reload` reads Team Casino's reload-offers dashboard (written
   from the signed-in page `look` saved on 13 Nov 2026); `bb_2up` reads Bookie

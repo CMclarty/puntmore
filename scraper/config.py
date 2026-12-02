@@ -88,7 +88,14 @@ class Matches:
     """A listing page whose match links are each opened in a kept-open tab.
     `listings`: further listing pages (other competitions) for the same job,
     each kept open in its own tab; their match links are interleaved with the
-    url's, under the one max_tabs (Callum, 12 Nov 2026)."""
+    url's, under the one max_tabs (Callum, 12 Nov 2026).
+    `watch_tabs`: how many match pages the job may hold open beyond max_tabs
+    as watch pages - opened like any match page, then never clicked (no
+    market tab, no scroll), so each stays on the page's first tab, where
+    Paddy keeps the goalkeeper saves refreshed (2 Dec 2026). 0: none, as
+    before; MAX_WATCH_TABS (60), the ceiling: every game in the window from
+    every league the job lists. They take the games the clicked pages do
+    not, in the same order (runner._tick_matches)."""
     link_re: str = r"-v-"
     max_tabs: int = 3
     market_tabs: tuple[str, ...] = ()   # in-page tabs clicked once on arrival
@@ -96,6 +103,7 @@ class Matches:
     tab_max_hours: float = 8.0          # retire a match tab after this long
     relist_min: float = 60.0            # reload the listing to find new matches
     listings: tuple[str, ...] = ()      # further listing pages, after the target's url
+    watch_tabs: int = 0                 # further match pages, never clicked (saves only)
 
 
 @dataclass(frozen=True)
@@ -233,6 +241,10 @@ def _no_budget(name: str, site: str, v) -> bool:
     return v
 
 
+# matches.watch_tabs's ceiling: set to it, the job's league list (url + listings)
+# and the window decide which games have a page (Callum, 2 Dec 2026); a game
+# left without one for it is said (runner._tick_matches).
+MAX_WATCH_TABS = 60
 MAX_LISTINGS = 8                        # further listing pages one matches job may keep open
 
 
@@ -283,6 +295,7 @@ def _target(t: dict) -> Target:
             tab_max_hours=_clamp(float(m.get("tab_max_hours", 8.0)), hi=24.0),
             relist_min=_clamp(float(m.get("relist_min", 60.0)), lo=30.0),
             listings=_listings(name, site, url, m.get("listings")),
+            watch_tabs=int(_clamp(m.get("watch_tabs", 0), 0, MAX_WATCH_TABS)),
         )
     every = t.get("every_min")
     return Target(

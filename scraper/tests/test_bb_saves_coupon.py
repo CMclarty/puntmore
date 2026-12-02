@@ -421,7 +421,7 @@ var GAMES = {
                              ["Spurs", "Fulham", "20:00 Thu", false], ["Leeds", "Wolves", "15:00 Sat", true]],
   "Spanish La Liga": [["Getafe", "Elche", "20:00 tomorrow", false], ["Betis", "Girona", "15:00 Sun", true]],
   "Italian Serie A": [["Lecce", "Como", "19:45 Thu", false]],
-  "German Bundesliga": [["Mainz", "Koln", "19:30 tomorrow", false]]};
+  "German Bundesliga 2": [["Mainz", "Koln", "19:30 tomorrow", false]]};
 var CONFIRM_CLEAR = false, DAY_FIRST_ONLY = true, UPDATE_MS = 300, NEVER_GREEN = false, COUPON_STICKS = false;
 var DOT_STAYS = false;
 var CLICKS = [], UPDATES = 0, ADDED = [], CHOSEN = 0, ON = [], BUMP = 0, ACTIONS = [];
@@ -629,6 +629,7 @@ def test_a_fresh_page_is_built_and_refreshed_before_any_row(page):
                                         "fresh_at": "2026-12-01T21:18:00Z"}
     assert by[("Getafe", "home", 9.5)]["team"] == "Getafe"
     assert by[("Lecce", "away", 4.5)]["kickoff"] == "2026-12-03T19:45:00Z"
+    # Bundesliga 2 (listed on the real page, 1 Dec 2026) is not "German Bundesliga"
     assert not any(r["home"] == "Mainz" for r in rows)                  # not in COMPETITIONS
     assert len(rows) == 5 * 8 * 2              # 5 priced games x 8 N x 2 keepers; Leeds and Betis hidden
     assert _forbidden(page) == []
@@ -745,7 +746,7 @@ def test_two_coupons_of_that_name_are_not_guessed_at(page):
 
 
 def test_games_loaded_by_someone_else_are_refreshed_with_no_bootstrap(page):
-    page.evaluate("ON = [GAMES['German Bundesliga'][0]]; draw()")       # on the page before the parser
+    page.evaluate("ON = [GAMES['German Bundesliga 2'][0]]; draw()")       # on the page before the parser
     rows = _run(page)
     assert page.evaluate("CLICKS")[0] == "Update Data"                 # the button is there: no bootstrap
     assert not any(r["home"] == "Mainz" for r in rows) and len(rows) == 80
@@ -816,7 +817,7 @@ def test_adding_across_midnight_starts_the_adding_again_on_the_new_day(page, clo
     clock.t = datetime(2026, 12, 2, 0, 0, 30, tzinfo=LONDON).timestamp()
     rows = _run(page)
     assert "midnight passed while the games were being added: adding them all again" in rows.said
-    for _ in range(6):
+    for _ in range(len(mod.COMPETITIONS) + 2):                       # one competition a call
         if not mod._STATE[id(page)].get("refresh"):
             break
         clock.tick(30)
@@ -855,8 +856,7 @@ def test_a_coupon_left_empty_rests_and_backs_off(page, clock):
     with pytest.raises(Rest) as e:
         _run(page)
     assert e.value.until == clock.t + mod.EMPTY_REST_S
-    assert e.value.why.startswith("no games on the coupon after adding English Premier League, Spanish La Liga, "
-                                  "Italian Serie A (1 time running")
+    assert e.value.why.startswith("no games on the coupon after adding its 10 competitions (1 time running")
     assert id(page) not in mod._STATE
     clock.tick(mod.EMPTY_REST_S)
     _new_page(page)
@@ -1060,3 +1060,110 @@ def test_nothing_that_writes_is_pressed_on_any_path(page, clock):
     _run(page)
     clicks = page.evaluate("CLICKS")
     assert set(clicks) <= set(mod.PRESSED) and "Clear Games" in clicks and "Update Data" in clicks
+
+
+# --- the ten competitions (2 Dec 2026): bb_saves's list, the one definition ------------
+TEN = ("English Premier League", "English Football League Cup", "UEFA Champions League", "UEFA Europa League",
+       "UEFA Conference League", "English Sky Bet Championship", "Spanish La Liga", "Italian Serie A",
+       "German Bundesliga", "French Ligue 1")
+# The five of them Option 3's list held on 1 Dec 2026 (la_liga_chosen.html), each with a game
+# (made up for the toy model), German Bundesliga 2 beside them as on that list, and an empty one.
+FIVE = {"English Premier League": [["Hull", "Nottm Forest", "19:30 tomorrow", False]],
+        "English Sky Bet Championship": [["Derby", "Hull City", "19:45 tomorrow", False]],
+        "Spanish La Liga": [["Getafe", "Elche", "20:00 tomorrow", False]],
+        "Italian Serie A": [["Lecce", "Como", "19:45 Thu", False]],
+        "German Bundesliga": [["Mainz", "Koln", "19:30 tomorrow", False]],
+        "German Bundesliga 2": [["Paderborn", "Kiel", "18:30 tomorrow", False]],
+        "French Ligue 1": []}
+
+
+def test_the_coupon_adds_bb_saves_ten_competitions_in_its_order_from_one_list():
+    import importlib
+    bb_saves = importlib.import_module("scraper.parsers.bb_saves")       # the module, not the parser
+    assert mod.COMPETITIONS is bb_saves.COMPETITIONS and mod.COMPETITIONS == TEN
+
+
+def test_the_real_list_names_five_of_the_ten_and_no_other_is_taken_for_one():
+    """la_liga_chosen.html (1 Dec 2026): Option 3's list held the Premier League,
+    the Championship, La Liga, Serie A and the Bundesliga of the ten, and
+    Bundesliga 2, which is not taken for the Bundesliga."""
+    labels = {"English Premier League": "English Premier League (19/19)",
+              "English Sky Bet Championship": "English Sky Bet Championship (11/12)",
+              "Spanish La Liga": "Spanish La Liga (16/17)", "Italian Serie A": "Italian Serie A (13/13)",
+              "German Bundesliga": "German Bundesliga (16/18)"}
+    p = pytest.importorskip("playwright.sync_api")
+    with p.sync_playwright() as pw:
+        kw = {"headless": True}
+        if os.environ.get("SCRAPER_CHROME_PATH"):
+            kw["executable_path"] = os.environ["SCRAPER_CHROME_PATH"]
+        b = pw.chromium.launch(**kw)
+        pg = b.new_page()
+        pg.set_content(_html("la_liga_chosen.html"))
+        comp = mod._field(pg, "Add Games").locator("select").nth(0)
+        for name in TEN:
+            assert mod._competition(comp, name) == labels.get(name), name
+        b.close()
+
+
+def test_a_refresh_over_the_ten_adds_what_is_listed_and_says_the_rest(page, clock):
+    """Absent from the list: said, nothing touched. Listed with no games
+    ("all (0)"): the competition's select only, said. Neither fails the
+    refresh nor rests the coupon while others have games."""
+    _start(page, games=FIVE)
+    rows = _run(page)
+    for _ in range(5):
+        if not mod._STATE[id(page)].get("refresh"):
+            break
+        clock.tick(60)
+        rows = _run(page)
+    assert page.evaluate("ADDED")[1:] == ["English Premier League", "English Sky Bet Championship",
+                                          "Spanish La Liga", "Italian Serie A", "German Bundesliga"]
+    assert {r["home"] for r in rows} == {"Hull", "Derby", "Getafe", "Lecce", "Mainz"}   # not Paderborn
+    _due(clock)
+    before, changes = _acts(page), len([a for a in page.evaluate("ACTIONS") if a == "change:comp"])
+    said = []
+    for _ in range(6):
+        rows = _run(page)
+        said.append(rows.said)
+        if not mod._STATE[id(page)].get("refresh"):
+            break
+        clock.tick(60)
+    said = " ".join(said)
+    for name in ("English Football League Cup", "UEFA Champions League", "UEFA Europa League",
+                 "UEFA Conference League"):
+        assert f'no competition "{name}" under Add Games' in said
+    assert "French Ligue 1 (0/0): no games (all (0)) - not added" in said
+    # press, clear, 5 x (competition, all, add), and Ligue 1's select alone
+    assert _acts(page) - before <= 2 + 3 * 5 + 1
+    assert len([a for a in page.evaluate("ACTIONS") if a == "change:comp"]) - changes == 6
+    assert len(rows) == 5 * 8 * 2 and "fairs from 22:" in rows.said
+
+
+def test_a_first_competition_with_no_games_does_not_rest_the_coupon(page, clock):
+    """The bootstrap walks on past a competition listed with no games."""
+    _start(page, games={"English Premier League": [], "Spanish La Liga": [["Getafe", "Elche", "20:00 tomorrow",
+                                                                           False]]})
+    rows = []
+    for _ in range(6):
+        rows = _run(page)
+        if rows:
+            break
+        clock.tick(60)
+    assert {r["home"] for r in rows} == {"Getafe"} and mod._JOB.get("empty", 0) == 0
+
+
+def test_worst_hour_with_all_ten_listed(page, clock):
+    """Every one of the ten listed with games: a refresh is 2 + 3 x 10 actions,
+    and an "Add Game(s)" that adds nothing costs one bootstrap over the ten."""
+    games = {name: [[f"H{i}", f"A{i}", "19:30 tomorrow", False]] for i, name in enumerate(TEN)}
+    _start(page, games=games)
+    assert _hour(page, clock) <= 32                  # the first refresh's tail, carried into the hour
+    clock.tick(60)
+    assert _hour(page, clock, after_first=False) <= 2 + 3 * 10
+
+
+def test_worst_hour_add_game_adding_nothing_over_the_ten(page, clock):
+    games = {name: [[f"H{i}", f"A{i}", "19:30 tomorrow", False]] for i, name in enumerate(TEN)}
+    _start(page, games=games)
+    page.evaluate("add = () => {}")
+    assert _hour(page, clock, after_first=False) <= 1 + 3 * 10

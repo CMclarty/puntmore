@@ -122,7 +122,18 @@ ASSUMED BUT NOT YET SEEN (check each live, with `python -m scraper look
 - how long the dot stays green, and whether a press with the dot already
   green turns it not green first (a press is proof only when the dot is
   seen not green after it and then green);
-- that a third competition adds the same way (Serie A after La Liga);
+- that a third competition adds the same way (Serie A after La Liga), or any
+  of the others: only the Premier League and La Liga have been seen added.
+  COMPETITIONS (2 Dec 2026) is bb_saves's ten, the names of the bet builder's
+  Competition select; on 1 Dec 2026 this tool's Option 3 list held five of
+  them (English Premier League (19/19), English Sky Bet Championship
+  (11/12), Spanish La Liga (16/17), Italian Serie A (13/13), German
+  Bundesliga (16/18)) and German Bundesliga 2, which is not taken for the
+  Bundesliga (la_liga_chosen.html). The League Cup, the three UEFA
+  competitions and Ligue 1 were not on it: what their options read when
+  listed is not seen;
+- that a competition listed with no games shows "all (0)" under Select
+  Date/Game (taken as no games: not added), or is left off the list;
 - what "Update Data" fetches, and whether choosing a competition or "Add
   Game(s)" sends requests;
 - whether "Clear Games" asks for a confirmation (a browser dialog is
@@ -182,11 +193,17 @@ c. The data dot watched (UPDATE_WAIT_S, then again on later calls up to
    Not seen: the refresh fails, is said, and sets nothing.
 d. "Clear Games" (not clearing: the refresh fails, said; nothing is added on
    top of the old games).
-e. Every competition added again (chosen, Select Date/Game set to its "all
-   (N)", "Add Game(s)", the count checked to rise). If midnight passes
-   while adding, all of them are cleared and added again on the new day.
-   A competition whose adding raises stays queued, and is left out, said,
-   after its second failure.
+e. Every competition added again, in COMPETITIONS' order (chosen, Select
+   Date/Game set to its "all (N)", "Add Game(s)", the count checked to
+   rise). One not on Option 3's list is said and costs nothing; one whose
+   "all" is "all (0)" costs its select and is said; neither fails the
+   refresh, and the coupon rests (EMPTY) only when none added any game.
+   About two competitions a call fit CALL_BUDGET_S (ADD_NEEDS_S each), so
+   adding the ten runs over a few calls, each call handing over the rows
+   of what is added so far with the last press's `fresh_at`. If midnight
+   passes while adding, all of them are cleared and added again on the new
+   day. A competition whose adding raises stays queued, and is left out,
+   said, after its second failure.
 f. The table drawn (TABLE_WAIT_S). Then, and only then, `fresh_at` = the time
    of the press in b, and the games' time = now. No games at all: EMPTY.
 
@@ -227,16 +244,18 @@ future blocks nothing.
 
 LOAD ON BOOKIE BASHING (Callum's prime target, above). An "action" is a
 press or a select; a page load is counted apart.
-- A refresh: "Update Data" (1), "Clear Games" (1), and per competition the
-  competition, its "all" and "Add Game(s)" (3 x 3): 11.
+- A refresh: "Update Data" (1), "Clear Games" (1), and per competition
+  listed with games the competition, its "all" and "Add Game(s)" (3; one
+  listed with no games 1, one not listed 0): up to 2 + 3 x 10 = 32. With
+  the five listed on 1 Dec 2026: 17. (With the three of 1 Dec: 11.)
 - Steady state: no action between refreshes; one refresh every
-  `bb.coupon_update_every_s` (3600 s): 11 an hour.
+  `bb.coupon_update_every_s` (3600 s): up to 32 an hour.
 - A fresh page (a recycle, every `recycle.hours`, 4 h live and 0.5 h by
   default; a restart, every `restart.hours`, 8-12 h live): the load, the
-  coupon (1), the bootstrap (one competition, about 3), then a refresh (11):
-  about 15 and the load, in place of that hour's refresh. Live: about 12 an
-  hour. With the code's default recycle.hours of 0.5: about 30 an hour and
-  2 loads.
+  coupon (1), the bootstrap (the first competition with games, about 3),
+  then a refresh (up to 32): up to about 36 and the load, in place of that
+  hour's refresh. Live: up to about 33 an hour. With the code's default
+  recycle.hours of 0.5: up to about 72 an hour and 2 loads.
 - `bb_saves`, for comparison, spends about 70 seconds of every pass
   clicking, selecting and typing in the bet builder: per game a competition
   and a game chosen and, per keeper, the keeper and Over chosen and eight
@@ -248,13 +267,14 @@ WORST CASE AN HOUR, per failure (each held by a per-job clock):
   that stays green): one press per PRESS_RETRY_S, 6, and no rows once the
   fairs are 6600 s old;
 - "Clear Games" not clearing: a press and a clear per PRESS_RETRY_S, 12;
-- "Add Game(s)" adding nothing: the bootstrap (3 competitions, 9) once, then
-  a rest of EMPTY_REST_S, doubling: at most 10 with the coupon;
+- "Add Game(s)" adding nothing: the bootstrap (every competition listed, up
+  to 10 x 3 = 30) once, then a rest of EMPTY_REST_S, doubling: at most 31
+  with the coupon;
 - the coupon not taking when chosen: 1 per COUPON_RETRY_S, 6;
 - logged out, not the coupon tool, the coupon missing, the table not drawn,
   a second page: 0 (reads only), and after FAIL_RELOAD_S of failing one
   stale reload (a load) per FAIL_RELOAD_S plus `stale_min`;
-- every game hidden for want of odds: the refresh, 11.
+- every game hidden for want of odds: the refresh, up to 32.
 tests/test_bb_saves_coupon.py runs an hour of calls on each and holds these.
 
 A ROW is what `bb_saves` posts, one keeper's "N or more saves": {"home",
@@ -284,7 +304,7 @@ from zoneinfo import ZoneInfo
 
 from .. import behaviour, browser, config
 from ..rest import Rest, when
-from .bb_saves import AT_LEAST, MAX_FAIR, _options, _select_prefix, _state as _page_state
+from .bb_saves import AT_LEAST, COMPETITIONS, MAX_FAIR, _options, _select_prefix, _state as _page_state
 from .dom import Node, parse
 from .rows import Rows
 
@@ -293,10 +313,9 @@ UTC = ZoneInfo("UTC")
 
 COUPON = "Keeper saves"
 PRESETS = tuple(f"Home {n} Saves" for n in AT_LEAST)
-# Competition names as Option 3's select lists them (each option ends with
-# its counts, "(19/19)"), added in this order. The three Paddy's sweep covers;
-# editable here.
-COMPETITIONS = ("English Premier League", "Spanish La Liga", "Italian Serie A")
+# COMPETITIONS (bb_saves's, the one list: the ten the bet builder walked, in
+# its order) are added in that order, each found under Option 3's select by
+# its name, alone or followed by its counts ("English Premier League (19/19)").
 HEADER = ("x", "Event", "Bet", "Kickoff", "Back Odds", "Fair", "EV %", "Bookmaker", "Group", "Tracker")
 COL = {name: i for i, name in enumerate(HEADER)}
 
@@ -807,6 +826,9 @@ def _add(page, name: str, said: list) -> None:
     if not _until(page, lambda: any(o.startswith("all (") for o in _options(day)), LIST_WAIT_S):
         said.append(f'{label}: Select Date/Game has no "all" ({", ".join(_options(day)) or "empty"}) - not added')
         return
+    if any(o == "all (0)" for o in _options(day)):
+        said.append(f"{label}: no games (all (0)) - not added")     # the select only
+        return
     if not _selected(day).startswith("all ("):
         _select_prefix(day, "all (")
         page.wait_for_timeout(300)
@@ -962,7 +984,7 @@ def _empty(job: dict, state: dict, said: list, t: float):
     job["empty"] = job.get("empty", 0) + 1
     state.pop("refresh", None)
     state.pop("boot", None)
-    raise Rest(t + _empty_rest_s(job), f"no games on the coupon after adding {', '.join(COMPETITIONS)} "
+    raise Rest(t + _empty_rest_s(job), f"no games on the coupon after adding its {len(COMPETITIONS)} competitions "
                                        f"({job['empty']} time{'s' if job['empty'] != 1 else ''} running"
                                        + (f"; {said[-1]}" if said else "") + ")")
 

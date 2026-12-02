@@ -51,7 +51,7 @@ FIELDS = tuple(f.name for f in fields(Target))
 MATCH_FIELDS = tuple(f.name for f in fields(Matches))
 # Numbers config._target clamps: a value it would change is refused here.
 _NUMERIC = ("every_min", "stale_min", "min_rows", "trust_weight", "near_min", "near_hours", "within_h")
-_MATCH_NUMERIC = ("max_tabs", "open_gap_min", "tab_max_hours", "relist_min")
+_MATCH_NUMERIC = ("max_tabs", "open_gap_min", "tab_max_hours", "relist_min", "watch_tabs")
 _STRINGS = ("name", "site", "url", "parser", "post", "mode", "wait_for", "window", "until")
 
 
@@ -166,7 +166,8 @@ def render(targets: list[Target]) -> str:
     """The whole file. name, site, url, mode and enabled are always written;
     other fields only when set and not the default, so a code default still
     applies to a target that never chose a value. [target.matches] is
-    written in full."""
+    written in full, but for a `watch_tabs` of 0 (none), which is left out:
+    a job with no watch pages is written as code before it wrote it."""
     out = [HEADER.rstrip("\n")]
     for t in targets:
         out.append("\n[[target]]")
@@ -180,6 +181,8 @@ def render(targets: list[Target]) -> str:
         if t.matches is not None:
             out.append("  [target.matches]")
             for f in MATCH_FIELDS:
+                if f == "watch_tabs" and not t.matches.watch_tabs:
+                    continue
                 out.append(f"  {f} = {_toml_value(getattr(t.matches, f))}")
     return "\n".join(out) + "\n"
 

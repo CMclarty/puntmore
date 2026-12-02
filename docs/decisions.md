@@ -365,6 +365,54 @@ names and no other; older names appear only in `docs/retired.md`.
   one load; what this decision stops is tabs being thrown away earlier than their settings say.
   Old code silently drops the field, so the Scraper and the Hub (which imports the targets
   library) are restarted on the new code before it is set. (1 Dec 2026, Callum)
+- **The Paddy sweep may hold watch pages for the saves** (2 Dec 2026). Callum: "there are 8
+  prem games tomorrow that will all have saves at least". The sweep's six clicked match pages
+  (`max_tabs`, clamped 0..6, unchanged) are shared by three competitions, so only two or three
+  of a day's Premier League games had Paddy saves prices. A matches job may now also hold
+  `watch_tabs` further match pages, opened like any match page and then never clicked: no
+  market tab, no scroll, nothing beyond what the runner does to any page it reads. Such a page
+  stays on Paddy's first tab, Popular, where the goalkeeper saves markets keep refreshing
+  (seen live), and `pp_most` reads them as it reads any match page; it has no corners or cards
+  rows, and their absence deletes nothing, fails nothing and raises no alert. How many is not
+  tuned: Callum, 2 Dec 2026, "the limit should just be the same as the league list, so IIRC
+  it's like 6 or 7 leagues". The job covers every game in the window from every league it
+  lists (its `url` and `matches.listings`, the league list); `watch_tabs` (0..60, default 0)
+  set to 60, the ceiling in code, lets the list decide, and every page taken with games still
+  without one is said in the job's log and status, never silently. Listing urls come from
+  Paddy's real pages and are set by a person through the targets CLI. Watch pages keep every
+  existing limit: the same load path through the guard and the pacer, `open_gap_min` between
+  any two openings, `tab_max_hours`, the recycle, the stale reload, the budget or
+  `no_budget`, quiet hours and the window. `watch_tabs = 0` is the sweep as it was. The
+  Scraper's memory is watched as it is set (MemoryMax 16G; 6.3G at its peak with six clicked
+  pages and the other jobs), a lower number the brake. The builder's calls, not Callum's: an
+  int with a ceiling of 60 rather than an on/off switch (it was built, and a lower number
+  serves as the brake); watch pages take the links the clicked pages do not, in the opener's
+  own order (each listing in page order, the competitions in turn); a clicked page that
+  closes frees its slot for the first link in that order with no clicked page, and when that
+  link is open as a watch page it is promoted in place (clicked from then on, no reload)
+  rather than a further game opened beside it; a game never holds two pages; `watch_tabs`
+  changes in place (a lower number closes the newest watch pages, unretired); a `watch_tabs`
+  of 0 is not written to `targets.toml`; no shorter gap for watch pages. Old code drops the
+  field when it rewrites `targets.toml`, so the Scraper and the Hub run the new code before it
+  is set. A match page closed at `tab_max_hours` whose game is still inside the window is no
+  longer retired: the opener may open it again, under the same pacing (before, it stayed off
+  until the job changed or the Scraper restarted); the builder's call, found in the same
+  work. Callum on 11 Nov 2026, in the design brief for the Paddy saves job
+  (`docs/superpowers/specs/2026-11-11-scraper-jobs-paddy-saves-design.md`, not this
+  register): "One page is more than enough to rotate around 50 matches and get accurate
+  prices. That's one page open." That one-page rotation was never built; his words of 2 Dec
+  2026 above set how many pages the sweep holds now. About 50 matches is the scale he named
+  then, which the ceiling of 60 watch pages (66 match pages with the six clicked) covers.
+- **The saves fairs' coupon adds ten competitions** (2 Dec 2026): `bb_saves_coupon` adds the
+  same ten the bet builder reader walked (`bb_saves.COMPETITIONS`, one list, in its order:
+  English Premier League, English Football League Cup, the three UEFA competitions, English Sky
+  Bet Championship, Spanish La Liga, Italian Serie A, German Bundesliga, French Ligue 1), in
+  place of the three of 1 Dec. A refresh is then up to 32 actions on Bookie Bashing (the
+  press, the clear, and three for each competition listed with games); one not on the coupon
+  tool's list costs nothing and one listed with no games costs its select, each said, neither
+  failing the refresh nor resting the coupon while others have games. On 1 Dec 2026 the
+  tool's list held five of the ten (the Premier League, the Championship, La Liga, Serie A,
+  the Bundesliga); only the Premier League and La Liga have been seen added.
 - **Never guess a tip.** Parsers are written from real pages only; a parser
   that cannot read the page returns nothing and `min_rows` raises the alarm.
 
@@ -546,7 +594,9 @@ The older product decisions, settled while the coupon tracker was built.
   London day, and on a fresh page: "Update Data" pressed, the tool's data dot seen not green
   and then green (a dot that stays green is no proof), "Clear Games", each competition added
   again, the table drawn; only then are the fairs fresh, from the time of the press. That is
-  11 actions. Nothing seen on 1 Dec 2026 shows that "Update Data" alone re-prices the table
+  11 actions with three competitions (up to 32 with the ten since 2 Dec 2026: "The saves
+  fairs' coupon adds ten competitions", under Scraping conduct). Nothing seen on 1 Dec 2026
+  shows that "Update Data" alone re-prices the table
   (not one fair moved across a press), nor that clearing and adding alone fetch new data, so a
   refresh does both; a live check, a fair seen to move on a press alone, could cut it to the
   press. A reload loses the coupon and its games (seen 1 Dec 2026), so a fresh page first
@@ -554,7 +604,8 @@ The older product decisions, settled while the coupon tracker was built.
   actions and the load. The parser marks the page active on calls that work, and on failing
   ones for their first 30 minutes, then lets it go for the runner's stale reload; fresh pages
   otherwise come from the recycle and restarts, and the job's `every_min` is cleared when it
-  is switched over. Steady state is about 11 actions an hour on Bookie Bashing; each failure
+  is switched over. Steady state is about 11 actions an hour on Bookie Bashing (up to 32 with
+  the ten); each failure
   path is held by a per-job clock that a reload or restart does not reset, its worst hour
   stated in the parser's docstring. Old fairs are never posted as fresh: rows are handed over
   only while the fairs are under 6600 seconds old, and each carries `fresh_at`, the press's
@@ -573,7 +624,8 @@ The older product decisions, settled while the coupon tracker was built.
   `parser` is changed by a `targets` edit (Callum's, after a live check of what its docstring
   lists as not yet seen); the `bb-coupon-look` job is removed first, as two tabs on one coupon
   would undo each other. The builder's calls, not Callum's: the competitions it adds (the
-  three the Paddy sweep covers: English Premier League, Spanish La Liga, Italian Serie A); a
+  three the Paddy sweep covers: English Premier League, Spanish La Liga, Italian Serie A;
+  since 2 Dec 2026 the ten of "The saves fairs' coupon adds ten competitions", above); a
   refresh being the press and the games added again; the one-competition bootstrap on a fresh
   page; fairs handed over until 6600 seconds old; the retry clocks (10 minutes for a
   bootstrap, a failed refresh and a coupon that did not take; 5 minutes between presses); 30

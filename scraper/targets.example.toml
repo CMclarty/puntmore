@@ -103,6 +103,10 @@ window = "07:00-23:30"
   # The mosts include La Liga and Serie A, under this job (Callum, 12 Nov 2026).
   listings = ["https://www.paddypower.com/football/spanish-la-liga",
               "https://www.paddypower.com/football/italian-serie-a"]
+  # Match pages beyond max_tabs that are never clicked, left on Paddy's first
+  # tab for the goalkeeper saves (0..60, default 0; 60 lets the league list
+  # decide; README.md, "Watch pages").
+  # watch_tabs = 60
 
 # A Team Casino job (Callum, 13 Nov 2026): the reload-offers dashboard, signed
 # in with TC_USERNAME / TC_PASSWORD from the Scraper's .env (login.py).
