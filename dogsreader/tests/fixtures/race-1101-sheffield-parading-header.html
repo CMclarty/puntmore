@@ -1,0 +1,8 @@
+<div id="ssc-hw" class=""></div>
+<input id="ssc-liu" class="ssc-itx" type="text" autocomplete="username" placeholder="email/username" value="" name="username" required="true" title="Enter your username" maxlength="256" style="">
+<input id="ssc-lipw" class="ssc-itx" type="password" autocomplete="current-password" placeholder="password" value="" name="password" required="true" title="Enter your password" maxlength="256" style="">
+<input type="submit" id="ssc-lis" class="ssc-cta ssc-cta-simple" value="Log In" style="">
+<span class="login-link" ng-click="$ctrl.loginAction()" ng-bind="::$ctrl.loginMessagePart1"></span>
+<div class="settings-info-logged-out" ng-if="::!bfSettings.data.isLoggedIn" ng-bind="::'USERPREFERENCES.INFOLOGGEDOUT' | translate"></div>
+<div class="event-info"><span class="venue-name" ng-bind-template="11:01 Sheffield ">11:01 Sheffield </span> <span class="event-date" ng-bind-template="Tue 1 Dec">Tue 1 Dec</span> <span class="market-name" ng-bind-template=" A7 500m"> A7 500m</span> <span class="race-status default" ng-class="sportsHeaderCtrl.data.currentEventStatus" ng-show="sportsHeaderCtrl.data.raceStatus">PARADING</span></div>
+<span class="rh-selections-count-label" ng-if="::rhCtrl.selectionsCount" ng-bind-template="6 selections">6 selections</span>

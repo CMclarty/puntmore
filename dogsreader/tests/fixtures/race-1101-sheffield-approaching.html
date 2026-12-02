@@ -1,0 +1,836 @@
+<div id="ssc-hw" class=""></div>
+<input id="ssc-liu" class="ssc-itx" type="text" autocomplete="username" placeholder="email/username" value="" name="username" required="true" title="Enter your username" maxlength="256" style="">
+<input id="ssc-lipw" class="ssc-itx" type="password" autocomplete="current-password" placeholder="password" value="" name="password" required="true" title="Enter your password" maxlength="256" style="">
+<input type="submit" id="ssc-lis" class="ssc-cta ssc-cta-simple" value="Log In" style="">
+<span class="login-link" ng-click="$ctrl.loginAction()" ng-bind="::$ctrl.loginMessagePart1"></span>
+<div class="settings-info-logged-out" ng-if="::!bfSettings.data.isLoggedIn" ng-bind="::'USERPREFERENCES.INFOLOGGEDOUT' | translate"></div>
+<div class="event-info"><span class="venue-name" ng-bind-template="11:01 Sheffield ">11:01 Sheffield </span> <span class="event-date" ng-bind-template="Tue 1 Dec">Tue 1 Dec</span> <span class="market-name" ng-bind-template=" A7 500m"> A7 500m</span> <span class="race-status default" ng-class="sportsHeaderCtrl.data.currentEventStatus" ng-show="sportsHeaderCtrl.data.raceStatus">APPROACHING</span></div>
+<span class="rh-selections-count-label" ng-if="::rhCtrl.selectionsCount" ng-bind-template="6 selections">6 selections</span>
+<tr class="runner-line" ng-repeat-start="runner in ctrl.vm.data.runners | filter:{isVisibleOnMarket:true} track by runner.key" ng-class="{
+                        'loser-runner': runner.isLoser,
+                        'removed-runner': runner.isNonRunner,
+                        'winner-runner': runner.isWinner || runner.isPlaced
+                    }"><!----><td class="new-runner-info" ng-class="{
+                            'with-pin-runners': ctrl.pinRunnersEditMode,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices,
+                            'with-runner-timeform-info': ctrl.vm.data.prefs.displayTimeform123 &amp;&amp; runner.isActive &amp;&amp; ctrl.vm.data.timeformRunners[runner.selectionId]
+                        }" colspan="" ng-click="::ctrl.vm.events.runnerInfoDropdownClick(runner.selectionId, runner.isActive)"><!----><!----><div class="runner-info-container"><div class="market-graph-container"><!----><bf-market-graph market-id="::ctrl.vm.data.market.id" selection-id="::runner.selectionId" handicap="::runner.handicap" ng-click="ctrl.vm.events.handleOpenedGraphGTM($event);" ng-if="runner.isActive &amp;&amp; ctrl.vm.data.market.eventTypeId" on-graph-window-closed="ctrl.vm.events.handleGraphWindowClosed();"><button class="market-graph" ng-click="ctrl.vm.events.openMarketGraph()"></button></bf-market-graph><!----></div><div class="runner-data-container" ng-class="{
+                                    'with-pnl': ctrl.vm.events.shouldShowPnl(runner),
+                                    'without-race-card-info': !ctrl.vm.data.displayRaceCardInfo
+                                 }"><bf-runner-info ng-class="{
+                                    'name-with-beacon': ctrl.vm.data.shouldDisplayBeacons,
+                                    'name-saddlecloth': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; ctrl.vm.data.market.isSaddleclothRacing,
+                                    'name-silk': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; !ctrl.vm.data.market.isSaddleclothRacing}" type="greyhoundRacing" runner="::runner" metadata="ctrl.vm.data.runnerMetadataMap[runner.selectionId]" show-race-card="ctrl.vm.data.displayRaceCardInfo" is-saddle-cloth-racing="ctrl.vm.data.market.isSaddleclothRacing" country-code="ctrl.vm.data.market.countryCode" class="name-silk"><div ng-switch="::$ctrl.type" class="runner-info"><!----><!----><div ng-switch-when="greyhoundRacing" class="greyhound-racing"><div class="runner-silk" ng-show="$ctrl.showRaceCard"><!----><div class="greyhound-silk greyhound-silk-1" ng-if="::($ctrl.runner.sortPriority &gt; 0) &amp;&amp; !$ctrl.isSaddleClothRacing"></div><!----><!----></div><div class="name"><h3 class="runner-name" ng-bind="$ctrl.runnerName">Mistley Memory</h3></div></div><!----><!----></div></bf-runner-info></div><!----><!----></div></td><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="91037636"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="between 14/5 &amp; 3/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">3.9</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£25</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="91037636"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="3/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£32</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell last-back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="91037636"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="between 3/1 &amp; 16/5" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.1</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£10</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><!----><!----><!----><!----><td class="bet-buttons lay-cell first-lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="91037636"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/2" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.4</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£13</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="91037636"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.6</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£11</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="91037636"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.7</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£16</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----></tr>
+<tr class="runner-line" ng-repeat-start="runner in ctrl.vm.data.runners | filter:{isVisibleOnMarket:true} track by runner.key" ng-class="{
+                        'loser-runner': runner.isLoser,
+                        'removed-runner': runner.isNonRunner,
+                        'winner-runner': runner.isWinner || runner.isPlaced
+                    }"><!----><td class="new-runner-info" ng-class="{
+                            'with-pin-runners': ctrl.pinRunnersEditMode,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices,
+                            'with-runner-timeform-info': ctrl.vm.data.prefs.displayTimeform123 &amp;&amp; runner.isActive &amp;&amp; ctrl.vm.data.timeformRunners[runner.selectionId]
+                        }" colspan="" ng-click="::ctrl.vm.events.runnerInfoDropdownClick(runner.selectionId, runner.isActive)"><!----><!----><div class="runner-info-container"><div class="market-graph-container"><!----><bf-market-graph market-id="::ctrl.vm.data.market.id" selection-id="::runner.selectionId" handicap="::runner.handicap" ng-click="ctrl.vm.events.handleOpenedGraphGTM($event);" ng-if="runner.isActive &amp;&amp; ctrl.vm.data.market.eventTypeId" on-graph-window-closed="ctrl.vm.events.handleGraphWindowClosed();"><button class="market-graph" ng-click="ctrl.vm.events.openMarketGraph()"></button></bf-market-graph><!----></div><div class="runner-data-container" ng-class="{
+                                    'with-pnl': ctrl.vm.events.shouldShowPnl(runner),
+                                    'without-race-card-info': !ctrl.vm.data.displayRaceCardInfo
+                                 }"><bf-runner-info ng-class="{
+                                    'name-with-beacon': ctrl.vm.data.shouldDisplayBeacons,
+                                    'name-saddlecloth': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; ctrl.vm.data.market.isSaddleclothRacing,
+                                    'name-silk': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; !ctrl.vm.data.market.isSaddleclothRacing}" type="greyhoundRacing" runner="::runner" metadata="ctrl.vm.data.runnerMetadataMap[runner.selectionId]" show-race-card="ctrl.vm.data.displayRaceCardInfo" is-saddle-cloth-racing="ctrl.vm.data.market.isSaddleclothRacing" country-code="ctrl.vm.data.market.countryCode" class="name-silk"><div ng-switch="::$ctrl.type" class="runner-info"><!----><!----><div ng-switch-when="greyhoundRacing" class="greyhound-racing"><div class="runner-silk" ng-show="$ctrl.showRaceCard"><!----><div class="greyhound-silk greyhound-silk-2" ng-if="::($ctrl.runner.sortPriority &gt; 0) &amp;&amp; !$ctrl.isSaddleClothRacing"></div><!----><!----></div><div class="name"><h3 class="runner-name" ng-bind="$ctrl.runnerName">Coonough Sheila</h3></div></div><!----><!----></div></bf-runner-info></div><!----><!----></div></td><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="88945659"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="3/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">3.95</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£21</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="88945659"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="3/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£48</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell last-back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="88945659"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="between 3/1 &amp; 16/5" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.1</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£22</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><!----><!----><!----><!----><td class="bet-buttons lay-cell first-lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="88945659"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/2" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.4</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£35</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="88945659"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.5</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£15</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="88945659"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">4.7</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£24</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----></tr>
+<tr class="runner-line" ng-repeat-start="runner in ctrl.vm.data.runners | filter:{isVisibleOnMarket:true} track by runner.key" ng-class="{
+                        'loser-runner': runner.isLoser,
+                        'removed-runner': runner.isNonRunner,
+                        'winner-runner': runner.isWinner || runner.isPlaced
+                    }"><!----><td class="new-runner-info" ng-class="{
+                            'with-pin-runners': ctrl.pinRunnersEditMode,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices,
+                            'with-runner-timeform-info': ctrl.vm.data.prefs.displayTimeform123 &amp;&amp; runner.isActive &amp;&amp; ctrl.vm.data.timeformRunners[runner.selectionId]
+                        }" colspan="" ng-click="::ctrl.vm.events.runnerInfoDropdownClick(runner.selectionId, runner.isActive)"><!----><!----><div class="runner-info-container"><div class="market-graph-container"><!----><bf-market-graph market-id="::ctrl.vm.data.market.id" selection-id="::runner.selectionId" handicap="::runner.handicap" ng-click="ctrl.vm.events.handleOpenedGraphGTM($event);" ng-if="runner.isActive &amp;&amp; ctrl.vm.data.market.eventTypeId" on-graph-window-closed="ctrl.vm.events.handleGraphWindowClosed();"><button class="market-graph" ng-click="ctrl.vm.events.openMarketGraph()"></button></bf-market-graph><!----></div><div class="runner-data-container" ng-class="{
+                                    'with-pnl': ctrl.vm.events.shouldShowPnl(runner),
+                                    'without-race-card-info': !ctrl.vm.data.displayRaceCardInfo
+                                 }"><bf-runner-info ng-class="{
+                                    'name-with-beacon': ctrl.vm.data.shouldDisplayBeacons,
+                                    'name-saddlecloth': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; ctrl.vm.data.market.isSaddleclothRacing,
+                                    'name-silk': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; !ctrl.vm.data.market.isSaddleclothRacing}" type="greyhoundRacing" runner="::runner" metadata="ctrl.vm.data.runnerMetadataMap[runner.selectionId]" show-race-card="ctrl.vm.data.displayRaceCardInfo" is-saddle-cloth-racing="ctrl.vm.data.market.isSaddleclothRacing" country-code="ctrl.vm.data.market.countryCode" class="name-silk"><div ng-switch="::$ctrl.type" class="runner-info"><!----><!----><div ng-switch-when="greyhoundRacing" class="greyhound-racing"><div class="runner-silk" ng-show="$ctrl.showRaceCard"><!----><div class="greyhound-silk greyhound-silk-3" ng-if="::($ctrl.runner.sortPriority &gt; 0) &amp;&amp; !$ctrl.isSaddleClothRacing"></div><!----><!----></div><div class="name"><h3 class="runner-name" ng-bind="$ctrl.runnerName">Get Up Paddy</h3></div></div><!----><!----></div></bf-runner-info></div><!----><!----></div></td><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="65104435"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="11/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">6.6</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£26</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="65104435"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="6/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">6.8</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£16</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell last-back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="65104435"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="6/1" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">7</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£28</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><!----><!----><!----><!----><td class="bet-buttons lay-cell first-lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="65104435"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/1" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">7.8</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£12</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="65104435"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">8.2</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£15</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="65104435"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="8/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">8.8</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£15</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----></tr>
+<tr class="runner-line" ng-repeat-start="runner in ctrl.vm.data.runners | filter:{isVisibleOnMarket:true} track by runner.key" ng-class="{
+                        'loser-runner': runner.isLoser,
+                        'removed-runner': runner.isNonRunner,
+                        'winner-runner': runner.isWinner || runner.isPlaced
+                    }"><!----><td class="new-runner-info" ng-class="{
+                            'with-pin-runners': ctrl.pinRunnersEditMode,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices,
+                            'with-runner-timeform-info': ctrl.vm.data.prefs.displayTimeform123 &amp;&amp; runner.isActive &amp;&amp; ctrl.vm.data.timeformRunners[runner.selectionId]
+                        }" colspan="" ng-click="::ctrl.vm.events.runnerInfoDropdownClick(runner.selectionId, runner.isActive)"><!----><!----><div class="runner-info-container"><div class="market-graph-container"><!----><bf-market-graph market-id="::ctrl.vm.data.market.id" selection-id="::runner.selectionId" handicap="::runner.handicap" ng-click="ctrl.vm.events.handleOpenedGraphGTM($event);" ng-if="runner.isActive &amp;&amp; ctrl.vm.data.market.eventTypeId" on-graph-window-closed="ctrl.vm.events.handleGraphWindowClosed();"><button class="market-graph" ng-click="ctrl.vm.events.openMarketGraph()"></button></bf-market-graph><!----></div><div class="runner-data-container" ng-class="{
+                                    'with-pnl': ctrl.vm.events.shouldShowPnl(runner),
+                                    'without-race-card-info': !ctrl.vm.data.displayRaceCardInfo
+                                 }"><bf-runner-info ng-class="{
+                                    'name-with-beacon': ctrl.vm.data.shouldDisplayBeacons,
+                                    'name-saddlecloth': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; ctrl.vm.data.market.isSaddleclothRacing,
+                                    'name-silk': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; !ctrl.vm.data.market.isSaddleclothRacing}" type="greyhoundRacing" runner="::runner" metadata="ctrl.vm.data.runnerMetadataMap[runner.selectionId]" show-race-card="ctrl.vm.data.displayRaceCardInfo" is-saddle-cloth-racing="ctrl.vm.data.market.isSaddleclothRacing" country-code="ctrl.vm.data.market.countryCode" class="name-silk"><div ng-switch="::$ctrl.type" class="runner-info"><!----><!----><div ng-switch-when="greyhoundRacing" class="greyhound-racing"><div class="runner-silk" ng-show="$ctrl.showRaceCard"><!----><div class="greyhound-silk greyhound-silk-4" ng-if="::($ctrl.runner.sortPriority &gt; 0) &amp;&amp; !$ctrl.isSaddleClothRacing"></div><!----><!----></div><div class="name"><h3 class="runner-name" ng-bind="$ctrl.runnerName">Lightfoot Angel</h3></div></div><!----><!----></div></bf-runner-info></div><!----><!----></div></td><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="88850169"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="5/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">5.8</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£11</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="88850169"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="5/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">5.9</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£24</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell last-back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="88850169"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="5/1" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">6</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£25</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><!----><!----><!----><!----><td class="bet-buttons lay-cell first-lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="88850169"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="11/2" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">6.4</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£45</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="88850169"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="6/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">7</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£20</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="88850169"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="6/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">7.2</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£10</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----></tr>
+<tr class="runner-line" ng-repeat-start="runner in ctrl.vm.data.runners | filter:{isVisibleOnMarket:true} track by runner.key" ng-class="{
+                        'loser-runner': runner.isLoser,
+                        'removed-runner': runner.isNonRunner,
+                        'winner-runner': runner.isWinner || runner.isPlaced
+                    }"><!----><td class="new-runner-info" ng-class="{
+                            'with-pin-runners': ctrl.pinRunnersEditMode,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices,
+                            'with-runner-timeform-info': ctrl.vm.data.prefs.displayTimeform123 &amp;&amp; runner.isActive &amp;&amp; ctrl.vm.data.timeformRunners[runner.selectionId]
+                        }" colspan="" ng-click="::ctrl.vm.events.runnerInfoDropdownClick(runner.selectionId, runner.isActive)"><!----><!----><div class="runner-info-container"><div class="market-graph-container"><!----><bf-market-graph market-id="::ctrl.vm.data.market.id" selection-id="::runner.selectionId" handicap="::runner.handicap" ng-click="ctrl.vm.events.handleOpenedGraphGTM($event);" ng-if="runner.isActive &amp;&amp; ctrl.vm.data.market.eventTypeId" on-graph-window-closed="ctrl.vm.events.handleGraphWindowClosed();"><button class="market-graph" ng-click="ctrl.vm.events.openMarketGraph()"></button></bf-market-graph><!----></div><div class="runner-data-container" ng-class="{
+                                    'with-pnl': ctrl.vm.events.shouldShowPnl(runner),
+                                    'without-race-card-info': !ctrl.vm.data.displayRaceCardInfo
+                                 }"><bf-runner-info ng-class="{
+                                    'name-with-beacon': ctrl.vm.data.shouldDisplayBeacons,
+                                    'name-saddlecloth': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; ctrl.vm.data.market.isSaddleclothRacing,
+                                    'name-silk': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; !ctrl.vm.data.market.isSaddleclothRacing}" type="greyhoundRacing" runner="::runner" metadata="ctrl.vm.data.runnerMetadataMap[runner.selectionId]" show-race-card="ctrl.vm.data.displayRaceCardInfo" is-saddle-cloth-racing="ctrl.vm.data.market.isSaddleclothRacing" country-code="ctrl.vm.data.market.countryCode" class="name-silk"><div ng-switch="::$ctrl.type" class="runner-info"><!----><!----><div ng-switch-when="greyhoundRacing" class="greyhound-racing"><div class="runner-silk" ng-show="$ctrl.showRaceCard"><!----><div class="greyhound-silk greyhound-silk-5" ng-if="::($ctrl.runner.sortPriority &gt; 0) &amp;&amp; !$ctrl.isSaddleClothRacing"></div><!----><!----></div><div class="name"><h3 class="runner-name" ng-bind="$ctrl.runnerName">Slippy Marian</h3></div></div><!----><!----></div></bf-runner-info></div><!----><!----></div></td><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="71731778"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="17/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">9.6</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£32</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="71731778"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="9/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">10</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£25</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell last-back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="71731778"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="between 9/1 &amp; 10/1" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">10.5</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£14</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><!----><!----><!----><!----><td class="bet-buttons lay-cell first-lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="71731778"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="11/1" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">12</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£26</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="71731778"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="12/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">13</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£31</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="71731778"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="17/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">18</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£10</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----></tr>
+<tr class="runner-line" ng-repeat-start="runner in ctrl.vm.data.runners | filter:{isVisibleOnMarket:true} track by runner.key" ng-class="{
+                        'loser-runner': runner.isLoser,
+                        'removed-runner': runner.isNonRunner,
+                        'winner-runner': runner.isWinner || runner.isPlaced
+                    }"><!----><td class="new-runner-info" ng-class="{
+                            'with-pin-runners': ctrl.pinRunnersEditMode,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices,
+                            'with-runner-timeform-info': ctrl.vm.data.prefs.displayTimeform123 &amp;&amp; runner.isActive &amp;&amp; ctrl.vm.data.timeformRunners[runner.selectionId]
+                        }" colspan="" ng-click="::ctrl.vm.events.runnerInfoDropdownClick(runner.selectionId, runner.isActive)"><!----><!----><div class="runner-info-container"><div class="market-graph-container"><!----><bf-market-graph market-id="::ctrl.vm.data.market.id" selection-id="::runner.selectionId" handicap="::runner.handicap" ng-click="ctrl.vm.events.handleOpenedGraphGTM($event);" ng-if="runner.isActive &amp;&amp; ctrl.vm.data.market.eventTypeId" on-graph-window-closed="ctrl.vm.events.handleGraphWindowClosed();"><button class="market-graph" ng-click="ctrl.vm.events.openMarketGraph()"></button></bf-market-graph><!----></div><div class="runner-data-container" ng-class="{
+                                    'with-pnl': ctrl.vm.events.shouldShowPnl(runner),
+                                    'without-race-card-info': !ctrl.vm.data.displayRaceCardInfo
+                                 }"><bf-runner-info ng-class="{
+                                    'name-with-beacon': ctrl.vm.data.shouldDisplayBeacons,
+                                    'name-saddlecloth': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; ctrl.vm.data.market.isSaddleclothRacing,
+                                    'name-silk': !ctrl.vm.data.shouldDisplayBeacons &amp;&amp; !ctrl.vm.data.market.isSaddleclothRacing}" type="greyhoundRacing" runner="::runner" metadata="ctrl.vm.data.runnerMetadataMap[runner.selectionId]" show-race-card="ctrl.vm.data.displayRaceCardInfo" is-saddle-cloth-racing="ctrl.vm.data.market.isSaddleclothRacing" country-code="ctrl.vm.data.market.countryCode" class="name-silk"><div ng-switch="::$ctrl.type" class="runner-info"><!----><!----><div ng-switch-when="greyhoundRacing" class="greyhound-racing"><div class="runner-silk" ng-show="$ctrl.showRaceCard"><!----><div class="greyhound-silk greyhound-silk-6" ng-if="::($ctrl.runner.sortPriority &gt; 0) &amp;&amp; !$ctrl.isSaddleClothRacing"></div><!----><!----></div><div class="name"><h3 class="runner-name" ng-bind="$ctrl.runnerName">Drumdoit Belle</h3></div></div><!----><!----></div></bf-runner-info></div><!----><!----></div></td><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="91126023"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="11/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">6.4</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£21</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="91126023"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="11/2" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">6.6</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£20</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons back-cell last-back-cell" ng-repeat="back in runner.toBack track by $index" ng-if="runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $last)" ng-class="{
+                            'last-back-cell': $last,
+                            'suspended': ctrl.vm.data.market.isSuspended,
+                            'without-lay': !ctrl.vm.data.prefs.displayLayPrices
+                        }" bet-type="back" bet-is-sp="false" bet-handicap="0" bet-selection-id="91126023"><ours-price-button type="back" price="ctrl.vm.events.getBetPrice(back.price)" size="ctrl.vm.events.getBetSize(back.size, !$last)" depth="runner.toBack.length - $index - 1" pressed="$last &amp;&amp; runner.isBackSelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(back)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.back, back.price, runner)">
+            <button class="_5iIjZ back FfpPi" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="6/1" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">6.8</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£30</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><!----><!----><!----><!----><td class="bet-buttons lay-cell first-lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="91126023"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="13/2" is-best-selection="true" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">7.4</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£22</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="91126023"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">7.8</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£13</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----><!----><td class="bet-buttons lay-cell" ng-repeat="lay in runner.toLay track by $index" ng-if="ctrl.vm.data.prefs.displayLayPrices &amp;&amp; runner.isActive &amp;&amp; (ctrl.vm.data.prefs.displayMarketDepth || $first)" ng-class="{
+                            'first-lay-cell': $first,
+                            'suspended': ctrl.vm.data.market.isSuspended
+                        }" bet-type="lay" bet-handicap="0" bet-selection-id="91126023"><ours-price-button type="lay" price="ctrl.vm.events.getBetPrice(lay.price)" size="ctrl.vm.events.getBetSize(lay.size, !$first)" depth="$index" pressed="$first &amp;&amp; runner.isLaySelected" highlightable="ctrl.vm.data.prefs.flashingUpdateButtonsEnabled" hover-text="ctrl.vm.events.getBetButtonFractionalOdd(lay)" disabled="ctrl.vm.data.market.isSuspended" on-click="ctrl.vm.events.addBet(ctrl.vm.data.betsConfiguration.types.lay, lay.price, runner)">
+            <button class="_5iIjZ lay _4kgZU bCGFk" ng-click="$ctrl.onClick()" ng-disabled="$ctrl.disabled" ng-attr-title="{{$ctrl.hoverText}}" ng-attr-is-best-selection="{{$ctrl.depth === 0}}" ng-attr-is-sp="{{$ctrl.isSp}}" ng-class="[
+                    $ctrl.type,
+                    {
+                        'FfpPi': $ctrl.type === 'back',
+                        '_4kgZU': $ctrl.type === 'lay',
+                        'Sm8Nv': $ctrl.type === 'over',
+                        'p0Mw+': $ctrl.type === 'under',
+                        'SPkh1': $ctrl.pressed,
+                        'd5UZ9': $ctrl.highlighted,
+                        'bCGFk': $ctrl.depth
+                    }
+                ]" ng-attr-is-pressed="{{$ctrl.pressed}}" title="7/1" is-best-selection="false" is-pressed="false">
+                <!---->
+                <!----><label ng-if="!$ctrl.isSp" class="Zs3u5 AUP11 Qe-26">8.2</label><!---->
+                <!----><label ng-if="!$ctrl.isSp" class="He6+y Qe-26">£11</label><!---->
+            </button>
+            </ours-price-button></td><!----><!----></tr>

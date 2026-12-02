@@ -9,8 +9,9 @@ service asks for one race only: the race in focus, always the next on the card t
 the race in focus at that time").
 
 The dummy invents all of it (Callum, 1 Dec 2026: "that's fine, can use dummy prices for now") and
-loads no page. The later Betfair reader is a service of its own, separate from the Scraper, and
-signed in, since Betfair shows old odds to a visitor who is not (the register, 1 Dec 2026).
+loads no page. The real source is `betfair.py`, the Betfair reader's hand-off file: the reader
+(`dogsreader/`) is a service of its own, separate from the Scraper, and signed in, since Betfair
+shows old odds to a visitor who is not (the register, 1 and 2 Dec 2026).
 """
 from __future__ import annotations
 

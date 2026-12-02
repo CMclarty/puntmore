@@ -1,0 +1,36 @@
+[Unit]
+Description=Puntmore Betfair reader for live dogs: one signed-in Chrome on the Scraper's virtual screen, the card and one race page (python -m dogsreader run; off unless PUNTMORE_DOGSREADER=1)
+# Its own Chrome, profile and data dir (dogsreader/data), on the same virtual screen as the
+# Scraper (puntmore-screen.service, a headless sway), never on Callum's desktop. A restart of the
+# screen restarts it, and it never runs without one.
+After=puntmore-screen.service
+Requires=puntmore-screen.service
+PartOf=puntmore-screen.service
+# A crash loop must not reload Betfair's pages forever: 5 starts in 10 min, then it stays failed.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/puntmore
+# DISPLAY=:N, the screen's Xwayland (written by scraper/deploy/native/screen.conf).
+EnvironmentFile=%t/puntmore-screen.env
+# The user manager carries Callum's desktop session's display while he is logged in; Chrome
+# must not see it. DISPLAY comes from the file above.
+UnsetEnvironment=WAYLAND_DISPLAY XAUTHORITY
+# dogsreader/.env is read by the reader itself (never into this environment, so the Betfair
+# login is not in what Chrome inherits).
+Environment=TZ=Europe/London
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/.venvs/puntmore/bin/python -m dogsreader run
+# Exits 0 when switched off and stays down until restarted.
+Restart=on-failure
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=60
+# Two pages and the browser: about 0.35-0.9 GB a page as the Scraper's Chrome measures, so 3 GB
+# leaves room; over it the kernel kills Chrome and the unit restarts.
+MemoryMax=3G
+
+[Install]
+WantedBy=default.target

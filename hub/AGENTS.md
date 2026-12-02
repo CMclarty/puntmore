@@ -12,7 +12,8 @@ files.
 
 ## Rules
 
-- **`hub/` never loads a page.** Every page load is the Scraper service's; Finder's sources are
+- **`hub/` never loads a page.** Every page load is the Scraper service's (Betfair for live dogs
+  excepted: the Betfair reader, `dogsreader/`, a service of its own; the register, 2 Dec 2026); Finder's sources are
   Scraper targets (`site = "generic"`) and reach `hub/` as drop files under `<scraper data>/hub/`.
   `hub/` has no browser and no budget. Bookie Bashing is not a Finder source; the Scraper's
   Bookie Bashing jobs (`bb-saves` and any Callum adds) are jobs like any other.
@@ -101,9 +102,14 @@ files.
   `detail` (the key struck out if it were ever in it); a failing source or post never ends the
   service, and the key is never logged. A Render still on the version before the race list
   (mid-deploy) refuses the new keys; the service then posts the old shape for 60 s
-  (`OLD_RENDER_S`) and tries the new again. A later Betfair reader is a price
-  source of its own, signed in (Betfair shows old odds to a visitor who is not), and is not the
-  Scraper; until the register says otherwise, `hub/` still loads no page.
+  (`OLD_RENDER_S`) and tries the new again. The price source is `PUNTMORE_DOGSLIVE_SOURCE`: the
+  dummy (default) or `betfair`, the Betfair reader's hand-off file (`dogslive/betfair.py`,
+  stdlib, `PUNTMORE_DOGSREADER_FILE`, default `dogsreader/data/live.json`; the register, 2 Dec
+  2026). That source gives a snapshot only from a file under 3 s old, signed in, marked live and
+  about the Hub's own race in focus, and its posts say `source: "betfair"`, which takes the
+  page's "Dummy prices" label off. The reader itself is `dogsreader/` (`dogsreader/AGENTS.md`),
+  its own service and the one page loader outside the Scraper: `hub/` still loads no page and
+  imports nothing from it. An unknown source name posts nothing and says so.
 - Secrets go in `.env` (git-ignored). Never commit tokens, account details or `sub_clients.yaml`.
 
 ## Where to change what
@@ -120,6 +126,7 @@ files.
 | Add a bookmaker account | `sub_clients.yaml` (see `sub_clients.example.yaml`); the Bet Placer's phone interface will replace it |
 | Change what the 2-Up reader bets on | `puntmore_hub/placement/twoup.py` and `docs/placer-spec.md` in one pull request; its settings in `.env` (`PUNTMORE_PLACER_*`) |
 | Implement real placement | the Bet Placer's phone interface through DeviceFarmer (`docs/placer-spec.md`); today's stub is `puntmore_hub/placement/adapters/phone.py` |
+| Read live dogs prices from Betfair | `dogsreader/` (its own service; `dogsreader/AGENTS.md`, "Switching it on"), then `PUNTMORE_DOGSLIVE_SOURCE=betfair` in `.env` and restart `puntmore-dogslive`; the file it reads is `puntmore_hub/dogslive/betfair.py`, the contract `dogsreader/tests/test_contract.py` |
 | Change the live dogs sums or what is posted | `puntmore_hub/dogslive/sums.py` (the sums) or `service.py` (the post), with `docs/api.md` and Render's `app/dogslive/` in one pull request when the payload changes; switch it on with `PUNTMORE_DOGSLIVE=1` in `.env` and the unit enabled |
 | See what the Hub is doing | the Console at http://127.0.0.1:8090 (`puntmore web`, unit `puntmore-web`; code in `puntmore_hub/web/`) |
 | Get a merged change onto the box | nothing: it arrives within 10 minutes via `puntmore-update.timer`; `hub/deploy/update.sh` by hand (README, "Updating the Hub") |

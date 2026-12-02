@@ -331,6 +331,44 @@ def test_scraper_not_enabled_is_not_restarted(repos, cfg):
     assert f.calls == [("install", box), ("restart", ["puntmore-link.service", "puntmore-heartbeat.timer"])]
 
 
+# ---- the Betfair reader (dogsreader/) ------------------------------------------------------------
+
+class ReaderFakes(Fakes):
+    def units(self):
+        return ["puntmore-link.service", update.READER_UNIT]
+
+
+def test_the_betfair_reader_is_an_updater_unit():
+    assert update.READER_UNIT == "puntmore-dogsreader.service"
+    assert update.READER_UNIT in update.enabled_units.__defaults__[0]
+
+
+@pytest.mark.parametrize("changed", ["dogsreader/pages.py", "scraper/browser.py"])
+def test_a_change_to_what_the_reader_runs_restarts_it(repos, cfg, changed):
+    box, dev, _ = repos
+    push(dev, changed)
+    f = ReaderFakes()
+    assert update.run(cfg, box, **f.kw()).outcome == "updated"
+    assert f.calls[-1] == ("restart", ["puntmore-link.service", update.READER_UNIT])
+
+
+@pytest.mark.parametrize("changed", ["hub/puntmore_hub/new.py", "scraper/parsers/pp_most.py"])
+def test_other_changes_leave_the_reader_and_its_pages_alone(repos, cfg, changed):
+    """A restart reloads its two Betfair pages and may cost a sign-in (3 in 6 h)."""
+    box, dev, _ = repos
+    push(dev, changed)
+    f = ReaderFakes()
+    assert update.run(cfg, box, **f.kw()).outcome == "updated"
+    assert f.calls[-1] == ("restart", ["puntmore-link.service"])
+
+
+def test_a_changed_reader_unit_file_is_alerted(repos, cfg):
+    box, dev, _ = repos
+    push(dev, f"dogsreader/deploy/{update.READER_UNIT}")
+    res = update.run(cfg, box, **ReaderFakes().kw())
+    assert res.outcome == "updated" and f"dogsreader/deploy/{update.READER_UNIT}" in res.detail
+
+
 # ---- the Hermes runbooks -------------------------------------------------------------------------
 
 def test_update_copies_the_runbook_into_its_profile(repos, cfg):

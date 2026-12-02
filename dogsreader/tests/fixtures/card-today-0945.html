@@ -1,0 +1,312 @@
+<div id="ssc-hw" class=""></div>
+<input id="ssc-liu" class="ssc-itx" type="text" autocomplete="username" placeholder="email/username" value="" name="username" required="true" title="Enter your username" maxlength="256">
+<input id="ssc-lipw" class="ssc-itx" type="password" autocomplete="current-password" placeholder="password" value="" name="password" required="true" title="Enter your password" maxlength="256">
+<input type="submit" id="ssc-lis" class="ssc-cta ssc-cta-simple" value="Log In">
+<div class="settings-info-logged-out" ng-if="::!bfSettings.data.isLoggedIn" ng-bind="::'USERPREFERENCES.INFOLOGGEDOUT' | translate"></div>
+<section class="mod-todays-racing"><div class="header"><span class="header-title">Greyhound Racing Schedule</span><div class="header-schedule-filters"><!----><button class="schedule-filter-button active" title="Today" data-ng-repeat="button in ctrl.labels().buttons" data-ng-class="{'active':ctrl.data.selectedSchedule === button.numberOfDays}" data-ng-disabled="ctrl.isLoadingCountries" data-ng-click="ctrl.api.onScheduleClick(button.numberOfDays)">Today</button><!----><button class="schedule-filter-button" title="Tomorrow" data-ng-repeat="button in ctrl.labels().buttons" data-ng-class="{'active':ctrl.data.selectedSchedule === button.numberOfDays}" data-ng-disabled="ctrl.isLoadingCountries" data-ng-click="ctrl.api.onScheduleClick(button.numberOfDays)">Tomorrow</button><!----><button class="schedule-filter-button" title="Thursday" data-ng-repeat="button in ctrl.labels().buttons" data-ng-class="{'active':ctrl.data.selectedSchedule === button.numberOfDays}" data-ng-disabled="ctrl.isLoadingCountries" data-ng-click="ctrl.api.onScheduleClick(button.numberOfDays)">Thursday</button><!----></div></div><!----><div data-ng-if="!ctrl.isLoadingCountries"><!----><div data-ng-if="ctrl.countries &amp;&amp; ctrl.countries.length &gt; 0"><!----><div data-ng-include="'/views/partials/tabs.html'"><ul calc-max-number-of-children="" on-max-number-of-children-change="ctrl.api.onAllowedNumberOfTabsChange" tab-size="85" class="country-tabs-container" allowed-tabs-update-trigger=""><!----><li class="country-tab active" data-ng-repeat="country in ctrl.countries | limitTo : ctrl.api.calcTabsSize() : 0" data-ng-class="{active: country === ctrl.data.activeCountry}" data-ng-click="ctrl.api.onTabClick(country)"><!----><!----><div class="tab-wrapper grouped-countries-tab-wrapper" data-ng-if="ctrl.api.isCountryGroup(country.countryCodes)"><!----><svg class="flag" data-ng-repeat="countryCode in country.countryCodes"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#country-flags-gb" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#country-flags-gb"></use></svg><!----><svg class="flag" data-ng-repeat="countryCode in country.countryCodes"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#country-flags-ie" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#country-flags-ie"></use></svg><!----><div class="country-label"><!----><span data-ng-repeat="countryCode in country.countryCodes">GB <!----><span data-ng-if="!$last">&amp; </span><!----></span><!----><span data-ng-repeat="countryCode in country.countryCodes">IRE <!----></span><!----><span>(9)</span></div></div><!----></li><!----><li class="country-tab" data-ng-repeat="country in ctrl.countries | limitTo : ctrl.api.calcTabsSize() : 0" data-ng-class="{active: country === ctrl.data.activeCountry}" data-ng-click="ctrl.api.onTabClick(country)"><!----><div class="tab-wrapper" data-ng-if="!ctrl.api.isCountryGroup(country.countryCodes)"><svg class="flag"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#country-flags-au" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#country-flags-au"></use></svg><div class="country-label">AUS (7)</div></div><!----><!----></li><!----><!----></ul></div><!----><div data-ng-include="'/views/partials/tabs-content.html'"><div class="country-content"><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Sheffield</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268675" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">11:01</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268678" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">11:18</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268681" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">11:34</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268684" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">11:52</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268687" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:09</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268690" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:26</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268699" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:42</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268693" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:59</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268696" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:17</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268702" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:33</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268705" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:51</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266268708" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:07</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Newcastle</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282088" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">11:09</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282091" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">11:27</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282094" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">11:43</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282097" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:01</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282100" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:18</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282103" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:34</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282106" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">12:51</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282109" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:08</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282112" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:26</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282115" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:42</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282118" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:59</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266282121" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:14</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Valley</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281208" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">13:49</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281211" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:08</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281214" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:26</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281217" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:44</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281220" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:03</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281223" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:22</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281226" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:41</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281229" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:59</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281232" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:18</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281235" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:37</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Romford</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270786" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:23</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270789" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:41</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270792" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:01</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270795" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:19</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270798" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:38</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270801" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:57</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270804" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:16</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270807" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:34</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270810" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:53</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270813" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">17:12</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270816" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">17:31</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266270819" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">17:49</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Monmore</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259038" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:31</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259048" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">14:49</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259061" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:09</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259093" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:27</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259099" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">15:47</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259269" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:04</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259272" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:24</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259275" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">16:42</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259278" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">17:01</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259281" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">17:19</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259284" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">17:37</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266259287" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">17:57</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Towcester</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281438" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:08</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281441" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:26</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281444" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:42</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281447" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:59</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281450" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:16</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281453" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:33</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281456" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:49</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281459" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:07</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281462" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:24</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281465" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:41</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281468" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:59</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266281471" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">21:16</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Star Pelaw</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283872" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:11</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283878" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:29</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283881" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:46</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283884" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:04</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283887" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:24</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283890" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:42</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283893" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:58</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266283896" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:16</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Central Park</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272278" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:14</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272281" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:31</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272284" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:48</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272287" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:06</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272290" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:22</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272293" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:39</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272296" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:56</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272299" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:13</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272302" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:31</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272305" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:47</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272308" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">21:04</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266272311" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">21:23</span> <!----></a></li><!----></ul></li><!----><!----><!----><li class="meeting-item" data-ng-repeat="meeting in ctrl.data.activeCountry.meetings" data-ng-if="ctrl.api.getMeetingsLength(ctrl.data.activeCountry) &gt; 0"><div class="meeting-info"><div class="meeting-description"><div class="meeting-label">Sunderland</div><div class="racetrack-conditions" data-ng-show="ctrl.showRacetrackConditions"></div></div><!----><div class="live-video-icon" title="Live Video Available" data-ng-if="meeting.liveVideoAvailable"><svg class="icon"><use xlink:href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video" data-ng-href="/resources/eds/bundle/images/sprite-bf-todays-racing_5395_.svg#icons-live-video"></use></svg></div><!----></div><ul class="race-list"><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266426" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:37</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266429" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">18:53</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266432" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:11</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266435" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:27</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266438" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">19:44</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266441" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:01</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266444" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:19</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266447" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:36</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266450" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">20:54</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266459" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">21:11</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266453" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">21:28</span> <!----></a></li><!----><li class="race-information" data-ng-repeat="race in meeting.races"><a href="greyhound-racing/market/1.266266456" class="race-link" data-ng-click="ctrl.api.onRaceClick(ctrl.data.activeCountry.countryCodes, meeting.venue, race.hour, race.link)" data-ng-class="{
+                    'inplay-state': race.isInplay,
+                    'results-state': race.hasResults
+                }"><!----><span class="label">21:46</span> <!----></a></li><!----></ul></li><!----><!----><!----><!----></div></div></div><!----><!----></div><!----><!----></section>

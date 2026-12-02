@@ -369,7 +369,8 @@ Hub's key already holds `ingest`, and a new key grant needs Callum to run a comm
 and the same state again at least every 3 s:
 
 ```
-{"source": "dummy",                                   // a short lowercase name; "dummy" = invented prices
+{"source": "dummy",                                   // a short lowercase name; "dummy" = invented prices,
+                                                      // "betfair" = the Betfair reader (2 Dec 2026)
  "races": [{"id": "dummy-0-dummy-park-r1", "track": "Dummy Park", "off": "2026-12-01T19:04:00Z"},
            {"id": "dummy-0-pretend-lane-r1", "track": "Pretend Lane", "off": "2026-12-01T19:08:00Z"}],
                                                       // the upcoming races on the card (1 Dec 2026)
