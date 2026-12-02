@@ -1393,6 +1393,10 @@ class Runner:
         watch_tabs = getattr(t.matches, "watch_tabs", 0)
         if not others or not watch_tabs or any(tab.market_tabs.get(n) != "not offered" for n in others):
             return
+        # HOME_TAB must have been found: a page whose tab bar is not drawn yet
+        # (or is covered) reads "not offered" for every tab, and is not this.
+        if tab.market_tabs.get(HOME_TAB) not in ("loaded", "clicked, nothing new"):
+            return
         watching = sum(1 for k, x in self.tabs.items() if k.startswith(t.name + ":m:") and x.watch)
         if watching >= watch_tabs:
             return

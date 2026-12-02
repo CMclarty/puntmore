@@ -24,11 +24,12 @@ def clicks(monkeypatch):
     """url -> rounds; `none` holds the urls whose page offers none of the
     market tabs but Popular (as Serie A's, La Liga's and Ligue 1's did on
     2 Dec 2026)."""
-    got: dict = {"none": set()}
+    got: dict = {"none": set(), "blank": set()}
 
     def fake(self, t, tab, now):
         got[tab.url] = got.get(tab.url, 0) + 1
-        tab.market_tabs = {n: ("not offered" if tab.url in got["none"] and n != "Popular" else "loaded")
+        tab.market_tabs = {n: ("not offered" if tab.url in got["blank"]
+                               or (tab.url in got["none"] and n != "Popular") else "loaded")
                            for n in t.matches.market_tabs}
         tab.next_clicks = schedule.next_clicks_at(now)
     monkeypatch.setattr(runner.Runner, "_click_market_tabs", fake)
@@ -136,6 +137,20 @@ def test_a_clicked_page_with_no_market_tab_offered_becomes_a_watch_page(tmp_path
     assert clicks[_m(1)] == 1                                    # one round, then left on Popular
     assert f"pp:m:{_m(1)}: no Corners or Cards tab offered - a watch page now" in _msgs(tmp_path)
     assert not r.tabs[f"pp:m:{_m(1)}"].market_tabs
+
+
+def test_a_page_whose_tab_bar_is_not_drawn_stays_clicked(tmp_path, read, clicks):
+    """Every tab "not offered", Popular among them: the bar was not drawn (or
+    was covered), not a game without corners and cards. It keeps its slot and
+    its next round."""
+    random.seed(7)
+    t0 = time.time()
+    ctx = _Ctx()
+    ctx.listings[PP + "/epl"] = [(_m(i), f"A{i} v B{i}", t0 + (10 + i) * H) for i in range(1, 3)]
+    clicks["blank"].add(_m(1))
+    r = _runner(tmp_path, [_job(max_tabs=1, watch_tabs=3)], ctx)
+    _run(r, t0, 40)
+    assert _kinds(r) == ([_m(1)], [_m(2)]) and clicks[_m(1)] >= 2
 
 
 def test_with_no_watch_room_a_page_with_no_market_tab_stays_clicked(tmp_path, read, clicks):
