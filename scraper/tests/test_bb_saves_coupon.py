@@ -310,17 +310,32 @@ def test_a_table_drawn_before_midnight_and_read_after_skips_its_relative_kickoff
 
 
 # --- fresh fairs only --------------------------------------------------------------
-def test_fairs_are_handed_over_only_while_fresh():
+def test_fairs_are_handed_over_only_while_fresh_each_with_when_it_was_made():
     t = AT_2118.timestamp()
     said = []
-    assert mod.fresh([1], None, t, said) == []
-    assert "fairs not refreshed on this page yet" in said[-1]
-    assert mod.fresh([1], t - 3600, t, said) == [1] and said[-1] == "fairs from 20:18, 60 min old"
-    assert mod.fresh([1], t - 3601, t, said) == []
-    assert said[-1] == "fairs not refreshed since 20:17: no rows handed over"
-    assert mod.max_fair_age() == 2 * behaviour.get("bb.coupon_update_every_s") == 3600
+    assert mod.fresh([{"home": "A"}], None, t, said) == []
+    assert said[-1] == "fairs not refreshed on this page yet: no rows handed over"
+    made = t - 6600
+    assert mod.fresh([{"home": "A"}], made, t, said) == [{"home": "A", "fresh_at": "2026-12-01T19:28:00Z"}]
+    assert said[-1] == "fairs from 19:28, 110 min old"
+    assert mod.fresh([{"home": "A"}], made - 1, t, said) == []
+    assert said[-1] == "fairs not refreshed since 19:27: no rows handed over"
+    assert mod.max_fair_age() == 6600 < 2 * 3600                  # inside Render's FAIR_MAX_AGE_S
     top = behaviour.setting("bb.coupon_update_every_s").hi
-    assert 2 * top <= mod.FAIR_LIMIT_S - mod.FAIR_MARGIN_S < 2 * 3600        # under Render's FAIR_MAX_AGE_S
+    assert top + 20 * 60 <= mod.max_fair_age()                     # a refresh has time to land
+    assert behaviour.get("bb.coupon_update_every_s") == 3600
+
+
+def test_a_job_file_of_the_wrong_types_is_taken_as_absent():
+    assert mod._clean_job({"pressed_at": None, "refresh_at": "yesterday", "coupon_at": True,
+                           "press_failed": "no", "coupon_failed": 1, "empty": -1}) == {}
+    assert mod._clean_job({"pressed_at": 5, "press_failed": False, "empty": 2}) == \
+        {"pressed_at": 5.0, "press_failed": False, "empty": 2}
+    assert mod._clean_job(["not", "a", "dict"]) == {}
+    job = {"pressed_at": 2_000_000_000.0, "refresh_at": float("nan")}
+    assert mod._at(job, "pressed_at", 1_900_000_000.0) is None      # in the future: blocks nothing
+    assert mod._at(job, "refresh_at", 1_900_000_000.0) is None
+    assert mod._gap_ok(job, "pressed_at", 300, 1_900_000_000.0) is None
 
 
 # --- nothing that writes to the account ------------------------------------------
@@ -362,13 +377,14 @@ def test_press_refuses_anything_else():
 # competition: [home, away, kickoff text, hidden]), CONFIRM_CLEAR (Clear Games
 # asks a confirm(), which Playwright dismisses), DAY_FIRST_ONLY (true, as seen
 # on 1 Dec 2026: Select Date/Game picks "all" by itself only for the first
-# competition chosen, and shows empty after the next), NEVER_GREEN (Update
-# Data leaves the data dot as it is), COUPON_STICKS (choosing a coupon does
-# not take). The dot starts amber, as on a page just loaded; Update Data turns
-# it green after UPDATE_MS and leaves the table as it is (as seen at 22:30).
-# It records CLICKS (the text of every button pressed), UPDATES (Update Data
-# presses), ADDED (competitions added), and ACTIONS (every change, input, key
-# and mouse press on the page: what a select, typing or a click does).
+# competition chosen, and shows empty after the next), COUPON_STICKS
+# (choosing a coupon does not take). The data dot starts amber, as on a page
+# just loaded. Update Data turns it amber at once and green after UPDATE_MS,
+# and leaves the table as it is (as seen at 22:30); NEVER_GREEN: it never goes
+# green; DOT_STAYS: the press leaves the dot as it was. It records CLICKS (the
+# text of every button pressed), UPDATES (Update Data presses), ADDED
+# (competitions added), and ACTIONS (every change, input, key and mouse press
+# on the page: what a select, typing or a click does).
 FAKE = r"""<html><head><title>Betbuilder Coupon</title></head><body>
 <nav class="navbar-brand"><div class="navbar-item"><a class="button is-small"><span id="dot" class="dg-update-dot dg-update-dot--amber"></span><span id="dotsays">Update data</span></a></div></nav>
 <div class="dashboard">
@@ -407,6 +423,7 @@ var GAMES = {
   "Italian Serie A": [["Lecce", "Como", "19:45 Thu", false]],
   "German Bundesliga": [["Mainz", "Koln", "19:30 tomorrow", false]]};
 var CONFIRM_CLEAR = false, DAY_FIRST_ONLY = true, UPDATE_MS = 300, NEVER_GREEN = false, COUPON_STICKS = false;
+var DOT_STAYS = false;
 var CLICKS = [], UPDATES = 0, ADDED = [], CHOSEN = 0, ON = [], BUMP = 0, ACTIONS = [];
 document.addEventListener('click', e => { const b = e.target.closest('button, a'); if (b) CLICKS.push(b.textContent.trim()); }, true);
 for (const kind of ['change', 'input', 'keydown', 'mousedown'])
@@ -485,11 +502,15 @@ function draw() {
   document.getElementById('clear').onclick = () => { if (CONFIRM_CLEAR && !confirm('Clear the games?')) return; ON = []; draw(); };
   document.getElementById('upd').onclick = () => {
     UPDATES += 1;
-    if (!NEVER_GREEN) setTimeout(() => { BUMP += 0.01; dot('green'); draw(); }, UPDATE_MS);
+    if (DOT_STAYS) return;                             // the dot as it was: no proof either way
+    dot('amber');                                      // pulling (seen red a second after the press)
+    if (!NEVER_GREEN) setTimeout(() => { BUMP += 0.01; dot('green'); }, UPDATE_MS);
   };
 }
 setup();
 </script></body></html>"""
+
+
 
 
 class _Capture:
@@ -499,13 +520,13 @@ class _Capture:
 @pytest.fixture
 def fast(tmp_path, monkeypatch):
     """Quick clicks (the pacing is browser.click's own, tested elsewhere) and
-    a short wait for the dot."""
+    short waits."""
     for key, value in (("click.before_move_ms", (0, 10)), ("click.before_press_ms", (0, 10)),
                        ("click.move_steps", (1, 2)), ("click.press_ms", (0, 10))):
         behaviour.set_(tmp_path, key, value)
     behaviour.load(tmp_path)
-    monkeypatch.setattr(mod, "UPDATE_WAIT_S", 3.0)
-    for name, s in (("COUPONS_WAIT_S", 0.5), ("ADD_WAIT_S", 1.0), ("CLEAR_WAIT_S", 1.0), ("LIST_WAIT_S", 1.0)):
+    for name, s in (("UPDATE_WAIT_S", 3.0), ("COUPONS_WAIT_S", 0.5), ("ADD_WAIT_S", 1.0),
+                    ("CLEAR_WAIT_S", 1.0), ("LIST_WAIT_S", 1.0), ("TABLE_WAIT_S", 1.0)):
         monkeypatch.setattr(mod, name, s)
     yield tmp_path
 
@@ -582,20 +603,30 @@ def _new_page(page):
     mod._STATE.clear()
 
 
-def test_from_a_fresh_page_it_selects_the_coupon_adds_the_games_presses_once_and_reads_them(page):
+def _due(clock):
+    """On to the next refresh."""
+    clock.tick(behaviour.get("bb.coupon_update_every_s"))
+
+
+def test_a_fresh_page_is_built_and_refreshed_before_any_row(page):
+    """The coupon; a competition, for the Update Data button; the press, the
+    dot seen not green then green; Clear Games; every competition again; the
+    table drawn: only then are the fairs fresh, from the press."""
     cap = _Capture()
     rows = _run(page, cap)
     assert page.locator("#coupon").input_value() == "Keeper saves"
     assert 'selected the coupon "Keeper saves" (it showed "Create New")' in rows.said
-    # Each competition added, the second and third with Select Date/Game set to "all" by the parser.
-    assert page.evaluate("ADDED") == ["English Premier League", "Spanish La Liga", "Italian Serie A"]
-    assert "did not raise" not in rows.said
-    assert page.evaluate("UPDATES") == 1                # a just-loaded page's data is not counted fresh
-    assert "fairs from 21:18, 0 min old" in rows.said
-    assert cap.last_activity > 0
+    assert page.evaluate("ADDED") == ["English Premier League", "English Premier League", "Spanish La Liga",
+                                      "Italian Serie A"]
+    clicks = page.evaluate("CLICKS")
+    assert clicks.index("Update Data") < clicks.index("Clear Games") < len(clicks) - 1
+    assert page.evaluate("UPDATES") == 1 and "did not raise" not in rows.said
+    assert "fairs from 21:18, 0 min old" in rows.said and cap.last_activity > 0
     by = _by(rows)
-    assert by[("Hull", "away", 2.5)]["kickoff"] == "2026-12-02T19:30:00Z"
-    assert by[("Hull", "away", 2.5)]["team"] == "Nottm Forest"
+    assert by[("Hull", "away", 2.5)] == {"home": "Hull", "away": "Nottm Forest", "kickoff": "2026-12-02T19:30:00Z",
+                                        "team": "Nottm Forest", "side": "away", "line": 2.5,
+                                        "over": by[("Hull", "away", 2.5)]["over"],
+                                        "fresh_at": "2026-12-01T21:18:00Z"}
     assert by[("Getafe", "home", 9.5)]["team"] == "Getafe"
     assert by[("Lecce", "away", 4.5)]["kickoff"] == "2026-12-03T19:45:00Z"
     assert not any(r["home"] == "Mainz" for r in rows)                  # not in COMPETITIONS
@@ -603,30 +634,28 @@ def test_from_a_fresh_page_it_selects_the_coupon_adds_the_games_presses_once_and
     assert _forbidden(page) == []
 
 
-def test_calls_inside_the_update_interval_touch_nothing_and_hand_over_the_rows(page, clock):
-    """Callum's prime target, the load on Bookie Bashing: once the coupon and
-    its games are set and the fairs fresh, a call presses, selects and types
-    nothing, and still hands over every row."""
+def test_calls_between_refreshes_touch_nothing_and_hand_over_the_rows(page, clock):
+    """Callum's prime target, the load on Bookie Bashing: between refreshes a
+    call presses, selects and types nothing, and still hands over every row,
+    with the same fresh_at."""
     first = _run(page)
     acts, all_actions = _acts(page), len(page.evaluate("ACTIONS"))
-    for _ in range(29):                          # to 21:47, inside the 30 minutes
+    for _ in range(59):                          # to 22:17, inside the hour
         clock.tick(60)
         rows = _run(page)
         assert sorted(rows, key=str) == sorted(first, key=str)
     assert _acts(page) == acts and len(page.evaluate("ACTIONS")) == all_actions
-    assert page.evaluate("UPDATES") == 1
-    assert "fairs from 21:18, 29 min old" in rows.said
+    assert page.evaluate("UPDATES") == 1 and "fairs from 21:18, 59 min old" in rows.said
 
 
-def test_update_data_is_pressed_every_interval_of_its_own_setting(page, clock, fast):
-    assert behaviour.get("bb.coupon_update_every_s") == 1800       # Callum: the fairs rarely change
+def test_a_refresh_every_interval_presses_clears_and_adds_again(page, clock, fast):
     _run(page)
-    clock.tick(1799)
-    _run(page)
-    assert page.evaluate("UPDATES") == 1
-    clock.tick(1)
+    _due(clock)
+    before = _acts(page)
     rows = _run(page)
-    assert page.evaluate("UPDATES") == 2 and "fairs from 21:48, 0 min old" in rows.said
+    assert page.evaluate("UPDATES") == 2 and "fairs from 22:18, 0 min old" in rows.said
+    assert rows[0]["fresh_at"] == "2026-12-01T22:18:00Z"
+    assert _acts(page) - before <= 11                     # press, clear, 3 x (competition, all, add)
     behaviour.set_(fast, "bb.coupon_update_every_s", 600)
     behaviour.load(fast)
     clock.tick(600)
@@ -634,46 +663,46 @@ def test_update_data_is_pressed_every_interval_of_its_own_setting(page, clock, f
     assert page.evaluate("UPDATES") == 3
 
 
-def test_a_press_that_changes_nothing_sets_no_freshness_and_says_so(page, clock):
+def test_a_press_that_never_turns_the_dot_green_refreshes_nothing(page, clock):
     _knobs(page, never_green=True)
     rows = _run(page)
     assert page.evaluate("UPDATES") == 1 and rows == []
-    assert '"Update Data" pressed: the data dot is still amber after 3 s' in rows.said
+    assert '"Update Data" pressed: waiting for the data dot to go green' in rows.said
     assert "fairs not refreshed on this page yet" in rows.said
+    assert "Clear Games" not in page.evaluate("CLICKS")             # nothing cleared on no proof
     clock.tick(mod.CONFIRM_S + 60)
     rows = _run(page)
-    assert '"Update Data" pressed at 21:18 did not turn the data dot green (it is amber)' in rows.said
+    assert '"Update Data" pressed at 21:18: the data dot was not seen to go from not green to green ' \
+           '(it is amber); nothing refreshed' in rows.said
     assert rows == [] and page.evaluate("UPDATES") == 1
-    clock.tick(mod.PRESS_RETRY_S - mod.CONFIRM_S - 60)            # the job's next press: PRESS_RETRY_S on
+    clock.tick(mod.PRESS_RETRY_S - mod.CONFIRM_S - 60)
     _run(page)
     assert page.evaluate("UPDATES") == 2
 
 
+def test_a_dot_green_before_the_press_that_stays_green_is_no_proof(page, clock):
+    assert len(_run(page)) == 80                  # the dot green after this refresh
+    _knobs(page, dot_stays=True)
+    _due(clock)
+    rows = _run(page)
+    assert page.evaluate("UPDATES") == 2 and len(rows) == 80        # the old fairs, still fresh enough
+    assert "fairs from 21:18, 60 min old" in rows.said
+    clock.tick(mod.CONFIRM_S + 60)
+    rows = _run(page)
+    assert "was not seen to go from not green to green (it is green)" in rows.said
+    clock.tick(mod.max_fair_age() - 3600 - mod.CONFIRM_S - 60 + 1)
+    rows = _run(page)
+    assert rows == [] and "fairs not refreshed since 21:18: no rows handed over" in rows.said
+
+
 def test_a_green_seen_on_the_next_call_still_counts_from_the_press(page, clock, monkeypatch):
     monkeypatch.setattr(mod, "UPDATE_WAIT_S", 0.0)                # the dot not watched long enough
-    _knobs(page, update_ms=200)
     rows = _run(page)
-    assert rows == [] and "still amber" in rows.said
+    assert rows == [] and "waiting for the data dot to go green" in rows.said
     page.wait_for_timeout(400)
     clock.tick(60)
     rows = _run(page)
     assert len(rows) == 80 and "fairs from 21:18, 1 min old" in rows.said
-
-
-def test_fairs_that_stop_refreshing_stop_being_handed_over(page, clock):
-    """A lost login, or data that will not pull, with the table still drawn:
-    the rows go when the fairs are twice the interval old, and it is said."""
-    assert len(_run(page)) == 80
-    _knobs(page, never_green=True)
-    page.evaluate("dot('red')")
-    for _ in range(59):
-        clock.tick(60)
-        rows = _run(page)
-    assert len(rows) == 80 and "fairs from 21:18, 59 min old" in rows.said
-    clock.tick(61)
-    rows = _run(page)
-    assert rows == [] and "fairs not refreshed since 21:18: no rows handed over" in rows.said
-    assert page.evaluate("UPDATES") <= 1 + 60 // (mod.PRESS_RETRY_S // 60) + 1
 
 
 def test_a_lost_login_with_the_table_still_drawn_is_said(page):
@@ -682,7 +711,7 @@ def test_a_lost_login_with_the_table_still_drawn_is_said(page):
     cap = _Capture()
     with pytest.raises(mod.CouponNotReady, match="logged out of Bookie Bashing: a sign-in form is showing"):
         _run(page, cap)
-    assert cap.last_activity > 0                    # the page is kept: no stale reload and rebuild
+    assert cap.last_activity > 0                    # kept, for now: FAIL_RELOAD_S
 
 
 def test_the_right_coupon_already_selected_is_left_alone(page):
@@ -715,27 +744,10 @@ def test_two_coupons_of_that_name_are_not_guessed_at(page):
         _run(page)
 
 
-def test_games_older_than_six_hours_are_cleared_and_added_again(page, clock):
-    clock.t = datetime(2026, 12, 1, 10, 0, tzinfo=LONDON).timestamp()      # six hours on is the same day
-    assert _run(page)
-    clock.tick(mod.GAMES_MAX_AGE_S - 60)
-    _run(page)
-    assert "Clear Games" not in page.evaluate("CLICKS")
-    _knobs(page, games={"English Premier League": [["Hull", "Nottm Forest", "19:30 tomorrow", False]],
-                        "Spanish La Liga": [], "Italian Serie A": []})
-    clock.tick(120)
-    rows = _run(page)
-    assert "Clear Games" in page.evaluate("CLICKS")
-    assert {r["home"] for r in rows} == {"Hull"}
-    # The select still names La Liga as the page first listed it.
-    assert "adding Spanish La Liga (1/2) did not raise the game count (1 before, 1 after)" in rows.said
-    assert _forbidden(page) == []
-
-
-def test_games_loaded_by_someone_else_are_refreshed(page):
+def test_games_loaded_by_someone_else_are_refreshed_with_no_bootstrap(page):
     page.evaluate("ON = [GAMES['German Bundesliga'][0]]; draw()")       # on the page before the parser
     rows = _run(page)
-    assert "Clear Games" in page.evaluate("CLICKS")
+    assert page.evaluate("CLICKS")[0] == "Update Data"                 # the button is there: no bootstrap
     assert not any(r["home"] == "Mainz" for r in rows) and len(rows) == 80
 
 
@@ -758,8 +770,8 @@ def test_a_second_competition_is_chosen_with_its_all_on_the_real_page(page):
 def test_a_reload_costs_a_bounded_rebuild_and_the_job_clocks_survive_it(page, clock):
     """A reload (or recycle, or a restart: the job's clocks are read back
     from disk) loses the coupon and the games (fact a). The rebuild is the
-    coupon, three competitions and one press; it is not repeated within
-    ADD_RETRY_S however often the page is lost."""
+    coupon, a bootstrap competition and a refresh; the bootstrap is not
+    repeated within ADD_RETRY_S however often the page is lost."""
     _run(page)
     clock.tick(120)
     _new_page(page)
@@ -770,22 +782,72 @@ def test_a_reload_costs_a_bounded_rebuild_and_the_job_clocks_survive_it(page, cl
     clock.tick(mod.ADD_RETRY_S)
     before = _acts(page)
     rows = _run(page)
-    assert len(rows) == 80 and page.evaluate("UPDATES") == 1
-    # The coupon (1), each competition, its "all" when not shown and Add Game(s) (8 here), one press.
-    assert _acts(page) - before <= 1 + 9 + 1
+    assert len(rows) == 80 and page.evaluate("UPDATES") == 1 and "fairs from 21:30" in rows.said
+    # The coupon (1), the bootstrap (2: the first competition shows its "all"), the refresh (11).
+    assert _acts(page) - before <= 1 + 3 + 11
 
 
-def test_after_midnight_the_games_are_added_again_and_read_as_today(page, clock):
+def test_after_midnight_the_games_are_refreshed_and_read_as_today(page, clock):
     clock.t = datetime(2026, 12, 1, 23, 50, tzinfo=LONDON).timestamp()
     rows = _run(page)
     assert _by(rows)[("Hull", "home", 2.5)]["kickoff"] == "2026-12-02T19:30:00Z"     # "19:30 tomorrow"
     clock.t = datetime(2026, 12, 2, 0, 10, tzinfo=LONDON).timestamp()
-    # The page now writes the Wednesday games as that day's.
     _knobs(page, games={"English Premier League": [["Hull", "Nottm Forest", "19:30", False]],
                         "Spanish La Liga": [], "Italian Serie A": []})
     rows = _run(page)
-    assert "Clear Games" in page.evaluate("CLICKS")
+    assert page.evaluate("UPDATES") == 2                              # a new day: refreshed
     assert {r["kickoff"] for r in rows} == {"2026-12-02T19:30:00Z"}
+
+
+def test_adding_across_midnight_starts_the_adding_again_on_the_new_day(page, clock, monkeypatch):
+    clock.t = datetime(2026, 12, 1, 23, 58, tzinfo=LONDON).timestamp()
+    assert _run(page)                                                 # built and fresh at 23:58
+    # A refresh at 23:59 whose adding runs one competition a call, into the new day.
+    monkeypatch.setattr(mod, "ADD_NEEDS_S", mod.CALL_BUDGET_S - 2)
+    add = mod._add
+    monkeypatch.setattr(mod, "_add", lambda *a: (add(*a), time.sleep(2)))
+    clock.t = datetime(2026, 12, 1, 23, 59, tzinfo=LONDON).timestamp()
+    st = mod._STATE[id(page)]
+    st["fresh_at"] -= 3600                                           # due now, on the old day
+    mod._JOB["pressed_at"] -= 3600
+    added = len(page.evaluate("ADDED"))
+    _run(page)                                                       # pressed, cleared, Premier League added
+    assert st["refresh"]["stage"] == "add" and st["refresh"]["day"] == "2026-12-01"
+    clock.t = datetime(2026, 12, 2, 0, 0, 30, tzinfo=LONDON).timestamp()
+    rows = _run(page)
+    assert "midnight passed while the games were being added: adding them all again" in rows.said
+    for _ in range(6):
+        if not mod._STATE[id(page)].get("refresh"):
+            break
+        clock.tick(30)
+        _run(page)
+    assert page.evaluate("ADDED")[added:][-3:] == ["English Premier League", "Spanish La Liga", "Italian Serie A"]
+    assert mod._STATE[id(page)]["games_at"] >= datetime(2026, 12, 2, tzinfo=LONDON).timestamp()
+
+
+def test_a_competition_whose_adding_raises_stays_queued_then_is_left_out(page, clock, monkeypatch):
+    real, fails = mod._add, {"n": 0}
+
+    def flaky(page_, name, said):
+        if name == "Spanish La Liga" and fails["n"] < fails.get("limit", 1):
+            fails["n"] += 1
+            raise RuntimeError("the page moved under the pointer - not clicked")
+        return real(page_, name, said)
+    monkeypatch.setattr(mod, "_add", flaky)
+    with pytest.raises(RuntimeError):
+        _run(page)
+    assert mod._STATE[id(page)]["refresh"]["to_add"][0] == "Spanish La Liga"      # still queued
+    clock.tick(60)
+    rows = _run(page)
+    assert "Getafe" in {r["home"] for r in rows}                     # added on the next call
+    _due(clock)
+    fails.update(n=0, limit=2)
+    with pytest.raises(RuntimeError):
+        _run(page)
+    clock.tick(60)
+    rows = _run(page)
+    assert "adding Spanish La Liga failed twice (RuntimeError): left out this time" in rows.said
+    assert "Getafe" not in {r["home"] for r in rows} and "Lecce" in {r["home"] for r in rows}
 
 
 def test_a_coupon_left_empty_rests_and_backs_off(page, clock):
@@ -793,9 +855,8 @@ def test_a_coupon_left_empty_rests_and_backs_off(page, clock):
     with pytest.raises(Rest) as e:
         _run(page)
     assert e.value.until == clock.t + mod.EMPTY_REST_S
-    assert "no games on the coupon after adding English Premier League, Spanish La Liga, Italian Serie A " \
-           "(1 time running; adding Italian Serie A (1/1) did not raise the game count (0 before, 0 after))" \
-           == e.value.why
+    assert e.value.why.startswith("no games on the coupon after adding English Premier League, Spanish La Liga, "
+                                  "Italian Serie A (1 time running")
     assert id(page) not in mod._STATE
     clock.tick(mod.EMPTY_REST_S)
     _new_page(page)
@@ -807,17 +868,17 @@ def test_a_coupon_left_empty_rests_and_backs_off(page, clock):
 
 
 def test_a_clear_that_asks_first_is_dismissed_and_nothing_is_added_on_top(page, clock):
-    clock.t = datetime(2026, 12, 1, 10, 0, tzinfo=LONDON).timestamp()
     _run(page)
     _knobs(page, confirm_clear=True)
-    clock.tick(mod.GAMES_MAX_AGE_S + 60)
+    _due(clock)
     added = len(page.evaluate("ADDED"))
     rows = _run(page)
-    assert '"Clear Games" did not clear the games (7 still listed): nothing added on top of them' in rows.said
-    assert len(page.evaluate("ADDED")) == added
+    assert '"Clear Games" did not clear the games (7 still listed): nothing added on top of them, ' \
+           'nothing refreshed' in rows.said
+    assert len(page.evaluate("ADDED")) == added and "fairs from 21:18, 60 min old" in rows.said
 
 
-def test_the_call_keeps_to_its_budget_and_carries_the_rest(page, monkeypatch):
+def test_the_call_keeps_to_its_budget_and_carries_the_rest(page, clock, monkeypatch):
     monkeypatch.setattr(mod, "CALL_BUDGET_S", 6.0)       # room for one competition, each taking 2 s more
     monkeypatch.setattr(mod, "ADD_NEEDS_S", 4.5)
     add = mod._add
@@ -825,14 +886,15 @@ def test_the_call_keeps_to_its_budget_and_carries_the_rest(page, monkeypatch):
     started = time.time()
     rows = _run(page)
     assert time.time() - started < mod.CALL_BUDGET_S + mod.ADD_WAIT_S + 3
-    assert page.evaluate("ADDED") == ["English Premier League"]
-    assert mod._STATE[id(page)]["to_add"] == ["Spanish La Liga", "Italian Serie A"]
-    assert rows == []                                       # no press yet: not fresh
-    for _ in range(4):
-        if not mod._STATE[id(page)].get("to_add"):
+    assert page.evaluate("ADDED") == ["English Premier League"] and rows == []
+    for _ in range(10):
+        clock.tick(30)
+        rows = _run(page)
+        if rows:
             break
-        _run(page)
-    assert page.evaluate("ADDED") == ["English Premier League", "Spanish La Liga", "Italian Serie A"]
+    assert len(rows) == 80
+    assert page.evaluate("ADDED") == ["English Premier League", "English Premier League", "Spanish La Liga",
+                                      "Italian Serie A"]
 
 
 def test_no_game_in_the_window_rests_and_drops_the_page_state(page, fast):
@@ -842,16 +904,6 @@ def test_no_game_in_the_window_rests_and_drops_the_page_state(page, fast):
         _run(page)
     assert "no game on the coupon within 12 hours" in e.value.why
     assert id(page) not in mod._STATE
-
-
-def test_every_game_hidden_keeps_the_page_open_and_presses_on(page, clock):
-    _knobs(page, games={"English Premier League": [["Leeds", "Wolves", "15:00 Sat", True]],
-                        "Spanish La Liga": [["Betis", "Girona", "15:00 Sun", True]], "Italian Serie A": []})
-    for _ in range(60):
-        rows = _run(page)
-        clock.tick(60)
-    assert rows == [] and "every game on the coupon is hidden (no odds): 2" in rows.said
-    assert page.evaluate("UPDATES") == 2
 
 
 def test_a_logged_out_page_is_said(page, monkeypatch):
@@ -866,6 +918,72 @@ def test_a_page_that_is_not_the_coupon_tool_is_said(page, monkeypatch):
     page.set_content("<h1>How it works</h1>")
     with pytest.raises(mod.CouponNotReady, match="not the Betbuilder Coupon page"):
         _run(page)
+
+
+def test_a_page_failing_half_an_hour_is_let_go_for_a_stale_reload_once_in_that_long(page, clock, monkeypatch):
+    monkeypatch.setattr(mod, "DRAW_WAIT_S", 0.0)
+    page.set_content("<h1>How it works</h1>")
+    marked = []
+    for _ in range(40):
+        cap = _Capture()
+        with pytest.raises(mod.CouponNotReady):
+            _run(page, cap)
+        marked.append(cap.last_activity > 0)
+        clock.tick(60)
+    assert marked[:30] == [True] * 30 and marked[30:] == [False] * 10
+    _new_page(page)                                     # the runner's stale reload: a new page
+    page.set_content("<h1>How it works</h1>")
+    for _ in range(30):                                 # its own half hour before it is let go again
+        cap = _Capture()
+        with pytest.raises(mod.CouponNotReady):
+            _run(page, cap)
+        assert cap.last_activity > 0
+        clock.tick(60)
+    # A call that works again marks it and clears the count.
+    page.set_content(FAKE)
+    cap = _Capture()
+    _run(page, cap)
+    assert cap.last_activity > 0 and "fail_since" not in mod._STATE[id(page)]
+
+
+def test_a_second_page_running_the_parser_refuses_and_does_nothing(page, clock):
+    _run(page)
+    other = page.context.browser.new_page()
+    other.set_content(FAKE)
+    with pytest.raises(mod.CouponNotReady, match="another page is already running bb_saves_coupon"):
+        _run(other)
+    assert other.evaluate("CLICKS") == [] and other.evaluate("ACTIONS") == []
+    clock.tick(60)
+    assert len(_run(page)) == 80                       # the first carries on
+    other.close()
+
+
+def test_a_job_file_of_the_wrong_types_or_a_future_clock_blocks_nothing(page, clock):
+    path = mod._job_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"pressed_at": null, "refresh_at": "x", "press_failed": "yes", "empty": -1, '
+                    f'"coupon_at": {clock.t + 86400}}}')
+    rows = _run(page)
+    assert len(rows) == 80
+    import json
+    saved = json.loads(path.read_text())
+    assert saved["pressed_at"] == clock.t and saved["refresh_at"] == clock.t and saved["press_failed"] is False
+    assert all(isinstance(v, (int, float, bool)) for v in saved.values())
+    path.write_text(json.dumps({"pressed_at": clock.t + 86400}))      # a clock in the future
+    mod._JOB.clear()
+    _new_page(page)
+    clock.tick(mod.ADD_RETRY_S)
+    assert len(_run(page)) == 80
+
+
+def test_every_game_hidden_keeps_the_page_open_and_refreshes_hourly(page, clock):
+    _knobs(page, games={"English Premier League": [["Leeds", "Wolves", "15:00 Sat", True]],
+                        "Spanish La Liga": [["Betis", "Girona", "15:00 Sun", True]], "Italian Serie A": []})
+    for _ in range(60):
+        rows = _run(page)
+        clock.tick(60)
+    assert rows == [] and "every game on the coupon is hidden (no odds): 2" in rows.said
+    assert page.evaluate("UPDATES") == 1
 
 
 # --- the worst an hour can cost, path by path --------------------------------------
@@ -888,7 +1006,9 @@ def _hour(page, clock, after_first=True):
 
 
 def test_worst_hour_steady_state(page, clock):
-    assert _hour(page, clock) <= 2
+    assert _hour(page, clock) == 0                          # the first hour after a refresh
+    clock.tick(60)
+    assert _hour(page, clock, after_first=False) <= 11      # the next, with its refresh
 
 
 def test_worst_hour_a_press_that_never_turns_green(page, clock):
@@ -899,8 +1019,8 @@ def test_worst_hour_a_press_that_never_turns_green(page, clock):
 def test_worst_hour_a_clear_that_never_clears(page, clock):
     _run(page)
     _knobs(page, confirm_clear=True)
-    clock.tick(mod.GAMES_MAX_AGE_S + 60)
-    assert _hour(page, clock, after_first=False) <= 6 + 2
+    _due(clock)
+    assert _hour(page, clock, after_first=False) <= 12
 
 
 def test_worst_hour_a_coupon_that_does_not_take(page, clock):
@@ -908,17 +1028,24 @@ def test_worst_hour_a_coupon_that_does_not_take(page, clock):
     assert _hour(page, clock, after_first=False) <= 6
 
 
-@pytest.mark.parametrize("knobs", [{"coupons": ["Create New", "GG No Draw"]}])
-def test_worst_hour_the_coupon_missing(page, clock, knobs):
-    _start(page, **knobs)
+def test_worst_hour_the_coupon_missing(page, clock):
+    _start(page, coupons=["Create New", "GG No Draw"])
     assert _hour(page, clock, after_first=False) == 0
 
 
 def test_worst_hour_add_game_adding_nothing(page, clock):
-    """Called on through its rest (as a `wake` would): one refresh, then
+    """Called on through its rest (as a `wake` would): one bootstrap, then
     none until the rest's length has passed."""
     page.evaluate("add = () => {}")
     assert _hour(page, clock, after_first=False) <= 1 + 9
+
+
+def test_worst_hour_every_game_hidden(page, clock):
+    _knobs(page, games={"English Premier League": [["Leeds", "Wolves", "15:00 Sat", True]],
+                        "Spanish La Liga": [], "Italian Serie A": []})
+    _run(page)
+    clock.tick(60)
+    assert _hour(page, clock, after_first=False) <= 11
 
 
 def test_nothing_that_writes_is_pressed_on_any_path(page, clock):
@@ -926,7 +1053,7 @@ def test_nothing_that_writes_is_pressed_on_any_path(page, clock):
     Save, Remove, Send to tracker, a row's x, Add or the preset toggles."""
     _start(page, start=1)
     _run(page)
-    clock.tick(mod.GAMES_MAX_AGE_S + 60)
+    _due(clock)
     _run(page)
     page.locator("#coupon").select_option(index=2)
     clock.tick(mod.COUPON_RETRY_S)

@@ -86,15 +86,17 @@ prices are `scraper_prices` files that the Hub posts to Render.
   `Home 3 Saves` ... `Home 10 Saves` and that coupon, made by hand; it
   never writes to the account (it presses only "Clear Games", "Add Game(s)"
   and "Update Data", through its `_press`, and says a missing coupon, never
-  makes one). Its first aim is the load on Bookie Bashing: most calls only
-  read the drawn table, "Update Data" every `bb.coupon_update_every_s`
-  (1800 s), about 2 actions an hour in steady state plus a rebuild of about
-  12 for each fresh page (a reload loses the coupon and games; the parser
-  marks the page active on every call so it is never reloaded as stale).
-  Its rows are handed over only while the fairs are fresh (the data dot
-  seen green after its own press, at most twice the setting old, under
-  Render's 2-hour limit). Its per-job clocks live in
-  `data/bb_saves_coupon.json`. `bb_saves` stays as the fallback until it
+  makes one). Its first aim is the load on Bookie Bashing: between refreshes
+  a call only reads the drawn table. A refresh (every
+  `bb.coupon_update_every_s`, 3600 s; a new day; a fresh page) is "Update
+  Data", the data dot seen not green then green, "Clear Games" and every
+  competition added again: 11 actions, and only then are the fairs fresh,
+  from the press. Rows go only while the fairs are under 6600 s old, each
+  carrying `fresh_at`, which Render's saves ingest ages the fair from. A
+  reload loses the coupon and games; the page is marked active on calls that
+  work (and on failing ones for 30 minutes, then let go for one stale
+  reload). Per-job clocks live in `data/bb_saves_coupon.json`; a second page
+  running the parser is refused. `bb_saves` stays as the fallback until it
   has run live; the switch is a `targets` edit that also clears the job's
   `every_min`, after the `bb-coupon-look` job is removed (`README.md`).
   `dom.py`

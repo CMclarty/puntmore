@@ -216,9 +216,9 @@ SETTINGS: tuple[Setting, ...] = (
          "Extra data pulls in a row when BB xSaves is not listed"),
         ("bb.settle_s", "float", 0.25, 0.05, 1.0, "s",
          "The Total Odds field counts as settled when it reads the same twice this far apart"),
-        ("bb.coupon_update_every_s", "int", 1800, 300, 3300, "s",
-         "The Betbuilder Coupon's Update Data (a data pull from Bookie Bashing) is pressed this often; "
-         "its fairs are handed over until twice this old, kept under Render's 2-hour limit"),
+        ("bb.coupon_update_every_s", "int", 3600, 600, 5400, "s",
+         "The Betbuilder Coupon's fairs are refreshed this often (Update Data, then the games cleared "
+         "and added again: about 11 actions); they stop being handed over at 110 minutes old"),
     ),
     # When the Scraper says it is not working (standing.py; the stall: __main__.watchdog). One
     # alert when a problem has stood this long, one when it clears.

@@ -37,26 +37,29 @@ the eight presets `Home 3 Saves` ... `Home 10 Saves` and the saved coupon
 `Keeper saves` holding them (made by hand; the parser never makes or saves
 anything there, and presses nothing but "Clear Games", "Add Game(s)" and
 "Update Data"). Its first aim is little load on Bookie Bashing (Callum:
-"technically the prime target is reducing scraping load on BB"): most calls
-only read the table already drawn. It chooses the coupon only when another
-shows, adds its competitions' games (English Premier League, Spanish La
-Liga, Italian Serie A; each competition chosen, Select Date/Game set to "all
-(N)", "Add Game(s)") only when there are none, they are over 6 hours old or
-from an earlier day, and presses "Update Data" every
-`bb.coupon_update_every_s` (1800 s by default, 3300 at most). It hands rows
-over only while the fairs are fresh: the data dot in the tool's bar seen
-green after its own press, and at most twice the setting old (6600 s at
-most, under Render's 2-hour limit); otherwise it says "fairs not refreshed
-since HH:MM". A reload loses the coupon and its games (seen 1 Dec 2026), so
-each fresh page costs the load and a rebuild of about 12 actions (the
-coupon, 3 x 3 for the games, one press); the parser marks the page active
-on every call so it is never reloaded as stale, and fresh pages come only
-from the recycle (`recycle.hours`) and restarts. Steady state is about 2
-actions an hour, plus the rebuilds; its docstring gives the worst case an
-hour on each failure path, each held by a per-job clock kept in
-`data/bb_saves_coupon.json` across reloads and restarts. `bb_saves` stays as
-the fallback until the coupon reader has run live. The switch, after the
-live check of what its docstring lists as not yet seen:
+"technically the prime target is reducing scraping load on BB"): between
+refreshes a call only reads the table already drawn. A refresh, every
+`bb.coupon_update_every_s` (3600 s by default), on a new London day, or on a
+fresh page: "Update Data" pressed; the data dot in the tool's bar seen not
+green and then green (a dot that stays green is no proof); "Clear Games";
+each competition (English Premier League, Spanish La Liga, Italian Serie A)
+chosen, Select Date/Game set to "all (N)", "Add Game(s)"; the table drawn.
+Only then are the fairs fresh, from the press: 11 actions. (Nothing seen yet
+shows that "Update Data" alone re-prices the table; a live check could cut
+the refresh to the press.) A fresh page (a reload loses the coupon and its
+games, seen 1 Dec 2026) first chooses the coupon and adds one competition,
+for the "Update Data" button. Rows are handed over only while the fairs are
+under 6600 s old, each with `fresh_at` (the press), and Render's
+`/api/paddy/saves-fair` ages the fair from that, not from each minute's
+re-send, so none is priced more than 2 hours after the refresh that made it.
+The page is marked active on every call that works, and on failing calls for
+their first 30 minutes, then let go for one stale reload. Steady state is
+about 11 actions an hour (a fresh page about 15); its docstring gives the
+worst hour on each failure path, each held by a per-job clock kept in
+`data/bb_saves_coupon.json` across reloads and restarts. A second job (or tab)
+running the parser is refused. `bb_saves` stays as the fallback until the
+coupon reader has run live. The switch, after the live check of what its
+docstring lists as not yet seen:
 
 ```sh
 python -m scraper targets remove bb-coupon-look      # two tabs on one coupon would undo each other

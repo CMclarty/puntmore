@@ -1,9 +1,13 @@
 """POST /api/paddy/saves-fair — fair goalkeeper-saves prices read off Bookie
-Bashing by the Scraper service (scraper/, target parser `bb_saves`), which
-writes them as price drop files; Scraper control on the Hub posts them here.
-One row is one goalkeeper's "N or more saves" (`side` home | away, `line`
-N - 0.5, 1 Dec 2026); a row with no side is the old match total, kept nowhere
-and named in `rejected`.
+Bashing by the Scraper service (scraper/: the parser `bb_saves_coupon`, off
+the Betbuilder Coupon, or `bb_saves`, off the bet builder, the fallback),
+which writes them as price drop files; Scraper control on the Hub posts them
+here unchanged. One row is one goalkeeper's "N or more saves" (`side` home |
+away, `line` N - 0.5, 1 Dec 2026); a row with no side is the old match total,
+kept nowhere and named in `rejected`. A row may carry `fresh_at` (ISO 8601,
+UTC if no offset): when the fair was made. The fair is then aged from it,
+not from the post (cards/saves.py, FRESHNESS); one that cannot be read is
+named in `rejected`. Without it a fair is aged from its post, as before.
 
 POST /api/paddy/most-prices — Paddy Power's own prices off the Paddy page,
 from the Paddy sweep's parser: "most corners / most cards" three-ways and, in
@@ -42,6 +46,7 @@ class FairSavesIn(BaseModel):
     # fails the whole post (the Scraper sends nothing past 1000, MAX_FAIR).
     over: float | None = Field(default=None, gt=1, le=1000)
     under: float | None = Field(default=None, gt=1, le=1000)
+    fresh_at: str | None = Field(default=None, max_length=40)    # when the fair was made; ISO 8601
 
 
 # Rows per post, either route: 72 hours of games at two keepers and about
@@ -72,6 +77,7 @@ def post_saves_fair(batch: SavesBatchIn):
     for p in batch.prices:
         when = _parse_time(p.kickoff)
         pair = complete(p.over, p.under)
+        made = _parse_time(p.fresh_at) if p.fresh_at is not None else None
         if p.side is None:
             rejected.append({"match": f"{p.home} v {p.away}", "line": p.line,
                              "reason": "match total: no longer used"})
@@ -79,11 +85,14 @@ def post_saves_fair(batch: SavesBatchIn):
             rejected.append({"match": f"{p.home} v {p.away}", "line": p.line, "reason": problem})
         elif when is None:
             rejected.append({"match": f"{p.home} v {p.away}", "reason": "kickoff unreadable"})
+        elif p.fresh_at is not None and made is None:
+            rejected.append({"match": f"{p.home} v {p.away}", "line": p.line, "reason": "fresh_at unreadable"})
         elif pair is None:
             rejected.append({"match": f"{p.home} v {p.away}", "line": p.line,
                              "reason": "no fair price, or over/under not a fair pair"})
         else:
-            kept.append(FairSaves(p.home, p.away, when, p.side, p.line, *pair, team=p.team or ""))
+            kept.append(FairSaves(p.home, p.away, when, p.side, p.line, *pair, team=p.team or "",
+                                  made=made))
     store(kept)
     return {"stored": len(kept), "rejected": rejected}
 

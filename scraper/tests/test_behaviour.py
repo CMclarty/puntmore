@@ -60,7 +60,7 @@ OLD = {
     # new with the Betbuilder Coupon reader (1 Dec 2026, Callum: "technically the prime
     # target is reducing scraping load on BB", "the fair odds very rarely change, it's the
     # paddy odds that get cut and change"); no constant before
-    "bb.coupon_update_every_s": 1800,
+    "bb.coupon_update_every_s": 3600,
     # new with the Scraper's own alerts (12 Nov 2026, Callum); no constant before
     "alerts.stuck_s": 180, "alerts.failing_min": 15, "alerts.no_rows_min": 60,
 }

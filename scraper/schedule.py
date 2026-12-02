@@ -92,7 +92,9 @@ def page_due(t, tab, now, every_min=None) -> bool:
     every = t.every_min if every_min is None else every_min
     if every and tab.due_at is None:
         tab.due_at = reload_at(tab.last_load, every)
-    due = every and now >= tab.due_at
+    # A due_at set by other means (a sign-in's own reload, runner._login) is
+    # honoured with or without an every_min.
+    due = tab.due_at is not None and now >= tab.due_at
     return bool(due or stale(t, tab, now) or tab.worn(now))
 
 
