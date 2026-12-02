@@ -121,9 +121,13 @@ class Settings:
     placer_flat_stake: float = float(os.environ.get("PUNTMORE_PLACER_FLAT_STAKE", "10.0"))
     # Live dogs fair prices (dogslive/): its own service, `puntmore dogslive` (unit
     # puntmore-dogslive.service), which works the fair prices on the Hub and posts them to Render
-    # about once a second on the same Render settings (the key's `ingest` grant). Off unless set;
-    # slice 1 posts dummy prices only.
+    # about once a second on the same Render settings (the key's `ingest` grant). Off unless set.
     dogslive: bool = _env_bool("PUNTMORE_DOGSLIVE", False)
+    # Where its prices come from: "dummy" (the default, invented prices) or "betfair", the Betfair
+    # reader's hand-off file (dogsreader/, its own service; dogslive/betfair.py reads the file).
+    dogslive_source: str = os.environ.get("PUNTMORE_DOGSLIVE_SOURCE", "dummy").strip().lower() or "dummy"
+    dogsreader_file: Path = Path(os.environ.get("PUNTMORE_DOGSREADER_FILE", "").strip()
+                                 or ROOT.parent / "dogsreader" / "data" / "live.json")
     # PUNTMORE_ESCALATE_TO_LOCAL_AI is the old name, still read when the new one is unset.
     escalate_to_hubai: bool = _env_bool_first("PUNTMORE_ESCALATE_TO_HUBAI", "PUNTMORE_ESCALATE_TO_LOCAL_AI",
                                               default=True)

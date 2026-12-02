@@ -78,8 +78,11 @@ One program on Callum's box, in five parts:
 Beside them, the **live dogs service** (`puntmore dogslive`, 1 Dec 2026): its own service, apart
 from the Scraper, that works live greyhound fair prices (odd v even, inside v outside) on the Hub
 for the next race to go off and posts them, with the day's upcoming races, to Render about once
-a second for the Live dogs page on `me`. Dummy prices for
-now; off until `PUNTMORE_DOGSLIVE=1`.
+a second for the Live dogs page on `me`; off until `PUNTMORE_DOGSLIVE=1`. Its prices are the
+dummy's by default, or, with `PUNTMORE_DOGSLIVE_SOURCE=betfair`, the **Betfair reader**'s
+(`dogsreader/`, 2 Dec 2026): a service of its own, apart from the Scraper and from `hub/`, one
+signed-in Chrome on the Scraper's screen reading Betfair's greyhound card and one race page, the
+race in focus, once a second; off until `PUNTMORE_DOGSREADER=1` (`dogsreader/AGENTS.md`).
 
 ## What runs where
 
@@ -88,6 +91,7 @@ now; off until `PUNTMORE_DOGSLIVE=1`.
 | `render/api/` + `render/frontend/` | Render, one Docker web service | `render.yaml`; `render/api/Dockerfile` builds the frontend into the API image | a push to `main` that changes `render/` or `render.yaml` |
 | `scraper/` | Hub: the Scraper service, user service `puntmore-scraper` on its own virtual screen, `puntmore-screen` (Docker is the fallback for a box with no screen) | `scraper/deploy/native/`; fallback `.github/workflows/scraper-image.yml` | `puntmore-update.timer`, every 10 min |
 | `hub/` | Hub: the daemon, the Console, HubAI's CLI, the placement engine, the live dogs service; systemd user services | `hub/deploy/systemd/` on the box's checkout | `puntmore-update.timer`, every 10 min |
+| `dogsreader/` | Hub: the Betfair reader for live dogs, user service `puntmore-dogsreader` on the Scraper's screen | `dogsreader/deploy/` on the box's checkout | `puntmore-update.timer`, restarted only when `dogsreader/` (or a Scraper module it imports) changes |
 | `clients/python/` | any machine client of the API | from the repo | on demand |
 | `local/` | one-off scripts on the Hub | by hand | — |
 
@@ -100,6 +104,7 @@ request, let the path-scoped workflows run.
 cd render/api && .venv/bin/python -m pytest tests/ -q                 # Render's API
 cd render/frontend && npm run lint && npm test && npm run build       # Render's frontend
 cd hub && ~/.venvs/puntmore/bin/python -m pytest -q                   # the Hub
+PYTHONPATH=hub:. ~/.venvs/puntmore/bin/python -m pytest dogsreader/tests -q   # the Betfair reader (no browser)
 PYTHONPATH=. ~/.venvs/puntmore/bin/python -m pytest scraper/tests -q  # the Scraper (needs Chrome)
 ```
 

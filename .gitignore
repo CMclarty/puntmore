@@ -32,3 +32,6 @@ hub/sub_clients.yaml
 *.sqlite
 *.sqlite3
 *.egg-info/
+
+# The Betfair reader's own data and Chrome profile (dogsreader/AGENTS.md)
+dogsreader/data/

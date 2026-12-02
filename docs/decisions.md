@@ -175,7 +175,9 @@ names and no other; older names appear only in `docs/retired.md`.
 - **Pricing and the boards live on Render; sizing, placing and the only book
   live in the Bet Placer; every page load lives in the Scraper service**
   (`scraper/`). Render never loads a bookmaker page and never places a bet.
-  (5 Nov 2026, Callum; sizing moved to the Bet Placer 6 Nov 2026)
+  (5 Nov 2026, Callum; sizing moved to the Bet Placer 6 Nov 2026) The one exception is the live
+  dogs Betfair reader, `dogsreader/` (Callum, 1 Dec 2026: "It's a different use case"; below,
+  2 Dec 2026).
 - **Finder is judged on the Hub by HubAI** (`docs/finder-spec.md`). A tip
   (email, page, WhatsApp) has no fair line of ours: HubAI judges it from the
   tip's own price and fair price, advises a stake or asks Callum, and posts the
@@ -225,7 +227,8 @@ names and no other; older names appear only in `docs/retired.md`.
   must be signed in (Callum told us this, 1 Dec 2026). The sums are done on the
   Hub; Render only relays the result, keeps the newest in memory, stores
   nothing and never loads Betfair. How the reader sits with "every page load
-  lives in the Scraper service" is settled when the reader is designed; slice 1
+  lives in the Scraper service" is settled when the reader is designed (it is the one
+  exception: "Live dogs reads Betfair through a reader of its own", 2 Dec 2026); slice 1
   loads no page. The builder's calls, not Callum's: the page reads a
   Server-Sent Events stream and polls JSON every 2 s while it fails; the Hub
   posts on the `ingest` grant its key already holds, because a new key grant
@@ -260,6 +263,42 @@ names and no other; older names appear only in `docs/retired.md`.
   three invented tracks of eight races, 4 minutes apart, with the next day's
   card added once fewer than six races are left.
   (`hub/puntmore_hub/dogslive/source.py`, `docs/dataflow.md`)
+- **Live dogs reads Betfair through a reader of its own** (2 Dec 2026). Callum's words, all of
+  1 Dec 2026: the reader is separate from the Scraper, "It's a different use case"; the Exchange
+  API is not the route (Betfair restricts API usage), so it reads the signed-in web page; Betfair
+  shows old odds to a visitor who is not signed in, so a signed-out price is never shown as live;
+  "it CAN look at the upcoming races, but it should only pull live prices for the race in focus
+  at that time"; the login: "it's a dummy account", kept in an env file on the Hub, never in git.
+  So the Betfair reader is the one page loader outside the Scraper service: `dogsreader/`, its
+  own systemd user service `puntmore-dogsreader`, off until `PUNTMORE_DOGSREADER=1` in
+  `dogsreader/.env`; `hub/` still loads no page. Its Chrome is started as the Scraper's is
+  (`scraper.browser.launch_options`), with its own profile and data dir, on the Scraper's
+  virtual screen; no stealth or fingerprint tooling, proxies, overrides or solvers. It keeps two
+  pages at most, the greyhound card and ONE race page, the race in focus; it clicks nothing but
+  the sign-in's "Log In" and has no code path that clicks a price or types a stake. It signs in
+  with plain fill and click, once per logout, at most 3 in 6 hours, never a two-factor code; a
+  challenge, a failed sign-in or the limit stops it until `python -m dogsreader resume`. It hands
+  the Hub's live dogs service one file a second (`dogsreader/handoff.py`), read by
+  `hub/puntmore_hub/dogslive/betfair.py` when `PUNTMORE_DOGSLIVE_SOURCE=betfair` (the dummy stays
+  the default); a file over 3 s old, signed out, not live or about another race gives no price,
+  so the page shows the prices as old or waiting. The price fed to the sums is Callum's rule
+  (his skill `trap-group-fair-odds`, already `sums.py`): each trap's best back and best lay as
+  the page shows them, the chance the average of 1/back and 1/lay, 1/back with no lay; a trap
+  not in the market is left out. Its parsers come from real pages saved signed out on 1 Dec 2026;
+  what was not seen there (a signed-in page, a suspended or in-play race, a non-runner, how the
+  page updates) is listed in `dogsreader/pages.py` and read as "unreadable, say so" until a live
+  run shows it. The builder's calls, not Callum's: a new top-level package and unit rather than
+  a part of `hub/` or the Scraper; one file a second as the hand-off; the race in focus moves at
+  its scheduled off, to the second, not at the page's own suspended or in-play mark (unseen, and
+  the Hub and the page move then too); the card reloaded every 15 minutes and on a new London
+  day, its DOM read every 30 s; at most 40 loads an hour and 5 s between loads; the 3 s age
+  limit; 30 s for a sign-in to take; only race statuses seen (none, PARADING, APPROACHING) are
+  read, any other is unreadable; signed in means the page's header drawn with none of the
+  signed-out marks seen on 1 Dec; a `removed-runner` row (the page's own template class) is a
+  non-runner, left out; the cookie banner is left alone; the login read from `dogsreader/.env`
+  into the reader alone, never its environment; the Hub updater restarts the reader only when a
+  pull changes `dogsreader/` or the Scraper modules it imports (a restart reloads its pages and
+  may cost a sign-in). (`dogsreader/AGENTS.md`, `docs/dataflow.md`)
 
 ## Scraping conduct
 

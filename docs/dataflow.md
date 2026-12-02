@@ -60,17 +60,31 @@ polled every 2 s while the stream fails) → the page on `me` shows the race in 
 read-only list of the upcoming races, greyed and marked old when nothing has arrived for 5 s, the
 prices are over 5 s old or the connection is down. The page works the focus out by Render's clock
 too: once the race in focus goes off, the next is shown as waiting until its state arrives.
-The only price source so far is the dummy (`source: "dummy"`; a day of three invented tracks,
-Dummy Park, Pretend Lane and Madeup Meadows, eight races each): invented prices, no page loaded,
-labelled "Dummy prices" on the page. The record is the whole state, the race carrying the
-source's own race id; it has no status words, and nothing is stored on either box. Render never
-loads Betfair.
+The price source is `PUNTMORE_DOGSLIVE_SOURCE`. The default is the dummy (`source: "dummy"`; a
+day of three invented tracks, Dummy Park, Pretend Lane and Madeup Meadows, eight races each):
+invented prices, no page loaded, labelled "Dummy prices" on the page. With `betfair` (2 Dec 2026)
+it is the Betfair reader (`dogsreader/`, unit `puntmore-dogsreader`, its own service, off until
+`PUNTMORE_DOGSREADER=1`): one signed-in Chrome on the Scraper's screen with its own profile →
+the greyhound page's schedule (loaded every 15 min, its DOM read every 30 s: today's races, track,
+off and Betfair market id) and ONE race page, the race in focus (the same rule: the next to go
+off, moving at its scheduled off), its DOM read once a second (no request) → each trap's best back
+and best lay, only when signed in and with nothing unseen on the page → `dogsreader/data/live.json`,
+written atomically once a second (the card, the race in focus, `live`, `why`, the traps, the read
+time, `signed_in`; `dogsreader/handoff.py`) → the Hub's source (`dogslive/betfair.py`, stdlib)
+gives the service a snapshot only from a file under 3 s old, signed in, live, about the Hub's own
+race in focus; anything less gives none, nothing is posted, and the page shows the prices as old
+(then waiting once the focus moves). Its posts carry `source: "betfair"`, so the "Dummy prices"
+label is off. The record is the whole state, the race carrying the source's own race id (the
+Betfair market id, `1.266268675`); it has no status words, and nothing is stored on either box
+but the reader's hand-off and status files. Render never loads Betfair.
 
 Where to look when the page says old: the unit (`systemctl --user status puntmore-dogslive`,
 `journalctl --user -u puntmore-dogslive`: a post Render refused, with Render's `detail`, or
 could not reach is logged the first time, whenever the answer changes, and every 60th after),
-then `GET /api/dogs-live/state` on Render
-(`received_at` and `priced_at`).
+then, with the Betfair source, the reader (`python -m dogsreader status`: signed in or not, the
+race in focus, the age of the last read and why it is not reading; `journalctl --user -u
+puntmore-dogsreader`; a stop, after a challenge or a failed sign-in, waits for `python -m
+dogsreader resume`), then `GET /api/dogs-live/state` on Render (`received_at` and `priced_at`).
 
 ## The four rules
 

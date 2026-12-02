@@ -42,7 +42,7 @@ puntmore_hub/
   escalation.py    hands failures to HubAI with a self-contained brief; records the outcome
   alerts.py        Discord/log alerts with de-dup; daily heartbeat
   update.py        self-update: fast-forward to origin/main, reinstall, restart (`puntmore update`)
-  dogslive/        the live dogs service (`puntmore dogslive`): sums.py (Callum's trap-group sums), source.py (the price source; the dummy), service.py (posts to Render)
+  dogslive/        the live dogs service (`puntmore dogslive`): sums.py (Callum's trap-group sums), source.py (the price source; the dummy), betfair.py (the Betfair reader's hand-off file), service.py (posts to Render)
   cli.py           `puntmore ...`
   web/             the Console (`puntmore web`): one page, every part's state, the kill switch
 PROTOCOL.md        the Scraper's drop files; schemas/ holds their JSON Schema and three examples
@@ -176,7 +176,7 @@ Settings (`.env`): `PUNTMORE_WEB_BIND`, `PUNTMORE_WEB_TOKEN`, `PUNTMORE_SCRAPER_
 What the states mean: **down** is a source that is there and says it is broken (stale or missing Scraper heartbeat, a failed unit, Render not ready or unreachable); **warn** needs a look (a blocked or unhealthy source, open escalations, kill switch on, failed bets, no inbox pass for 5 min, no tip for a day); **off** is not configured or not running and allowed not to be (Render's URL not set, llama-server not answering); **unknown** is when the console cannot tell (no Scraper data dir, no systemctl, no hub database yet). Reads never create the hub database.
 
 ## Live dogs fair prices
-Its own service (`puntmore dogslive`, `puntmore_hub/dogslive/`), not the daemon and not the Scraper: once a second it reads the day's card from its price source and the win market of one race, the race in focus (always the next to go off), works the four fair prices (Inside, Outside, Odds, Evens) on the Hub and posts them to Render's `POST /api/dogs-live/state` on `PUNTMORE_RENDER_API_KEY` (its `ingest` grant) when anything changed, and the same state every 3 s; while posts keep failing it backs off (1, 2, 5, then 10 s) until one goes through. The fair prices are decimal only. The only source so far is the dummy: an invented day of three tracks (Dummy Park, Pretend Lane, Madeup Meadows) of eight races each, invented prices, no page loaded. Off unless `PUNTMORE_DOGSLIVE=1` in `.env`; switched off, or with Render not configured, it logs why and exits 0.
+Its own service (`puntmore dogslive`, `puntmore_hub/dogslive/`), not the daemon and not the Scraper: once a second it reads the day's card from its price source and the win market of one race, the race in focus (always the next to go off), works the four fair prices (Inside, Outside, Odds, Evens) on the Hub and posts them to Render's `POST /api/dogs-live/state` on `PUNTMORE_RENDER_API_KEY` (its `ingest` grant) when anything changed, and the same state every 3 s; while posts keep failing it backs off (1, 2, 5, then 10 s) until one goes through. The fair prices are decimal only. Its source is `PUNTMORE_DOGSLIVE_SOURCE`: the dummy by default (an invented day of three tracks, Dummy Park, Pretend Lane, Madeup Meadows, of eight races each, invented prices, no page loaded), or `betfair`, the Betfair reader's hand-off file (`dogslive/betfair.py`; the reader is `dogsreader/`, its own service, signed in, `dogsreader/AGENTS.md`): a price only from a file under 3 s old, signed in and live for the Hub's race in focus, else nothing is posted. Off unless `PUNTMORE_DOGSLIVE=1` in `.env`; switched off, or with Render not configured, it logs why and exits 0.
 
 ```bash
 cp deploy/systemd/puntmore-dogslive.service ~/.config/systemd/user/ && systemctl --user daemon-reload
@@ -191,7 +191,7 @@ A change merged to `main` reaches the box within 10 minutes. `puntmore-update.ti
 1. `git fetch origin main`. If `origin/main` is not ahead of HEAD, nothing else happens.
 2. `git pull --ff-only origin main`. Never a merge, never a reset.
 3. `uv pip install -e 'hub[web]' --python ~/.venvs/puntmore/bin/python` (plain `hub` while there is no `web` extra; the venv's own pip if uv is not on PATH).
-4. `systemctl --user restart` each of `puntmore-link`, `puntmore-web`, `puntmore-heartbeat.timer` and `puntmore-dogslive` that exists and is enabled, and the Scraper's `puntmore-scraper` when the pull changed `scraper/` (a restart reopens its pages, out of the sites' budgets; `scraper/requirements.txt` is installed into the venv first when it changed).
+4. `systemctl --user restart` each of `puntmore-link`, `puntmore-web`, `puntmore-heartbeat.timer` and `puntmore-dogslive` that exists and is enabled, the Scraper's `puntmore-scraper` when the pull changed `scraper/`, and the Betfair reader's `puntmore-dogsreader` when it changed `dogsreader/` or a Scraper module the reader imports (a restart reopens its pages, out of the sites' budgets; `scraper/requirements.txt` is installed into the venv first when it changed).
 
 Every run, including "up to date", appends one line to `data/update.log`: time, outcome, branch, the commit moved from and to. A failure is also alerted through `alerts.py` (Discord, de-duplicated per kind for `PUNTMORE_ALERT_DEDUP_HOURS`) and is never retried inside the run.
 

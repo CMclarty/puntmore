@@ -41,6 +41,12 @@ UNITS = ("puntmore-link.service", "puntmore-web.service", "puntmore-heartbeat.ti
 # budgets. (A pending update whose diff is not known restarts it too.)
 SCRAPER_UNIT = "puntmore-scraper.service"
 SCRAPER_DIR = "scraper"
+# The Betfair reader for live dogs (dogsreader/), its own Chrome on the Scraper's screen. Restarted,
+# where it is enabled, only when a pull changes what it runs: its own package, or the Scraper
+# modules it imports. A restart reloads its two Betfair pages and may cost a sign-in (3 in 6 h).
+READER_UNIT = "puntmore-dogsreader.service"
+READER_PATHS = ("dogsreader", "scraper/__init__.py", "scraper/browser.py", "scraper/login.py",
+                "scraper/behaviour.py", "scraper/sites.py")
 IN_FLIGHT = ("received", "placing")        # placement/engine.py: not yet a final status
 STALE_IN_FLIGHT = timedelta(minutes=30)    # a bet stuck this long is a crash, not a placement
 VENV_PYTHON = Path.home() / ".venvs" / "puntmore" / "bin" / "python"
@@ -227,7 +233,7 @@ def _systemctl(*args: str, timeout: float = 60) -> subprocess.CompletedProcess:
     return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=timeout)
 
 
-def enabled_units(units: tuple[str, ...] = UNITS + (SCRAPER_UNIT,)) -> list[str]:
+def enabled_units(units: tuple[str, ...] = UNITS + (SCRAPER_UNIT, READER_UNIT)) -> list[str]:
     """The units that exist and are enabled (``is-enabled`` prints 'enabled' for exactly those)."""
     try:
         return [u for u in units if _systemctl("is-enabled", u).stdout.strip() == "enabled"]
@@ -347,6 +353,13 @@ def _run(cfg: Settings, repo: Path, dry_run: bool, installer, restarter, units, 
         return _fail(cfg, res, exc, dry_run)
     if SCRAPER_UNIT in to_restart and scraper_changes == []:
         to_restart = [u for u in to_restart if u != SCRAPER_UNIT]
+    try:
+        reader_changes = (git(repo, "diff", "--name-only", gs.head, gs.target, "--", *READER_PATHS).split()
+                          if gs.behind else None)
+    except UpdateError as exc:
+        return _fail(cfg, res, exc, dry_run)
+    if READER_UNIT in to_restart and reader_changes == []:
+        to_restart = [u for u in to_restart if u != READER_UNIT]
     scraper_deps = SCRAPER_UNIT in to_restart and (
         scraper_changes is None or f"{SCRAPER_DIR}/requirements.txt" in scraper_changes)
     res.plan = ([f"git pull --ff-only {REMOTE} {BRANCH}  ({gs.head[:12]} -> {gs.target[:12]}, {gs.behind} commit(s))"]
@@ -376,7 +389,7 @@ def _run(cfg: Settings, repo: Path, dry_run: bool, installer, restarter, units, 
             res.to_sha = git(repo, "rev-parse", "HEAD")
             pending_file.write_text(res.to_sha + "\n")
             changed = git(repo, "diff", "--name-only", gs.head, res.to_sha, "--", "hub/deploy/systemd",
-                          f"{SCRAPER_DIR}/deploy/native/{SCRAPER_UNIT}").split()
+                          f"{SCRAPER_DIR}/deploy/native/{SCRAPER_UNIT}", f"dogsreader/deploy/{READER_UNIT}").split()
             if changed:
                 res.detail = ("unit files changed, copy them to ~/.config/systemd/user (the Scraper's: "
                               "run scraper/deploy/native/install.sh): " + " ".join(changed))

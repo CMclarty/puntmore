@@ -18,6 +18,9 @@ the service. The key is never logged.
 
 Off unless `PUNTMORE_DOGSLIVE=1`, and it needs `PUNTMORE_RENDER_HTTP` and
 `PUNTMORE_RENDER_API_KEY`; without them it says so and exits 0, so the unit stays down quietly.
+The source is `PUNTMORE_DOGSLIVE_SOURCE`: the dummy (default) or "betfair", the Betfair reader's
+hand-off file (`betfair.py`). A source that has nothing live for the race in focus gives no
+snapshot, so nothing is posted and the page shows the prices as old, never as live.
 """
 from __future__ import annotations
 
@@ -193,9 +196,18 @@ def run(cfg: Settings, source: PriceSource, *, post: Callable = post_state,
     return done
 
 
-def make_source(cfg: Settings) -> PriceSource:
-    """The price source. The dummy is the only one so far."""
-    return DummySource()
+SOURCES = ("dummy", "betfair")
+
+
+def make_source(cfg: Settings) -> Optional[PriceSource]:
+    """The price source `PUNTMORE_DOGSLIVE_SOURCE` names: "dummy" (the default, invented prices)
+    or "betfair", the Betfair reader's hand-off file (`betfair.py`). None for any other name."""
+    if cfg.dogslive_source == "dummy":
+        return DummySource()
+    if cfg.dogslive_source == "betfair":
+        from .betfair import BetfairFileSource
+        return BetfairFileSource(cfg.dogsreader_file)
+    return None
 
 
 def main(cfg: Settings, source: Optional[PriceSource] = None, passes: Optional[int] = None) -> int:
@@ -208,6 +220,10 @@ def main(cfg: Settings, source: Optional[PriceSource] = None, passes: Optional[i
                     "not set; nothing is posted")
         return 0
     src = source or make_source(cfg)
+    if src is None:
+        log.warning("PUNTMORE_DOGSLIVE_SOURCE=%r is not a price source (%s); nothing is posted",
+                    cfg.dogslive_source, " or ".join(SOURCES))
+        return 0
     log.info("live dogs prices: posting %s prices to %s%s every %.0f s", src.name,
              cfg.render_http.strip().rstrip("/"), PATH, EVERY_S)
     run(cfg, src, passes=passes)
