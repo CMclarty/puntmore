@@ -43,8 +43,16 @@ prices are `scraper_prices` files that the Hub posts to Render.
   up to `matches.watch_tabs` (0..60, default 0: none; 60, the ceiling, lets the
   job's league list, `url` and `listings`, decide) watch pages, opened,
   reloaded, recycled and retired the same way and through the same `_load`
-  and `open_gap_min`, but never clicked or scrolled (`Tab.watch`), so they stay
-  on Paddy's Popular tab, where the saves refresh. Watch pages take the links
+  and `open_gap_min`, but no market tab is clicked (`Tab.watch`; a load
+  settles as every load does, a wheel scroll down and back), so they stay
+  on Paddy's Popular tab, where the saves refresh. A clicked page whose
+  click round finds none of the job's market tabs but `HOME_TAB` (Popular)
+  offered becomes a watch page while there is watch room, its clicked slot
+  going to the next game, and is not promoted back until its page is fresh
+  (`_give_up_clicks`). When the opener has room and opens nothing it says
+  why (`_held`): no game left to open (with how many links have no kick-off
+  read), the guard's reason at once; the open gap or the pacer in the status
+  detail, and in the log only once one has held `OPENER_SAY_S` (600 s). Watch pages take the links
   the clicked pages do not, in the opener's order; a game holds one page; a
   freed clicked slot promotes the next watch page in place (no reload);
   `watch_tabs` changes in place. Status: "match pages: N clicked, M watch";
@@ -312,11 +320,13 @@ prices are `scraper_prices` files that the Hub posts to Render.
   the sweep's Corners and Cards clicks are not known to keep them refreshed,
   so they are sent only while fresh, like every pp_most price, named from
   the arrival event-page the tab keeps (`capture.py`); a watch page
-  (`matches.watch_tabs`, never clicked, so it stays on that tab) gives the
+  (`matches.watch_tabs`, no market tab clicked, so it stays on that tab) gives the
   saves rows alone, and its missing corners and cards rows delete nothing,
   fail nothing and raise no alert; `pp_listing`
   reads the kick-off times off a Paddy listing (written from the 12 Nov 2026
-  dump; the coming week's headers, "Tomorrow" and a bare weekday, from the 19 Nov 2026 dump); `tc_reload` reads Team Casino's reload-offers dashboard (written
+  dump; the coming week's headers, "Tomorrow" and a bare weekday, from the 19 Nov 2026 dump;
+  "Today" from the 1 Dec 2026 dump: until 2 Dec it was not read, and no game was opened on
+  its own day); `tc_reload` reads Team Casino's reload-offers dashboard (written
   from the signed-in page `look` saved on 13 Nov 2026); `bb_2up` reads Bookie
   Bashing's Early Payout Tracker for 2-Up (written from the `bb-2up` job's
   dumps and capture of 18 Nov 2026; kept open, posted to `/api/2up/bb`). Where `tc_reload`'s rows go is

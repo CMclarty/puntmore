@@ -90,8 +90,9 @@ class Matches:
     each kept open in its own tab; their match links are interleaved with the
     url's, under the one max_tabs (Callum, 12 Nov 2026).
     `watch_tabs`: how many match pages the job may hold open beyond max_tabs
-    as watch pages - opened like any match page, then never clicked (no
-    market tab, no scroll), so each stays on the page's first tab, where
+    as watch pages - opened like any match page (its load settles as every
+    load does, a wheel scroll down and back), then no market tab is
+    clicked, so each stays on the page's first tab, where
     Paddy keeps the goalkeeper saves refreshed (2 Dec 2026). 0: none, as
     before; MAX_WATCH_TABS (60), the ceiling: every game in the window from
     every league the job lists. They take the games the clicked pages do
@@ -103,7 +104,7 @@ class Matches:
     tab_max_hours: float = 8.0          # retire a match tab after this long
     relist_min: float = 60.0            # reload the listing to find new matches
     listings: tuple[str, ...] = ()      # further listing pages, after the target's url
-    watch_tabs: int = 0                 # further match pages, never clicked (saves only)
+    watch_tabs: int = 0                 # further match pages, no market tab clicked (saves only)
 
 
 @dataclass(frozen=True)
@@ -245,7 +246,9 @@ def _no_budget(name: str, site: str, v) -> bool:
 # and the window decide which games have a page (Callum, 2 Dec 2026); a game
 # left without one for it is said (runner._tick_matches).
 MAX_WATCH_TABS = 60
-MAX_LISTINGS = 8                        # further listing pages one matches job may keep open
+# Further listing pages one matches job may keep open: 9, so the url and these
+# hold the ten competitions (Callum, 2 Dec 2026: "yeah all ten is good").
+MAX_LISTINGS = 9
 
 
 def _listings(name: str, site: str, url: str, listings) -> tuple[str, ...]:
@@ -292,7 +295,8 @@ def _target(t: dict) -> Target:
             max_tabs=int(_clamp(m.get("max_tabs", 3), 0, 6)),
             market_tabs=tuple(m.get("market_tabs", ())),
             open_gap_min=_clamp(float(m.get("open_gap_min", 4.0)), lo=2.0),
-            tab_max_hours=_clamp(float(m.get("tab_max_hours", 8.0)), hi=24.0),
+            # at least an hour: a smaller value closed and reopened a page in a loop
+            tab_max_hours=_clamp(float(m.get("tab_max_hours", 8.0)), lo=1.0, hi=24.0),
             relist_min=_clamp(float(m.get("relist_min", 60.0)), lo=30.0),
             listings=_listings(name, site, url, m.get("listings")),
             watch_tabs=int(_clamp(m.get("watch_tabs", 0), 0, MAX_WATCH_TABS)),

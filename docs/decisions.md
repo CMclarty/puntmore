@@ -369,8 +369,9 @@ names and no other; older names appear only in `docs/retired.md`.
   prem games tomorrow that will all have saves at least". The sweep's six clicked match pages
   (`max_tabs`, clamped 0..6, unchanged) are shared by three competitions, so only two or three
   of a day's Premier League games had Paddy saves prices. A matches job may now also hold
-  `watch_tabs` further match pages, opened like any match page and then never clicked: no
-  market tab, no scroll, nothing beyond what the runner does to any page it reads. Such a page
+  `watch_tabs` further match pages, opened like any match page and then no market tab is
+  clicked: nothing beyond what the runner does to any page it loads (every load settles with
+  a wheel scroll down and back). Such a page
   stays on Paddy's first tab, Popular, where the goalkeeper saves markets keep refreshing
   (seen live), and `pp_most` reads them as it reads any match page; it has no corners or cards
   rows, and their absence deletes nothing, fails nothing and raises no alert. How many is not
@@ -403,6 +404,23 @@ names and no other; older names appear only in `docs/retired.md`.
   prices. That's one page open." That one-page rotation was never built; his words of 2 Dec
   2026 above set how many pages the sweep holds now. About 50 matches is the scale he named
   then, which the ceiling of 60 watch pages (66 match pages with the six clicked) covers.
+- **The sweep opens games on their own day, and says why it opens nothing** (2 Dec 2026).
+  On the morning of 2 Dec the sweep, with nine leagues and room for 14 watch pages, opened its
+  six clicked pages and then nothing for an hour, saying nothing. Paddy's listings put the
+  day's games under a "Today" header (seen on the listing saved on 1 Dec 2026), and the
+  listing reader read no kick-off under it, so no game was ever opened on its own day: that
+  morning the eight Premier League games of the evening were all under "Today", and the
+  only Premier League link the job could open was Thursday's one. The reader now takes
+  "Today" as today. When the opener has room for a match page and opens none, the job says
+  why in its status and once in its log (no game left to open, with how many links have no
+  kick-off read; the guard's reason; the open gap or the pacer once they have held ten
+  minutes). A clicked page whose click round finds neither Corners nor Cards offered becomes
+  a watch page while there is watch room, freeing its clicked slot for the next game; it may
+  take one again once its page is fresh. `matches.listings` holds up to 9 further leagues, so
+  a job holds ten (Callum, 2 Dec 2026: "yeah all ten is good"). `tab_max_hours` is at least
+  an hour. The builder's calls, not Callum's: that rule for a page with no market tab to
+  click; the ten minutes before the open gap or the pacer is written to the log; the floor of
+  an hour.
 - **The saves fairs' coupon adds ten competitions** (2 Dec 2026): `bb_saves_coupon` adds the
   same ten the bet builder reader walked (`bb_saves.COMPETITIONS`, one list, in its order:
   English Premier League, English Football League Cup, the three UEFA competitions, English Sky

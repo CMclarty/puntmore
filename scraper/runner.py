@@ -21,7 +21,7 @@ Target kinds:
            (schedule.within_h; kick-offs read off the listing, pp_listing),
            and with none that near the job rests (_window_links). Up to
            max_tabs match pages are clicked (their market tabs); up to
-           watch_tabs more are watch pages, never clicked (_tick_matches)
+           watch_tabs more are watch pages, no market tab clicked (_tick_matches)
 
 Targets are targets.toml on the Hub, changed only through scraper/targets.py
 (an atomic rename, so a half-written file is never read). The file is checked every
@@ -119,6 +119,15 @@ ASK_LOG = "ask"                  # data/logs/ask.log: what each request did
 ASK_SITE = "paddypower"          # the site a `read` request loads
 # A job with `no_budget` (config.Target): said in its status detail.
 NOT_HELD = "not held by the budget"
+# A match page the opener has room for and does not open is said: at once for
+# a reason that will not pass by itself (no game left to open, the guard), in
+# the log only once the open gap or the pacer has held it back this long (they
+# are the normal pace); in the job's status detail either way (2 Dec 2026).
+OPENER_SAY_S = 600
+# Paddy's first tab on a match page, where it lands and the saves refresh: a
+# click round that finds none of the job's other market tabs gives the page's
+# clicked slot up (_give_up_clicks).
+HOME_TAB = "Popular"
 
 
 class Tab:
@@ -137,9 +146,13 @@ class Tab:
         self.next_clicks: float | None = None   # next market-tab round; None = never clicked
         self.tabs_said = ""
         self.kickoff: float | None = None       # a match tab's kick-off, as its listing last gave it
-        # A watch page (matches.watch_tabs): a match page never clicked, left
+        # A watch page (matches.watch_tabs): a match page whose market tabs are
+        # never clicked, left
         # on the page's first tab; False for every other tab (_tick_matches).
         self.watch = False
+        # Its click round found none of the job's market tabs but HOME_TAB: a
+        # watch page now, not promoted back until its page is fresh.
+        self.no_markets = False
 
     def fresh_page(self, page, now):
         self.page = page
@@ -253,6 +266,11 @@ class Runner:
         # A job whose watch pages are all taken with games in the window still
         # without a page (_tick_matches): what it said, its status detail.
         self.watch_full_said: dict[str, str] = {}
+        # Why the opener did not open a page it had room for: job -> [why,
+        # since]; and the last reason written to the job's log (_held).
+        self.opener_said: dict[str, list] = {}
+        self.opener_logged: dict[str, str] = {}
+        self.unread_links: dict[str, int] = {}         # job -> its links with no kick-off read
         # What a job's last parse read (_said_read): its row count when it has
         # no `post`, and its parser's line about the page; its status detail.
         self.read_said: dict[str, str] = {}
@@ -749,6 +767,7 @@ class Runner:
         self.parser_said.pop(t.name, None)
         self.listing_said.pop(t.name, None)
         self.watch_full_said.pop(t.name, None)
+        self.opener_said.pop(t.name, None)
         self.read_said.pop(t.name, None)
         self.job_alerts.reading(t.name)                # a rest clears a failing alert
         self.rest_said.add(t.name)
@@ -940,6 +959,8 @@ class Runner:
                 self.delivery_said.pop(name, None)
                 self.listing_said.pop(name, None)
                 self.watch_full_said.pop(name, None)
+                self.opener_said.pop(name, None)
+                self.opener_logged.pop(name, None)
                 self.read_said.pop(name, None)
                 self._end_rest(name)
                 self._fetch_at_once(name)              # if it comes back, or as its new self
@@ -1141,7 +1162,7 @@ class Runner:
         every click round, as before. Up to watch_tabs more are watch pages:
         opened, stale-reloaded, recycled and retired exactly as a clicked page
         is, through the same _load (guard, pacer, hosts), the same
-        open_gap_min between any two openings, but never clicked, so each
+        open_gap_min between any two openings, but no market tab clicked, so each
         stays on the page's first tab (Popular), where Paddy keeps the saves
         refreshed. The clicked pages take the links as the opener always has
         (the first in link order not open and not retired); the watch pages
@@ -1192,9 +1213,12 @@ class Runner:
             elif quiet and now - tab.last_load >= t.stale_min * 60:
                 if self._load(t, key, tab.url, now):
                     tab.reloaded_stale, tab.stale_reload_at = True, now
+                    tab.no_markets = False              # a fresh page may have grown its tabs
             elif tab.worn(now):
-                if self._load(t, key, tab.url, now) and not tab.watch:
-                    self._open_market_tabs(t, tab, now)
+                if self._load(t, key, tab.url, now):
+                    tab.no_markets = False
+                    if not tab.watch:
+                        self._open_market_tabs(t, tab, now)
             elif not tab.watch and tab.next_clicks is not None and now >= tab.next_clicks:
                 self._open_market_tabs(t, tab, now)
 
@@ -1208,7 +1232,8 @@ class Runner:
         links = None
         if seen is not None:
             links = self._window_links(t, listings, seen, within_h, now)
-            if links is None:                   # resting now, or no kick-off read
+            if links is None:                   # resting now, or no kick-off read (said there)
+                self._held(t, None, now)
                 return
         open_urls = {tab.url for k, tab in self.tabs.items() if k.startswith(t.name + ":m:")}
         watched = {tab.url: tab for k, tab in self.tabs.items()
@@ -1220,42 +1245,78 @@ class Runner:
                     links = interleave([match_links(self.tabs[k].page, m.link_re, u)
                                         for k, u in listings if k in self.tabs])
                 self._watch_full(t, sum(1 for u in links if u not in open_urls and u not in retired))
+            self._held(t, None, now)
             return
         self._watch_full(t, 0)
+        if links is None:
+            links = interleave([match_links(self.tabs[k].page, m.link_re, u)
+                                for k, u in listings if k in self.tabs])
         if clicked_room and watched:
             # The clicked kind's next link, already open as a watch page: it
-            # is promoted where it is - clicked from now on, no load.
-            if links is None:
-                links = interleave([match_links(self.tabs[k].page, m.link_re, u)
-                                    for k, u in listings if k in self.tabs])
-            nxt = next((u for u in links if u not in retired and (u not in open_urls or u in watched)), None)
+            # is promoted where it is - clicked from now on, no load. Not one
+            # that gave its clicks up, while it is the same page.
+            nxt = next((u for u in links if u not in retired
+                        and (u not in open_urls or (u in watched and not watched[u].no_markets))), None)
             if nxt in watched:
                 tab = watched[nxt]
                 tab.watch = False
                 self._say(t.name, f"{t.name}:m:{nxt}: watch page now clicked")
+                self._held(t, None, now)
                 self._open_market_tabs(t, tab, now)
                 return
-        if now < self.next_open.get(t.name, 0.0) or not self._may_load(t.site, now):
+        # A page is wanted (there is room): it opens, or the job says why not.
+        url = next((u for u in links if u not in open_urls and u not in retired), None)
+        if url is None:
+            have = sum(1 for u in links if u in open_urls)
+            gone = sum(1 for u in links if u in retired)
+            unread = self.unread_links.get(t.name, 0) if seen is not None else 0
+            self._held(t, f"no game left to open: {have} in the window have a page"
+                          + (f", {gone} retired" if gone else "")
+                          + (f"; {unread} match link{'s' if unread != 1 else ''} have no kick-off read"
+                             if unread else ""), now)
             return
-        if links is None:
-            links = interleave([match_links(self.tabs[k].page, m.link_re, u)
-                                for k, u in listings if k in self.tabs])
-        for url in links:
-            if url in open_urls or url in retired:
-                continue
-            self.next_open[t.name] = schedule.next_open_at(now, m.open_gap_min)
-            key = f"{t.name}:m:{url}"
-            tab = self._load(t, key, url, now)
-            if not clicked_room and key in self.tabs:
-                # A watch page from the start, its load failed or not (a
-                # failed load's tab stays, as every match tab's does).
-                self.tabs[key].watch = True
-            if tab:
-                if seen is not None and url in seen:
-                    tab.kickoff = seen[url].kickoff
-                if clicked_room:
-                    self._open_market_tabs(t, tab, now)
-            break
+        if now < self.next_open.get(t.name, 0.0):
+            self._held(t, f"next match page after {datetime.fromtimestamp(self.next_open[t.name]):%H:%M} "
+                          "(open_gap_min)", now, routine=True)
+            return
+        if not self._may_load(t.site, now):
+            self._held(t, f"match page waiting for the gap between {t.site} loads", now, routine=True)
+            return
+        ok, why = self.guard.can_load(t.site, now, quiet_applies=_quiet_applies(t.site),
+                                      budget_applies=not t.no_budget)
+        if not ok:
+            self._held(t, f"match page not opened: {why}", now)
+            return
+        self._held(t, None, now)
+        self.next_open[t.name] = schedule.next_open_at(now, m.open_gap_min)
+        key = f"{t.name}:m:{url}"
+        tab = self._load(t, key, url, now)
+        if not clicked_room and key in self.tabs:
+            # A watch page from the start, its load failed or not (a failed
+            # load's tab stays, as every match tab's does).
+            self.tabs[key].watch = True
+        if tab:
+            if seen is not None and url in seen:
+                tab.kickoff = seen[url].kickoff
+            if clicked_room:
+                self._open_market_tabs(t, tab, now)
+
+    def _held(self, t, why, now, routine=False):
+        """Why the opener did not open a page it had room for (None: it did,
+        or it had no room). Shown as the job's status detail; written to its
+        log once per reason - a routine one (the open gap, the pacer) only
+        once it has held for OPENER_SAY_S. A reason written once is not
+        written again until a page has opened."""
+        if why is None:
+            if self.opener_said.pop(t.name, None) is not None:
+                self.opener_logged.pop(t.name, None)
+            return
+        cur = self.opener_said.get(t.name)
+        if cur is None or cur[0] != why:
+            cur = self.opener_said[t.name] = [why, now]
+        if self.opener_logged.get(t.name) != why and (not routine or now - cur[1] >= OPENER_SAY_S):
+            self.opener_logged[t.name] = why
+            self._say(t.name, why)
 
     def _watch_full(self, t, waiting: int):
         """Said once in the job's log, and kept as its status detail, while its
@@ -1294,6 +1355,7 @@ class Runner:
         if not links:
             return None
         known = {u: seen[u] for u in links if u in seen and seen[u].kickoff is not None}
+        self.unread_links[t.name] = len(links) - len(known)
         if not known:
             if self.listing_said.get(t.name) != UNREAD_KICKOFFS:
                 self._say(t.name, UNREAD_KICKOFFS)
@@ -1317,6 +1379,29 @@ class Runner:
     def _open_market_tabs(self, t, tab, now):
         with self._timed(f"{_step(tab.url)}: market tabs"):
             self._click_market_tabs(t, tab, now)
+        self._give_up_clicks(t, tab)
+
+    def _give_up_clicks(self, t, tab):
+        """A clicked page whose click round found none of the job's market
+        tabs but HOME_TAB offered (Paddy's page for a game it prices no
+        corners or cards on) is a watch page from now on, while the job has
+        room for one: its clicked slot goes to the next game. It stays on
+        HOME_TAB, where the round left it. Not promoted back until its page
+        is fresh (a recycle or stale reload; Paddy grows the tabs as kick-off
+        nears). With no watch room it stays clicked, as before."""
+        others = [n for n in t.matches.market_tabs if n != HOME_TAB]
+        watch_tabs = getattr(t.matches, "watch_tabs", 0)
+        if not others or not watch_tabs or any(tab.market_tabs.get(n) != "not offered" for n in others):
+            return
+        # HOME_TAB must have been found: a page whose tab bar is not drawn yet
+        # (or is covered) reads "not offered" for every tab, and is not this.
+        if tab.market_tabs.get(HOME_TAB) not in ("loaded", "clicked, nothing new"):
+            return
+        watching = sum(1 for k, x in self.tabs.items() if k.startswith(t.name + ":m:") and x.watch)
+        if watching >= watch_tabs:
+            return
+        tab.watch, tab.no_markets, tab.market_tabs, tab.next_clicks = True, True, {}, None
+        self._say(t.name, f"{t.name}:m:{tab.url}: no {' or '.join(others)} tab offered - a watch page now")
 
     def _click_market_tabs(self, t, tab, now):
         """Click the in-page market tabs, so the page fetches the markets we
@@ -1487,6 +1572,7 @@ class Runner:
         return "running", "; ".join(x for x in (f"{n} tab{'s' if n != 1 else ''} open",
                                                 _match_pages_said(t, self.tabs),
                                                 self.watch_full_said.get(t.name),
+                                                (self.opener_said.get(t.name) or [None])[0],
                                                 NOT_HELD if t.no_budget else None,
                                                 market_tabs_said(mine),
                                                 self.listing_said.get(t.name),

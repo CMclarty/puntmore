@@ -419,7 +419,7 @@ def test_listings_are_read_in_order():
     ([PP_EPL], "repeats url"),
     (LA_LIGA, "must be a list"),
     ([LA_LIGA, 7], "must be a list"),
-    ([f"https://www.paddypower.com/football/c{i}" for i in range(9)], "at most 8"),
+    ([f"https://www.paddypower.com/football/c{i}" for i in range(10)], "at most 9"),
 ])
 def test_listings_refused(listings, why):
     with pytest.raises(ValueError, match=why):
