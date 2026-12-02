@@ -158,21 +158,27 @@ def test_without_a_pattern_or_over_the_pin_cap_nothing_is_kept_first(tmp_path):
 # (test_capture_memory.py, the e2e tests).
 
 class _Session:
-    def __init__(self, bodies=None, posts=None):
+    def __init__(self, bodies=None, posts=None, fail=()):
         self.handlers, self.sent = {}, []
-        self.bodies, self.posts = bodies or {}, posts or {}
+        self.bodies, self.posts, self.fail = bodies or {}, posts or {}, fail
+        self.detached = False
 
     def on(self, event, fn):
         self.handlers[event] = fn
 
+    def detach(self):
+        self.detached = True
+
     def send(self, method, params=None):
         self.sent.append((method, params))
+        if method in self.fail:
+            raise RuntimeError(f"{method} failed")
         if method == "Page.getFrameTree":
             return {"frameTree": {"frame": {"id": "MAIN"}}}
         if method == "Network.getResponseBody":
-            got = self.bodies[params["requestId"]]
-            if isinstance(got, Exception):
-                raise got
+            got = self.bodies.get(params["requestId"])
+            if got is None:
+                raise RuntimeError("No resource with given identifier found")
             return got
         if method == "Network.getRequestPostData":
             return {"postData": self.posts[params["requestId"]]}
@@ -181,12 +187,18 @@ class _Session:
     def fire(self, event, **params):
         self.handlers[event](params)
 
-    def load(self, rid, url, body=None, status=200, rtype="XHR", frame="MAIN", method="GET",
-             ctype="application/json", failed=False, **req):
+    def sent_(self, rid, url, rtype="XHR", frame="MAIN", method="GET", **req):
         self.fire("Network.requestWillBeSent", requestId=rid, type=rtype, frameId=frame,
                   request={"url": url, "method": method, **req})
+
+    def headers(self, rid, url, status=200, rtype="XHR", frame="MAIN", ctype="application/json"):
         self.fire("Network.responseReceived", requestId=rid, type=rtype, frameId=frame,
                   response={"url": url, "status": status, "headers": {"Content-Type": ctype}})
+
+    def load(self, rid, url, body=None, status=200, rtype="XHR", frame="MAIN", method="GET",
+             ctype="application/json", failed=False, **req):
+        self.sent_(rid, url, rtype, frame, method, **req)
+        self.headers(rid, url, status, rtype, frame, ctype)
         if body is not None:
             self.bodies[rid] = {"body": body, "base64Encoded": False}
         self.fire("Network.loadingFailed" if failed else "Network.loadingFinished", requestId=rid)
@@ -214,13 +226,12 @@ def _cdp(tmp_path, **kw):
 def test_a_body_is_read_once_it_has_arrived_and_kept(tmp_path):
     from scraper import capture as cap_mod
     s, cap = _cdp(tmp_path)
+    assert cap.mode == "cdp"
     assert ("Network.enable", {"maxTotalBufferSize": cap_mod.CDP_BUFFER_BYTES,
                                "maxResourceBufferSize": cap_mod.CDP_RESOURCE_BYTES}) in s.sent
     body = json.dumps({"prices": [2.5] * 100})
-    s.fire("Network.requestWillBeSent", requestId="1", type="Fetch", frameId="MAIN",
-           request={"url": PP, "method": "GET"})
-    s.fire("Network.responseReceived", requestId="1", type="Fetch", frameId="MAIN",
-           response={"url": PP, "status": 200, "headers": {"Content-Type": "application/json"}})
+    s.sent_("1", PP, rtype="Fetch")
+    s.headers("1", PP, rtype="Fetch")
     assert not cap.recent and s.bodies_read() == []      # not before it has all arrived
     s.bodies["1"] = {"body": base64.b64encode(body.encode()).decode(), "base64Encoded": True}
     s.fire("Network.loadingFinished", requestId="1")
@@ -228,6 +239,7 @@ def test_a_body_is_read_once_it_has_arrived_and_kept(tmp_path):
     assert s.bodies_read() == ["1"] and _files(tmp_path, "a")
     s.fire("Network.loadingFinished", requestId="1")       # said twice: read once
     assert s.bodies_read() == ["1"] and len(cap.recent) == 1
+    assert cap.lost == 0 and cap.event_errors == 0
 
 
 def test_only_textual_xhr_fetch_and_documents_are_read(tmp_path):
@@ -239,24 +251,29 @@ def test_only_textual_xhr_fetch_and_documents_are_read(tmp_path):
     assert s.bodies_read() == [] and not cap.recent and not cap.refusals
 
 
-def test_main_documents_and_their_redirects_are_counted(tmp_path):
+def test_main_documents_and_their_redirects_are_counted_at_their_headers(tmp_path):
+    """As Playwright's response event counted them: when the headers come,
+    whether or not the load then finishes."""
     s, cap = _cdp(tmp_path)
     url = "https://www.paddypower.com/football"
-    s.fire("Network.requestWillBeSent", requestId="d", type="Document", frameId="MAIN",
-           request={"url": url + "/old", "method": "GET"})
+    s.sent_("d", url + "/old", rtype="Document")
     s.fire("Network.requestWillBeSent", requestId="d", type="Document", frameId="MAIN",
            request={"url": url, "method": "GET"},
            redirectResponse={"url": url + "/old", "status": 301, "headers": {}})
     assert (cap.documents, cap.status) == (1, 301)
-    s.fire("Network.responseReceived", requestId="d", type="Document", frameId="MAIN",
-           response={"url": url, "status": 200, "headers": {"content-type": "text/html"}})
+    s.headers("d", url, rtype="Document", ctype="text/html")
+    assert (cap.documents, cap.status) == (2, 200)       # before it has all arrived
     s.bodies["d"] = {"body": "<html>" + "h" * 300 + "</html>", "base64Encoded": False}
     s.fire("Network.loadingFinished", requestId="d")
-    assert (cap.documents, cap.status) == (2, 200)
+    assert cap.documents == 2
     assert len(list((tmp_path / "a").glob("*-doc.html"))) == 1
     s.load("f", url + "/frame", "<html>" + "f" * 300, rtype="Document", frame="IFRAME",
            ctype="text/html")
     assert cap.documents == 2                              # an iframe's is not the page's
+    s.sent_("n", url + "/next", rtype="Document")
+    s.headers("n", url + "/next", rtype="Document", ctype="text/html")
+    s.fire("Network.loadingFailed", requestId="n")         # its load went
+    assert cap.documents == 3
 
 
 def test_a_sign_in_is_known_by_its_post_data_however_chrome_gives_it(tmp_path):
@@ -270,51 +287,87 @@ def test_a_sign_in_is_known_by_its_post_data_however_chrome_gives_it(tmp_path):
     s.load("3", PP, "e" * 300, method="POST", hasPostData=True)     # too big to come with it
     s.load("4", PP, "e" * 300, method="POST",
            postDataEntries=[{"bytes": base64.b64encode(b"\xff\xfe").decode()}])  # unreadable
-    assert not cap.recent and s.bodies_read() == []
+    s.load("5", PP, "e" * 300, method="POST")              # a POST that came with none: unreadable
+    assert not cap.recent and s.bodies_read() == [] and _files(tmp_path, "a") == []
     assert ("Network.getRequestPostData", {"requestId": "3"}) in s.sent
-    s.load("5", PP, "k" * 300, method="POST", postData="marketIds=1.2")
-    assert [r[3] for r in cap.recent] == ["k" * 300]
+    s.load("6", PP, "k" * 300, method="POST", postData="marketIds=1.2")
+    s.load("7", PP + "?g", "g" * 300)                      # a GET has no post data to read
+    assert [r[3] for r in cap.recent] == ["k" * 300, "g" * 300]
 
 
-def test_a_failed_load_counts_its_refusal_and_reads_nothing(tmp_path):
+def test_a_response_to_a_request_not_seen_is_dropped(tmp_path):
+    """Fail closed: with no requestWillBeSent there is no post data to search."""
+    from scraper import capture as cap_mod
     s, cap = _cdp(tmp_path)
-    s.load("1", PP, status=403, failed=True)
-    s.load("2", PP, status=200, failed=True)
-    assert cap.refused_within(600) == 1 and not cap.recent and s.bodies_read() == []
+    assert cap_mod._signs_in(cap._net._resp("x", {"url": PP, "status": 200}, "MAIN").request)
 
 
-def test_a_body_chrome_no_longer_holds_is_skipped(tmp_path):
-    s, cap = _cdp(tmp_path, bodies={})
-    s.fire("Network.requestWillBeSent", requestId="1", type="XHR", frameId="MAIN",
-           request={"url": PP, "method": "GET"})
-    s.fire("Network.responseReceived", requestId="1", type="XHR", frameId="MAIN",
-           response={"url": PP, "status": 200, "headers": {"content-type": "application/json"}})
-    s.bodies["1"] = RuntimeError("No resource with given identifier found")
-    s.fire("Network.loadingFinished", requestId="1")
-    assert not cap.recent
+def test_a_refusal_counts_at_its_headers_and_a_failed_load_reads_nothing(tmp_path):
+    s, cap = _cdp(tmp_path)
+    s.sent_("1", PP)
+    s.headers("1", PP, status=403)                         # its load never ends
+    assert cap.refused_within(600) == 1
+    s.load("2", PP, status=429, failed=True)
+    s.load("3", PP, status=200, failed=True)
+    assert cap.refused_within(600) == 2 and not cap.recent and s.bodies_read() == []
+    assert cap.lost == 0                                   # a failed load is not a lost body
+
+
+def test_a_body_chrome_no_longer_holds_is_counted_and_is_activity(tmp_path):
+    s, cap = _cdp(tmp_path)
+    cap.last_activity = 0
+    s.load("1", PP)                                        # arrived; Chrome has no body for it
+    assert not cap.recent and cap.lost == 1 and cap.last_activity > 0
     s.load("2", PP, "n" * 300)
-    assert [r[3] for r in cap.recent] == ["n" * 300]
+    assert [r[3] for r in cap.recent] == ["n" * 300] and cap.lost == 1
 
 
 def test_requests_that_never_finish_are_forgotten(tmp_path):
     from scraper import capture as cap_mod
-    s = _Session()
-    net = cap_mod._Network(_CdpPage(s), lambda r: None)
+    s, cap = _cdp(tmp_path)
     for i in range(cap_mod._MAX_PENDING + 50):
-        s.fire("Network.requestWillBeSent", requestId=str(i), type="XHR", frameId="MAIN",
-               request={"url": PP, "method": "GET"})
-        s.fire("Network.responseReceived", requestId=str(i), type="XHR", frameId="MAIN",
-               response={"url": PP, "status": 200, "headers": {}})
+        s.sent_(str(i), PP)
+        s.headers(str(i), PP)
+    net = cap._net
     assert len(net.reqs) == cap_mod._MAX_PENDING and len(net.resps) <= cap_mod._MAX_PENDING
     assert "0" not in net.reqs and str(cap_mod._MAX_PENDING + 49) in net.reqs
+
+
+def test_an_event_that_fails_never_raises_and_is_said_once(tmp_path, capsys):
+    s, cap = _cdp(tmp_path)
+    s.handlers["Network.requestWillBeSent"](None)
+    s.handlers["Network.loadingFinished"](None)
+    assert cap.event_errors == 2
+    assert capsys.readouterr().out.count("a CDP event failed") == 1
+    s.load("1", PP, "o" * 300)
+    assert [r[3] for r in cap.recent] == ["o" * 300]
 
 
 def test_a_page_with_no_cdp_session_falls_back_to_playwrights_event(tmp_path, capsys):
     page, cap = _cap(tmp_path, "a", DiskBudget(10))
     assert set(page.handlers) == {"response", "websocket"}
+    assert cap.mode == "playwright" and cap.fallback_why == "AttributeError"
     assert "no CDP session" in capsys.readouterr().out
     s = _Session()
     cdp_page = _CdpPage(s)
-    Capture(cdp_page, tmp_path / "b", DiskBudget(10))
+    cap = Capture(cdp_page, tmp_path / "b", DiskBudget(10))
     assert set(cdp_page.handlers) == {"websocket"}         # HTTP is the session's
-    assert "Network.requestWillBeSent" in s.handlers
+    assert "Network.requestWillBeSent" in s.handlers and cap.mode == "cdp"
+
+
+def test_a_session_that_cannot_be_enabled_is_detached_before_the_fallback(tmp_path):
+    for fail in ("Network.enable", "Page.getFrameTree"):
+        s = _Session(fail=(fail,))
+        page = _CdpPage(s)
+        cap = Capture(page, tmp_path / fail, DiskBudget(10))
+        assert s.detached and cap.mode == "playwright" and cap.fallback_why == "RuntimeError"
+        assert set(page.handlers) == {"response", "websocket"}
+
+
+def test_a_recycled_page_gets_its_own_session_and_the_mode_follows(tmp_path):
+    s, cap = _cdp(tmp_path)
+    cap.attach(_Page())                                    # a fresh page with no session
+    assert cap.mode == "playwright"
+    s2 = _Session()
+    cap.attach(_CdpPage(s2))
+    assert cap.mode == "cdp" and cap.fallback_why is None and "Network.loadingFinished" in s2.handlers

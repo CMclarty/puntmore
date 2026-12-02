@@ -215,7 +215,13 @@ prices are `scraper_prices` files that the Hub posts to Render.
   newest 10,000 Response objects alive, each with the body it was asked for,
   which held ~5 GB at Paddy's polls (2 Dec 2026, the register;
   `test_capture_memory.py` fails if it comes back). Not seen that way: a
-  page's workers' and cross-site iframes' requests. Websocket frames stay on
+  page's workers' and cross-site iframes' requests. A response is judged at
+  its headers (refusals, the sign-in check, main documents) and read once
+  arrived; a POST whose post data cannot be had is dropped as a sign-in; a
+  body Chrome no longer holds is counted (`lost`, in the job's status) and
+  is still activity; an event that fails never raises (`event_errors`).
+  Where no session can be opened it falls back to Playwright's response
+  event (`mode`), said in the job's log and status. Websocket frames stay on
   Playwright's event (nothing is kept). `status.memory()` puts the driver's,
   Chrome's and the Scraper's memory in `status.json` and `status`.
 - `standing.py` - when the Scraper is not working it says so, once, and once

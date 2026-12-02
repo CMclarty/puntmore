@@ -143,6 +143,24 @@ def memory_line(mem) -> str:
         return "memory         not reported"
 
 
+def capture_said(tabs) -> str:
+    """What a job's captures could not do (capture.py): bodies that arrived
+    but could not be read, and pages heard through Playwright's response
+    event (the fallback, which holds bodies in the driver); '' when neither."""
+    try:
+        lost = sum(getattr(tab.capture, "lost", 0) for tab in tabs)
+        old = sum(1 for tab in tabs if getattr(tab.capture, "mode", "cdp") != "cdp")
+    except Exception:
+        return ""
+    said = []
+    if lost:
+        said.append(f"{lost} response bod{'ies' if lost != 1 else 'y'} arrived but not read")
+    if old:
+        said.append(f"capture: Playwright's response event on {old} page{'s' if old != 1 else ''} "
+                    "(no CDP session)")
+    return "; ".join(said)
+
+
 def market_tabs_said(tabs) -> str:
     """'market tabs: Corners loaded 2/3, Cards not found 1/3' across a
     target's open match tabs, or '' when none has clicked any."""

@@ -78,3 +78,53 @@ def test_the_runner_reports_it(tmp_path, monkeypatch):
     r = _runner(tmp_path, [_page("pp", False)])
     assert r.status(NOON)["memory"] == {"driver_mb": 1, "chrome_mb": 2, "chrome_procs": 3,
                                         "scraper_mb": 4}
+
+
+# --- what the captures could not do (status.capture_said, Runner._say_capture) ---------------
+
+class _Cap:
+    def __init__(self, lost=0, mode="cdp"):
+        self.lost, self.mode, self.fallback_why = lost, mode, "AttributeError"
+
+
+class _Tab:
+    def __init__(self, cap):
+        self.capture = cap
+
+
+def test_capture_said_names_lost_bodies_and_the_fallback():
+    assert status.capture_said([_Tab(_Cap()), _Tab(_Cap())]) == ""
+    assert status.capture_said([_Tab(_Cap(lost=1))]) == "1 response body arrived but not read"
+    assert status.capture_said([_Tab(_Cap(lost=2)), _Tab(_Cap(lost=3, mode="playwright"))]) == (
+        "5 response bodies arrived but not read; "
+        "capture: Playwright's response event on 1 page (no CDP session)")
+
+
+def test_a_page_heard_through_the_fallback_is_said_in_the_log_and_the_status(tmp_path):
+    """A browser with no CDP session: each page it opens is heard through
+    Playwright's response event, and the job says so."""
+    from scraper import joblog
+    from scraper.tests.test_no_budget import NOON, _page, _runner
+    from scraper.tests.test_pacing import _Ctx, _Page
+
+    class _NoCdp(_Page):
+        @property
+        def context(self):
+            raise RuntimeError("no CDP here")   # (an AttributeError would reach _Nothing.__getattr__)
+
+    class _Ctx2(_Ctx):
+        def new_page(self):
+            return _NoCdp(super().new_page().links)
+
+    r = _runner(tmp_path, [_page("pp", False)])
+    r.ctx = _Ctx2()
+    r.tick(NOON)
+    assert r.tabs and all(tab.capture.mode == "playwright" for tab in r.tabs.values())
+    said = [e["msg"] for e in joblog.read(tmp_path, "pp", 50)]
+    assert any("capture: no CDP session" in m and "Playwright's response event instead" in m
+               for m in said)
+    detail = {t["name"]: t for t in r.status(NOON)["targets"]}["pp"]["detail"]
+    assert "capture: Playwright's response event on 1 page (no CDP session)" in detail
+    next(iter(r.tabs.values())).capture.lost = 4
+    detail = {t["name"]: t for t in r.status(NOON)["targets"]}["pp"]["detail"]
+    assert "4 response bodies arrived but not read" in detail

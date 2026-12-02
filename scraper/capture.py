@@ -46,9 +46,16 @@ read keeps that body with it; at Paddy's ~0.5 MB polls the driver grew to
 ~5 GB and stayed there. A CDP event is passed through the driver and
 forgotten. What this session does not see: a page's dedicated and service
 workers and its cross-site iframes (other renderers), which Playwright
-reported. Websocket frames still come through Playwright (`page.on
+reported. A response is judged at its headers, as Playwright's event did
+(a refusal counted, the sign-in's own response dropped, a main document
+counted), and read once all of it has arrived. A POST whose post data cannot
+be had is taken for a sign-in and dropped. A body Chrome no longer holds when
+it is asked for (pushed out of the session's buffer, too big for it, gone
+with a navigation) is counted in `lost`, shown in the job's status, and is
+still activity. Websocket frames still come through Playwright (`page.on
 ("websocket")`): frames are events, nothing is kept. Where a CDP session
-cannot be opened, Playwright's response event is used, as before, and said.
+cannot be opened, Playwright's response event is used, as before (`mode`),
+and the job's log and status say so.
 """
 import base64
 import collections
@@ -88,13 +95,23 @@ CDP_RESOURCE_BYTES = 8 * 1024 * 1024           # a bigger body cannot be read (P
 _MAX_PENDING = 4000                            # requests in flight remembered per page
 
 
+class BodyLost(Exception):
+    """A response arrived but Chrome no longer holds its body: pushed out of
+    the session's buffer, over `CDP_RESOURCE_BYTES`, or gone with a
+    navigation. Counted (`Capture.lost`), and still activity."""
+
+
 class _Req:
     """What `_on_response` asks of a request: method, post data, kind. The
-    post data is read only when asked for (a POST's), and only searched."""
+    post data is read only when asked for (a POST's), and only searched. A
+    request whose post data cannot be had raises, as Playwright's does for
+    one it cannot decode, and `_signs_in` drops its response: a POST that
+    came with none (`hasPostData` unset, no `postData`), and a request whose
+    `requestWillBeSent` was never seen (`known` False)."""
 
-    def __init__(self, session, rid, req: dict, rtype: str | None):
-        self._session, self._rid = session, rid
-        self.method = req.get("method", "GET")
+    def __init__(self, session, rid, req: dict, rtype: str | None, known: bool = True):
+        self._session, self._rid, self._known = session, rid, known
+        self.method = req.get("method", "GET") if known else "POST"
         self._data = req.get("postData")
         self._entries = req.get("postDataEntries")
         self._has = req.get("hasPostData", False)
@@ -102,6 +119,8 @@ class _Req:
 
     @property
     def post_data(self):
+        if not self._known:
+            raise LookupError("the request was not seen")
         if self._data is not None:
             return self._data
         if self._entries:                            # raises on bytes that are not UTF-8, as Playwright's
@@ -109,6 +128,8 @@ class _Req:
         if self._has:
             return self._session.send("Network.getRequestPostData",
                                       {"requestId": self._rid})["postData"]
+        if self.method == "POST":
+            raise LookupError("a POST with no post data given")
         return None
 
 
@@ -123,10 +144,10 @@ class _Frame:
 
 class _Resp:
     """A response as `_on_response` reads it (Playwright's Response's names);
-    its body is fetched from Chrome when asked for, once."""
+    its body is fetched from Chrome when asked for, once it has arrived."""
 
-    def __init__(self, session, rid, req: _Req, resp: dict, main: bool, finished: bool):
-        self._session, self._rid, self._finished = session, rid, finished
+    def __init__(self, session, rid, req: _Req, resp: dict, main: bool):
+        self._session, self._rid = session, rid
         self.request = req
         self.url = resp.get("url", "")
         self.status = resp.get("status", 0)
@@ -134,9 +155,10 @@ class _Resp:
         self.frame = _Frame(main)
 
     def body(self) -> bytes:
-        if not self._finished:
-            raise RuntimeError("no body: the request failed")
-        got = self._session.send("Network.getResponseBody", {"requestId": self._rid})
+        try:
+            got = self._session.send("Network.getResponseBody", {"requestId": self._rid})
+        except Exception as exc:
+            raise BodyLost(str(exc)) from exc
         raw = got.get("body", "")
         return base64.b64decode(raw) if got.get("base64Encoded") else raw.encode("utf-8")
 
@@ -145,40 +167,59 @@ class _Resp:
 
 
 class _Network:
-    """A page's HTTP, from a CDP session of its own: each response handed to
-    `on_response` once its body has arrived (or its load failed, with no
-    body), a redirect at once. The driver passes the events through and keeps
-    nothing; the session ends with the page."""
+    """A page's HTTP, from a CDP session of its own. Each response goes to
+    `cap._headers` when its headers arrive (refusals, the sign-in check, main
+    documents: as Playwright's response event did) and, if it is to be read,
+    to `cap._body` once all of it has arrived; a load that fails after its
+    headers reads nothing. The driver passes the events through and keeps
+    nothing; the session ends with the page. Nothing here raises into
+    Playwright: an event that fails is counted (`cap.event_errors`) and the
+    first is said."""
 
-    def __init__(self, page, on_response):
-        self.on_response = on_response
+    def __init__(self, page, cap):
+        self.cap = cap
         self.session = s = page.context.new_cdp_session(page)
-        self.main = s.send("Page.getFrameTree")["frameTree"]["frame"]["id"]
         self.reqs: dict = {}                         # requestId -> _Req
-        self.resps: dict = {}                        # requestId -> (response, frameId)
-        s.on("Network.requestWillBeSent", self._sent)
-        s.on("Network.responseReceived", self._received)
-        s.on("Network.loadingFinished", lambda e: self._done(e, True))
-        s.on("Network.loadingFailed", lambda e: self._done(e, False))
-        s.send("Network.enable", {"maxTotalBufferSize": CDP_BUFFER_BYTES,
-                                  "maxResourceBufferSize": CDP_RESOURCE_BYTES})
-
-    def _hand(self, rid, resp, frame_id, finished):
-        req = self.reqs.get(rid) or _Req(self.session, rid, {}, None)
-        main = frame_id == self.main
+        self.resps: dict = {}                        # requestId -> (_Resp, main document)
         try:
-            self.on_response(_Resp(self.session, rid, req, resp, main, finished))
+            self.main = s.send("Page.getFrameTree")["frameTree"]["frame"]["id"]
+            s.on("Network.requestWillBeSent", self._guard(self._sent))
+            s.on("Network.responseReceived", self._guard(self._received))
+            s.on("Network.loadingFinished", self._guard(lambda e: self._done(e, True)))
+            s.on("Network.loadingFailed", self._guard(lambda e: self._done(e, False)))
+            s.send("Network.enable", {"maxTotalBufferSize": CDP_BUFFER_BYTES,
+                                      "maxResourceBufferSize": CDP_RESOURCE_BYTES})
         except Exception:
-            pass
+            try:
+                s.detach()
+            except Exception:
+                pass
+            raise
+
+    def _guard(self, fn):
+        def run(e):
+            try:
+                fn(e)
+            except Exception as exc:
+                self.cap.event_errors += 1
+                if self.cap.event_errors == 1:
+                    print(f"capture: a CDP event failed ({exc.__class__.__name__}: {exc}); "
+                          "counted from now on, said once", flush=True)
+        return run
+
+    def _resp(self, rid, resp, frame_id):
+        req = self.reqs.get(rid) or _Req(self.session, rid, {}, None, known=False)
+        return _Resp(self.session, rid, req, resp or {}, frame_id == self.main)
 
     def _sent(self, e):
         rid = e.get("requestId")
         if e.get("redirectResponse") and rid in self.reqs:   # a 3xx, as Playwright reports it
-            self._hand(rid, e["redirectResponse"], e.get("frameId"), False)
-        if e.get("type") == "Preflight":
+            self.cap._headers(self._resp(rid, e["redirectResponse"], e.get("frameId")))
+        self.resps.pop(rid, None)
+        if e.get("type") == "Preflight":             # Playwright reports none
+            self.reqs.pop(rid, None)
             return
         self.reqs[rid] = _Req(self.session, rid, e.get("request") or {}, e.get("type"))
-        self.resps.pop(rid, None)
         while len(self.reqs) > _MAX_PENDING:         # never finished: forget the oldest
             old = next(iter(self.reqs))
             self.reqs.pop(old)
@@ -186,15 +227,19 @@ class _Network:
 
     def _received(self, e):
         rid = e.get("requestId")
-        if rid in self.reqs:
-            self.resps[rid] = (e.get("response") or {}, e.get("frameId"))
+        if rid not in self.reqs:                     # a preflight, or forgotten
+            return
+        resp = self._resp(rid, e.get("response"), e.get("frameId"))
+        read = self.cap._headers(resp)
+        if read is not None:
+            self.resps[rid] = (resp, read)
 
     def _done(self, e, finished):
         rid = e.get("requestId")
         got = self.resps.pop(rid, None)
-        if got is not None:
-            self._hand(rid, got[0], got[1], finished)
         self.reqs.pop(rid, None)
+        if got is not None and finished:
+            self.cap._body(*got)
 
 
 class DiskBudget:
@@ -232,6 +277,9 @@ class Capture:
         self._tab_files = 0
         self._mark = (0.0, None)                        # (ts, label)
         self._kept_html = False
+        self.lost = 0                                   # bodies that arrived but could not be read
+        self.event_errors = 0                           # CDP events that failed (_Network)
+        self.mode, self.fallback_why = "cdp", None      # how it listens (attach)
         outdir.mkdir(parents=True, exist_ok=True)
         self.attach(page)
 
@@ -240,11 +288,14 @@ class Capture:
         replaces it (`recycle.hours`, behaviour.py). The ring, pins and disk
         record carry over: they are the tab's, not the page's. HTTP through
         the page's own CDP session (`_Network`), websocket frames through
-        Playwright."""
+        Playwright. Where no session can be had, Playwright's response event
+        (`mode` "playwright", `fallback_why` the reason; the runner says it)."""
         try:
-            _Network(page, self._on_response)
+            self._net = _Network(page, self)
+            self.mode, self.fallback_why = "cdp", None
         except Exception as exc:                     # not Chromium, or the page went
-            print(f"capture: no CDP session ({exc.__class__.__name__}); "
+            self.mode, self.fallback_why = "playwright", exc.__class__.__name__
+            print(f"capture: no CDP session ({self.fallback_why}); "
                   "Playwright's response event instead", flush=True)
             page.on("response", self._on_response)
         page.on("websocket", self._on_ws)
@@ -305,18 +356,37 @@ class Capture:
         self._write(kind, url, text.encode("utf-8", "replace")[:_MAX_FILE], now)
 
     def _on_response(self, resp):
+        """Playwright's response event (the fallback): the headers, then the
+        body, as the CDP session does them apart."""
+        read = self._headers(resp)
+        if read is not None:
+            self._body(resp, read)
+
+    def _headers(self, resp):
+        """What a response's headers decide: a refusal is counted, the
+        sign-in's own response dropped, a main document counted. None when
+        nothing is to be read; else whether it is the main document."""
         try:
             if resp.status in (403, 429) and host_allowed(resp.url):
                 self.refusals.append((time.time(), resp.status, resp.url))
             if _signs_in(resp.request):
-                return                               # counted if refused, never kept
+                return None                          # counted if refused, never kept
             main_doc = (resp.request.resource_type == "document"
                         and resp.frame == resp.frame.page.main_frame)
             if main_doc:
                 self.status = resp.status
                 self.documents += 1
             if resp.status >= 300:
-                return                               # refusals, errors, redirects: not activity
+                return None                          # refusals, errors, redirects: not activity
+            return main_doc
+        except Exception:
+            return None                              # aborted requests, closed pages
+
+    def _body(self, resp, main_doc):
+        """A response that has all arrived: the page's HTML once, a textual
+        XHR, fetch or document into the ring. A body Chrome no longer held is
+        counted in `lost` and is still activity: the page is receiving."""
+        try:
             if main_doc and not self._kept_html:
                 self._kept_html = True
                 self._write("doc", resp.url, resp.body()[:_MAX_FILE], time.time(),
@@ -326,6 +396,10 @@ class Capture:
             if not _TEXTUAL.search(resp.headers.get("content-type", "")):
                 return
             text = resp.text()
+        except BodyLost:
+            self.lost += 1
+            self.last_activity = time.time()
+            return
         except Exception:
             return                                   # aborted requests, closed pages
         if len(text) >= _MIN_BYTES:

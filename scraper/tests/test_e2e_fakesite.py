@@ -449,6 +449,53 @@ def test_bb_login_form(tmp_path, site):
         ctx.close()
 
 
+def test_the_capture_keeps_nothing_of_a_sign_in(tmp_path, site, monkeypatch):
+    """A real Chrome, the capture on its CDP session (capture.py): the sign-in
+    POST is known by its post data and nothing of it - its response (which
+    repeats the username), its post data, a url with credentials - reaches the
+    ring, the pins, the first payload or the disk samples, refused or
+    accepted. Any response is kept here (`_MIN_BYTES` 1), so a POST that is
+    not a sign-in, sent the same way, is."""
+    from playwright.sync_api import sync_playwright
+    from scraper import capture as cap_mod
+    from scraper import login
+    monkeypatch.setattr(cap_mod, "_MIN_BYTES", 1)
+    with sync_playwright() as p:
+        r, ctx = _runner(tmp_path, [], p)
+        page = ctx.new_page()
+        cap = cap_mod.Capture(page, tmp_path / "cap", cap_mod.DiskBudget(10),
+                              keep_first=r"admin-ajax")
+        assert cap.mode == "cdp"
+        page.goto(site + "/how-it-works/bb-login")
+        cap.mark("sign-in")
+        why = login.attempt(page, "bookiebashing", (BB_USER, "not-the-password"), timeout_s=10)
+        assert why.startswith("refused: ")
+        page.goto(site + "/how-it-works/bb-login")
+        cap.mark("sign-in")
+        assert login.attempt(page, "bookiebashing", (BB_USER, BB_PASS), timeout_s=10) is None
+        page.wait_for_load_state()
+        page.wait_for_timeout(500)
+        kept = [*cap.recent, *cap.pinned, *cap.first]
+        assert not any("admin-ajax" in row[2] for row in kept)          # its response
+        index = (tmp_path / "cap" / "index.jsonl").read_text()
+        assert "admin-ajax" not in index
+        for secret in (BB_USER, "u%40example.test", BB_PASS, "not-the-password",
+                       "xoo-el-password="):                              # what was typed, as sent
+            assert not any(secret in str(row) for row in kept), secret
+            assert not _files_holding(tmp_path / "cap", secret), secret
+        assert cap.lost == 0 and cap.event_errors == 0
+        # the control: a POST that names no password field is kept
+        page.evaluate("""() => fetch('/wp-admin/admin-ajax.php',
+                         {method: 'POST', body: 'action=other'}).then(r => r.text())""")
+        page.wait_for_timeout(500)
+        assert any("admin-ajax" in row[2] for row in cap.recent)
+        ctx.close()
+
+
+def _files_holding(root, needle: str) -> list:
+    return [f for f in root.rglob("*") if f.is_file() and needle.encode() in f.read_bytes()]
+
+
 def test_bb_login_form_sent_by_chrome_never_leaves_it(tmp_path, site):
     """The site's script never bound the form: pressing the button would
     have Chrome send it as a GET with the password in the url. That request
