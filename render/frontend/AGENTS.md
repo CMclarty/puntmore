@@ -70,9 +70,11 @@ homage to the bookmaker. What Callum asked for, piece by piece; keep it:
   (`--tool-band`, `--dock-bg` set by the page).
 - **Team fouls rows are shown as the saves rows are** (2 Dec 2026, Callum: "in
   addition to the saves bets, same process but for team fouls"): the feed's
-  `market` `fouls`, one more market on the markets pill (on by default, its
-  glyph a whistle, like the saves' glove), the pick as the feed writes it
-  ("Liverpool 10+ fouls"). Nothing else was added for them. A remembered
+  `market` `fouls`, one more market on Paddy's markets pill (on by default,
+  its glyph a whistle, like the saves' glove), the pick as the feed writes it
+  ("Liverpool 10+ fouls"). Nothing else was added for them, and Hills is as it
+  was: fouls are not on its pill, and each book's pill is measured against its
+  own defaults (`paddy.js`: `BOOK_MARKETS`, `marketsLabel`). A remembered
   filter keeps the markets offered when it was saved (`known`), and a market
   on by default that it never knew is turned on when it is read back
   (`paddy.js::savedMarkets`), so fouls show without a tap while a market

@@ -29,3 +29,44 @@ export function savedMarkets(saved, offered, defaults, known) {
   const kept = saved.filter(m => offered.includes(m))
   return [...kept, ...defaults.filter(m => !known.includes(m) && !kept.includes(m))]
 }
+
+// The markets on the markets pill (pages/CardsPage.jsx), per book. Team fouls
+// (2 Dec 2026) are Paddy's alone: Hills offers what it offered before them.
+const MARKETS = ['corners', 'cards', 'goals', 'saves', 'fouls', 'team_corners', 'team_cards', 'most_corners', 'most_cards']
+// What a filter saved before team fouls was offered: it carries no `known`.
+const MARKETS_BEFORE_FOULS = MARKETS.filter(m => m !== 'fouls')
+// "Most corners / cards" rows carry a FAIR price only — the vendor feed has no
+// Paddy quote for them; the terminal does. Read against the shop screen, so
+// off by default, and Paddy's only.
+const FAIR_ONLY = ['most_corners', 'most_cards']
+export const BOOK_MARKETS = {
+  paddy: MARKETS,
+  hills: MARKETS.filter(m => !FAIR_ONLY.includes(m) && m !== 'fouls'),
+}
+const MARKET_LABELS = { team_corners: 'Team corners', team_cards: 'Team cards',
+  most_corners: 'Most corners', most_cards: 'Most cards' }
+export const marketLabel = m => MARKET_LABELS[m] || m[0].toUpperCase() + m.slice(1)
+
+// A book's markets on by default: all it offers but the fair-only ones.
+export const defaultMarkets = offered => offered.filter(m => !FAIR_ONLY.includes(m))
+
+// Whether a choice is the book's own defaults (the pill then reads "Markets", unmarked).
+export function isDefaultMarkets(markets, offered) {
+  const d = defaultMarkets(offered)
+  return markets.length === d.length && d.every(m => markets.includes(m))
+}
+
+// The markets pill's text.
+export function marketsLabel(markets, offered) {
+  if (isDefaultMarkets(markets, offered)) return 'Markets'
+  if (!markets.length) return 'No markets'
+  return markets.length === 1 ? marketLabel(markets[0]) : `${markets.length} markets`
+}
+
+// The markets of a remembered filter (`saved`, parsed; null when none), for a
+// book offering `offered`: its defaults when there is none (savedMarkets).
+export function filterMarkets(saved, offered) {
+  if (!saved || !Array.isArray(saved.markets)) return defaultMarkets(offered)
+  return savedMarkets(saved.markets, offered, defaultMarkets(offered),
+    Array.isArray(saved.known) ? saved.known : MARKETS_BEFORE_FOULS)
+}
