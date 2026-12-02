@@ -32,9 +32,17 @@ weekday is its next occurrence from today on; "Tomorrow" is tomorrow. Until
 19 Nov these were not read, so every game inside the week had no kick-off and
 the job rested past it.
 
+"Today" is today: the Premier League listing the page held at 11:47 on Tue
+1 Dec 2026 (dump pp-epl-most-20261201-114727, trimmed into
+tests/fixtures/pp_listing/epl_today.html) put that evening's game under
+"Today", then "Tomorrow", "Thursday", "Saturday", "Sunday". Until 2 Dec it was
+not read, so a game was never opened on the day it was played: on Wed 2 Dec
+that day's eight Premier League games were all under "Today" and the sweep
+opened only Thursday's one (the register, 2 Dec 2026).
+
 NOT read, because no real page has shown them: whatever Paddy writes over
-today's or in-play games ("Today", "In-Play" or anything else), and a footer
-label that is not a time. A fixture under such a header, or with such a label, has no
+in-play games ("In-Play" or anything else), and a footer label that is not a
+time. A fixture under such a header, or with such a label, has no
 kick-off: the runner does not open it, and says so when no fixture on the
 job's listings has one.
 
@@ -80,8 +88,11 @@ class Fixture:
 def day_date(header: str, today: date) -> date | None:
     """"Saturday 21" -> the first date from LOOK_BACK_DAYS before `today` with
     that weekday and day of the month; "Saturday" -> the next Saturday from
-    `today` on; "Tomorrow" -> tomorrow; None for any other header."""
+    `today` on; "Today" -> today; "Tomorrow" -> tomorrow; None for any other
+    header."""
     header = " ".join(header.split())
+    if header == "Today":
+        return today
     if header == "Tomorrow":
         return today + timedelta(days=1)
     m = _DAY.match(header)

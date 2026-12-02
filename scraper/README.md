@@ -723,7 +723,7 @@ Targets are of these kinds:
 - **matches**: a league's listing page, e.g. a Paddy competition, whose match
   links are opened up to `max_tabs` at a time. Each match tab clicks the
   market's tabs once, then stays open. A tab that goes quiet is reloaded once,
-  then retired. `listings` (in `[target.matches]`, at most 8, each on a host
+  then retired. `listings` (in `[target.matches]`, at most 9, so the url and they hold ten leagues; each on a host
   allowed for the site, none repeating `url` or each other) adds further
   competitions' listing pages to the same job (Callum, 12 Nov 2026): each is
   kept open in its own tab (`<name>:list`, then `<name>:list:1`, ...), loaded
@@ -731,8 +731,8 @@ Targets are of these kinds:
   match links are interleaved (the first of each listing, then the second of
   each, ...), so every competition gets a tab before any gets two;
   `max_tabs` is for the whole job. A listing tab is parsed like any other of
-  the job's tabs. `watch_tabs` adds match pages that are never clicked
-  ("Watch pages", below).
+  the job's tabs. `watch_tabs` adds match pages whose market tabs are not
+  clicked ("Watch pages", below).
   Only games kicking off within the job's window are opened (`within_h`, or
   `games.within_h`, 48 h; Callum, 12 Nov 2026): the kick-off of each match
   link is read off the listing the job already has open (`parsers/
@@ -844,8 +844,8 @@ Paddy saves price. Paddy's goalkeeper saves arrive on a match page's first
 load and keep refreshing while its first tab, Popular, is the one on screen,
 which is what a page just loaded shows; the market-tab clicks (36-59 s a page
 a round) are what costs. A watch page is a match page the job opens and then
-never clicks: no market tab, no scroll, nothing beyond what the runner does
-to any page it reads. `pp_most` reads its saves off the arrival event-page and
+clicks no market tab on: nothing beyond what the runner does to any page it
+loads (every load settles with a wheel scroll down and back). `pp_most` reads its saves off the arrival event-page and
 the polls as on any match page; it has no corners or cards rows, and that
 absence deletes nothing (Render keeps each row it is sent until it ages out),
 fails nothing and raises no alert.
@@ -875,7 +875,7 @@ rule), `open_gap_min` between any two openings of either kind,
 and `targets show` give the job's detail as "match pages: 6 clicked, 4 watch".
 
 **The league list is `matches.listings`** (with the job's `url` first), at
-most 8 further listing pages, each a Paddy competition listing on Paddy's own
+most 9 further listing pages (ten leagues with the url), each a Paddy competition listing on Paddy's own
 hosts. Each league added is one more listing tab, relisted every
 `relist_min`, and all of its games in the window become pages. A listing url
 is taken from Paddy's real site (the competition's page, as
@@ -934,13 +934,58 @@ What the existing limits mean for the number, at the code's defaults
   fill the spacing; a page due a recycle is served before a new page
   is opened, so beyond that more `watch_tabs` opens little more until
   `recycle.hours` is raised.
-- `tab_max_hours` closes a page that long after it opened. Since 2 Dec 2026 a
+- `tab_max_hours` (1 to 24 hours; under an hour a page was closed and
+  opened again in a loop) closes a page that long after it opened. Since 2 Dec 2026 a
   game still inside the window is not retired for it: the opener opens it
   again in its turn, after `open_gap_min` and through the pacer (before, it
   stayed off until the job changed or the Scraper restarted). A game that has
   kicked off or left the window, a page still dead after its stale reload,
   and any page of a job with no window (`within_h` 0, no kick-off known) are
   retired as before.
+
+At the live settings of 2 Dec 2026 (`recycle.hours` 4, `restart.hours`
+8-12, `paddypower.load_gap_s` 90 by default, `relist_min` 60, `stale_min` 20,
+ten leagues):
+- Spacing gives about 22 to 40 Paddy loads an hour (28 on average). The ten
+  listings' relists take about 9 of them, and each open page's recycle about
+  a quarter of a load an hour, so the spacing would hold about 80 pages.
+- Stale reloads: none on 2 Dec 2026. From 07:53 to 08:49 the six match pages
+  open (clicked, then left on Popular by their click round) were never
+  reloaded for going quiet: a page on Popular keeps receiving its prices, which
+  counts as activity. A watch page sits on the same tab, so it should count
+  the same, but that is still to be seen live. If quiet watch pages were
+  reloaded every `stale_min` (20), each would cost 3 loads an hour and the
+  spacing would hold only about 6 of them.
+- Market-tab clicks are written down as Paddy loads because Paddy rewrites
+  the page's address on a tab click (`?tab=corners`). They take no slot in the
+  spacing, but they fill `status`'s count: 38 in the hour to 08:47 on 2 Dec,
+  most of them clicks.
+- What sets the pace is filling the pages. Quiet hours (01:00-07:00) close
+  every page; from 07:00 the listings come first (about 20 minutes for ten),
+  then one match page every 4 to 6.4 minutes. That makes 20 pages by about
+  09:00 and 30 by about 10:00.
+- If that is too slow, the levers are Callum's: a shorter `open_gap_min` on
+  the job (at least 2), a shorter `paddypower.load_gap_s`, or fewer leagues.
+  For stale reloads, should they appear, a longer `stale_min` on the job. Nothing
+  here changes them.
+
+When the opener has room for a match page and opens none, the job says why,
+in its status detail and once in its log:
+- "no game left to open: 6 in the window have a page; 8 match links have no
+  kick-off read" (a link without a readable kick-off is never opened).
+- "match page not opened: <the guard's reason>".
+- The open gap ("next match page after 09:04") and the pacer ("match page
+  waiting for the gap between paddypower loads") are the normal pace. They
+  show in the status, and reach the log only once one has held for 10
+  minutes.
+
+A clicked page whose click round finds neither Corners nor Cards offered
+(Paddy offers neither on many of its other leagues' games, seen on 2 Dec 2026)
+becomes a watch page while the job has watch room, and its clicked slot goes
+to the next game. It is said once in the log. It may take a clicked slot
+again once its page is fresh (a recycle or stale reload), since Paddy adds
+those tabs as kick-off nears. With no watch room it stays clicked, as
+before.
 
 Six fields say when and who first (`schedule.py`):
 - **`near_min`** and **`near_hours`** (default 3): the kick-off sweep. A

@@ -86,7 +86,7 @@ def test_a_day_in_next_month(show):
 
 
 def test_a_header_it_has_not_seen_gives_no_kickoff(show):
-    html = FIXTURE.replace("<span>Sunday 22</span>", "<span>Today</span>")
+    html = FIXTURE.replace("<span>Sunday 22</span>", "<span>In-Play</span>")
     f = pp_listing.fixtures(show(html), NOW)
     league = BASE + "/football/english-premier-league/"
     assert f[league + "hull-v-brighton-36296140"].kickoff is None
@@ -135,12 +135,36 @@ def test_a_page_that_cannot_be_read_is_empty():
     ("Monday", date(2026, 11, 19), date(2026, 11, 23)),
     ("Thursday", date(2026, 11, 19), date(2026, 11, 19)),
     ("Sunday", date(2026, 12, 30), date(2027, 1, 3)),
-    ("Today", date(2026, 11, 12), None),
+    ("Today", date(2026, 11, 12), date(2026, 11, 12)),           # seen on 1 Dec 2026
     ("In-Play", date(2026, 11, 12), None),
     ("Popular Football Betting", date(2026, 11, 12), None),
 ])
 def test_day_headers(header, today, want):
     assert pp_listing.day_date(header, today) == want
+
+
+TODAY = (pathlib.Path(__file__).parent / "fixtures" / "pp_listing" / "epl_today.html").read_text()
+
+
+def test_todays_games_on_the_real_listing_have_their_kickoff(show):
+    """The listing of Tue 1 Dec 2026, 11:47 (epl_today.html): "Today" over that
+    evening's game, then "Tomorrow" (Wednesday's eight), "Thursday", "Saturday",
+    "Sunday". Until 2 Dec "Today" was not read, so on the day itself a game's
+    page was never opened: on Wed 2 Dec the eight were all under "Today"."""
+    now = _at(2026, 12, 1, 11, 47)
+    k = pp_listing.kickoffs(show(TODAY), now)
+    league = BASE + "/football/english-premier-league/"
+    assert len(k) == 20
+    assert k[league + "coventry-v-ipswich-36352798"] == _at(2026, 12, 1, 20, 0)
+    assert k[league + "chelsea-v-crystal-palace-36348365"] == _at(2026, 12, 2, 19, 30)
+    assert k[league + "tottenham-v-fulham-36348361"] == _at(2026, 12, 3, 20, 0)
+    assert k[league + "tottenham-v-arsenal-36381340"] == _at(2026, 12, 6, 16, 30)
+    # The next day, as the page stood on Wed 2 Dec: Wednesday's eight under "Today".
+    wed = TODAY.replace("<span>Today</span>", "<span>Yesterday</span>", 1).replace(
+        "<span>Tomorrow</span>", "<span>Today</span>", 1)
+    k = pp_listing.kickoffs(show(wed), _at(2026, 12, 2, 8, 50))
+    assert k[league + "chelsea-v-crystal-palace-36348365"] == _at(2026, 12, 2, 19, 30)
+    assert sum(1 for v in k.values() if v < _at(2026, 12, 3, 0, 0)) == 8
 
 
 def test_the_name_falls_back_to_the_urls_slug():
