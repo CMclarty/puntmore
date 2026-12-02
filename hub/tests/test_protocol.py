@@ -40,6 +40,7 @@ def _prices(**body):
 def test_a_prices_drop_names_a_paddy_route_or_2ups_bookie_bashing_route():
     validator.validate(_prices())
     validator.validate(_prices(route="/api/paddy/saves-fair"))
+    validator.validate(_prices(route="/api/paddy/fouls-fair"))
     validator.validate(_prices(route="/api/2up/bb"))
     for bad in ("/api/finder/rows", "/api/paddy/feed", "/api/2up/feed", "hub:tips", ""):
         with pytest.raises(ValidationError):

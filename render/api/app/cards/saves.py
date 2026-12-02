@@ -56,6 +56,15 @@ reads "Brentford keeper 4+ saves", the team as the fixture names it
 The fair price is taken as given — it is already de-vigged — so a row's
 "pinnacle_odds" and "fair_odds" are both the Bookie Bashing figure and its
 margin is 0. Where only one side is sent, the other is its complement.
+
+ONE PROCESS, TWO MARKETS (2 Dec 2026). Team fouls (cards/fouls.py; Callum:
+"in addition to the saves bets, same process but for team fouls") are the
+same process: Paddy's "Team To Commit N Or More Fouls" per team against Bookie
+Bashing's fair for that team and N. Everything here is written over a
+`PerTeamMarket` (its names and its own two stores and last pass), `MARKET`
+being the saves'; every saves name below keeps its meaning and its default,
+so the saves are unchanged. Each market keeps its own stores: a keeper's
+fair never prices a team's fouls, or the other way round.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -99,40 +108,61 @@ def _utcnow() -> datetime:
 
 
 @dataclass
-class FairSaves:
+class FairLine:
+    """Bookie Bashing's fair for one team's "N or more" (saves: its keeper's;
+    fouls: the team's)."""
     home: str
     away: str
     kickoff: datetime
-    side: str        # the keeper's: "home" | "away"
-    line: float      # N - 0.5 for "N or more saves"
+    side: str        # the team's (the keeper's): "home" | "away"
+    line: float      # N - 0.5 for "N or more"
     over: float      # fair decimal odds
     under: float
-    team: str = ""   # the keeper's team as Bookie Bashing's builder names it
+    team: str = ""   # the team as Bookie Bashing names it
     received: datetime = field(default_factory=_utcnow)   # the last post carrying it, or `made`
     made: datetime | None = None     # when the fair was made, as the post says (FRESHNESS)
 
 
-STORE = TTLCache(ttl=FAIR_TTL, maxsize=FAIR_MAXSIZE)
+FairSaves = FairLine
 
 
 @dataclass
-class PaddyKeeper:
-    """Paddy Power's price for one goalkeeper to make `n` or more saves."""
+class PaddyLine:
+    """Paddy Power's price for one team's "n or more" (saves: one goalkeeper
+    to make n or more saves; fouls: one team to commit n or more fouls)."""
     home: str
     away: str
     kickoff: datetime
-    side: str        # the keeper's: "home" | "away"
-    team: str        # the keeper's team as Paddy names it ("" if not sent)
-    n: int           # "n or more saves"
+    side: str        # the team's (the keeper's): "home" | "away"
+    team: str        # the team as Paddy names it ("" if not sent)
+    n: int           # "n or more"
     price: float     # Paddy's decimal odds
     received: datetime = field(default_factory=_utcnow)   # the last post carrying it
 
 
+PaddyKeeper = PaddyLine
+
+
+@dataclass(frozen=True, eq=False)
+class PerTeamMarket:
+    """One of Paddy's per-team "N or more" markets priced against Bookie
+    Bashing's fair for the same team and N: its names and its own stores."""
+    name: str            # the feed's `market`, the rows' `basis`, the diagnostics' key
+    paddy_market: str    # the Paddy row's `market` on /most-prices; value rows' key is `<it>_<side>`
+    fairs: TTLCache      # Bookie Bashing's fairs
+    prices: TTLCache     # Paddy's prices
+    last_run: dict       # the Paddy sweep's last pass, for /paddy/diagnostics
+
+
+STORE = TTLCache(ttl=FAIR_TTL, maxsize=FAIR_MAXSIZE)
 PADDY_STORE = TTLCache(ttl=PADDY_TTL, maxsize=PADDY_MAXSIZE)
 
 # What the Paddy sweep's last pass did, for /paddy/diagnostics (`status`).
 # Written by the sweep alone (saves_value(record=True)), never a page.
 LAST_RUN: dict = {}
+
+# The saves: the default of every function below.
+MARKET = PerTeamMarket("saves", "keeper_saves", STORE, PADDY_STORE, LAST_RUN)
 
 
 def complete(over: float | None, under: float | None) -> tuple[float, float] | None:
@@ -149,22 +179,25 @@ def complete(over: float | None, under: float | None) -> tuple[float, float] | N
     return (one, other) if over else (other, one)
 
 
-def store(entries: list[FairSaves], now: datetime | None = None) -> None:
+def store(entries: list[FairLine], now: datetime | None = None, *,
+          market: PerTeamMarket | None = None) -> None:
     """Stamp each entry `received`: the post's time, or when the fair was made
-    when the row says so (never later than the post), and keep it."""
+    when the row says so (never later than the post), and keep it in the
+    market's fairs (the saves' unless told)."""
     now = now or _utcnow()
     for e in entries:
         e.received = now if e.made is None else min(now, e.made)
-    STORE.set_many(((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.line), e)
-                   for e in entries)
+    (market or MARKET).fairs.set_many(
+        ((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.line), e) for e in entries)
 
 
-def store_paddy(entries: list[PaddyKeeper], now: datetime | None = None) -> None:
+def store_paddy(entries: list[PaddyLine], now: datetime | None = None, *,
+                market: PerTeamMarket | None = None) -> None:
     now = now or _utcnow()
     for e in entries:
         e.received = now
-    PADDY_STORE.set_many(((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e)
-                         for e in entries)
+    (market or MARKET).prices.set_many(
+        ((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e) for e in entries)
 
 
 def _parse_time(raw: str) -> datetime | None:
@@ -200,12 +233,13 @@ def _best_match(home: str, away: str, start: datetime | None, entries, key) -> d
 
 
 def fair_for_keeper(home: str, away: str, kickoff: datetime | str, side: str,
-                    entries=None) -> dict[float, FairSaves]:
-    """One goalkeeper's fair lines, by line (N - 0.5): the game matched by
-    `_best_match` (both names, the kick-off within KICKOFF_TOLERANCE_HOURS;
-    an unreadable kick-off matches nothing), the keeper by his side. Every
-    entry given, fresh or not: `saves_value` filters by age first."""
-    entries = STORE.values() if entries is None else entries
+                    entries=None, *, market: PerTeamMarket | None = None) -> dict[float, FairLine]:
+    """One goalkeeper's (one team's) fair lines, by line (N - 0.5): the game
+    matched by `_best_match` (both names, the kick-off within
+    KICKOFF_TOLERANCE_HOURS; an unreadable kick-off matches nothing), the
+    keeper by his side. Every entry given (else the market's store), fresh or
+    not: `saves_value` filters by age first."""
+    entries = (market or MARKET).fairs.values() if entries is None else entries
     start = _parse_time(kickoff) if isinstance(kickoff, str) else kickoff
     if start is not None and start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
@@ -213,7 +247,7 @@ def fair_for_keeper(home: str, away: str, kickoff: datetime | str, side: str,
                        key=lambda e: e.line)
 
 
-def _paddy_for(event: dict, entries) -> dict[tuple[str, int], PaddyKeeper]:
+def _paddy_for(event: dict, entries) -> dict[tuple[str, int], PaddyLine]:
     """Paddy's keeper prices for one fixture, by (side, n): best team match,
     on the right day — most.py::_paddy_for's rule, with `_best_match`'s
     reverse and tie rules."""
@@ -227,17 +261,20 @@ def _age_s(e, now: datetime) -> float:
 
 
 def saves_value(events: list[dict], min_edge: float, prices=None, fairs=None, *,
-                now: datetime | None = None, record: bool = False) -> list[CardValueRow]:
-    """Value rows for Paddy's "keeper to make N or more saves" prices that have
-    Bookie Bashing's fair for that keeper at line N - 0.5. Over only, fresh
+                now: datetime | None = None, record: bool = False,
+                market: PerTeamMarket | None = None) -> list[CardValueRow]:
+    """Value rows for Paddy's "keeper to make N or more saves" prices (or the
+    market's: "team to commit N or more fouls") that have Bookie Bashing's
+    fair for that keeper (team) at line N - 0.5. Over only, fresh
     prices only (PADDY_MAX_AGE_S, FAIR_MAX_AGE_S), Paddy's price from
     MIN_PADDY_ODDS to MAX_PADDY_ODDS, never an edge above
     MAX_PLAUSIBLE_EDGE. Paddy Power's board only: the caller
     (feed.price_events) sees to that. `record`: the sweep's pass, which
-    alone writes LAST_RUN."""
+    alone writes the market's last pass (LAST_RUN for the saves)."""
+    market = market or MARKET
     now = now or _utcnow()
-    prices = PADDY_STORE.values() if prices is None else prices
-    fairs = STORE.values() if fairs is None else fairs
+    prices = market.prices.values() if prices is None else prices
+    fairs = market.fairs.values() if fairs is None else fairs
     fresh_prices = [p for p in prices if _age_s(p, now) <= PADDY_MAX_AGE_S]
     fresh_fairs = [f for f in fairs if _age_s(f, now) <= FAIR_MAX_AGE_S]
     rows: list[CardValueRow] = []
@@ -245,7 +282,7 @@ def saves_value(events: list[dict], min_edge: float, prices=None, fairs=None, *,
     paired = implausible = outside = 0
     for event in events if fresh_prices else []:
         home, away = event.get("home_team", ""), event.get("away_team", "")
-        by_side: dict[str, dict[float, FairSaves]] = {}
+        by_side: dict[str, dict[float, FairLine]] = {}
         for (side, n), quote in _paddy_for(event, fresh_prices).items():
             matched.add(id(quote))
             if side not in by_side:
@@ -265,7 +302,7 @@ def saves_value(events: list[dict], min_edge: float, prices=None, fairs=None, *,
                 continue
             if edge < min_edge:
                 continue
-            market_key = f"keeper_saves_{side}"
+            market_key = f"{market.paddy_market}_{side}"
             rows.append(CardValueRow(
                 event_id=event["id"],
                 home_team=home,
@@ -281,13 +318,13 @@ def saves_value(events: list[dict], min_edge: float, prices=None, fairs=None, *,
                 fair_odds=round(fair.over, 3),
                 pinnacle_margin=0.0,
                 edge=edge,
-                basis="saves",
+                basis=market.name,
             ))
     if record:
         unmatched = sorted({f"{p.home} v {p.away}" for p in fresh_prices
                             if id(p) not in matched})
-        LAST_RUN.clear()
-        LAST_RUN.update(
+        market.last_run.clear()
+        market.last_run.update(
             at=now.isoformat(), paddy_prices=len(prices), fairs=len(fairs),
             stale_paddy=len(prices) - len(fresh_prices), stale_fairs=len(fairs) - len(fresh_fairs),
             matched=len(matched), paired=paired, outside_odds_limits=outside,
@@ -303,8 +340,8 @@ def _ages(entries, now: datetime) -> dict | None:
     return {"oldest": round(max(ages)), "newest": round(min(ages))} if ages else None
 
 
-def status(now: datetime | None = None) -> dict:
-    """/paddy/diagnostics' `saves`: what is held now (sizes, the ages of the
+def status(now: datetime | None = None, *, market: PerTeamMarket | None = None) -> dict:
+    """/paddy/diagnostics' `saves` (`fouls` for that market): what is held now (sizes, the ages of the
     oldest and newest entry, evictions by the size ceiling) and the sweep's
     last pass (LAST_RUN): stale entries skipped, Paddy prices `matched` to a
     sweep fixture, `paired` with a fair for that keeper at that line,
@@ -313,14 +350,15 @@ def status(now: datetime | None = None) -> dict:
     and `value_rows` at the board's minimum edge, and up to five fresh
     `unmatched` games (a team name the alias table does not fold, a derby
     posted the wrong way round, or no such fixture)."""
+    market = market or MARKET
     now = now or _utcnow()
-    paddy, fairs = PADDY_STORE.values(), STORE.values()
-    run = dict(LAST_RUN)
+    paddy, fairs = market.prices.values(), market.fairs.values()
+    run = dict(market.last_run)
     return {
         "paddy_prices_held": len(paddy), "fairs_held": len(fairs),
         "paddy_age_s": _ages(paddy, now), "fairs_age_s": _ages(fairs, now),
         "paddy_max_age_s": PADDY_MAX_AGE_S, "fair_max_age_s": FAIR_MAX_AGE_S,
-        "evicted": {"paddy": PADDY_STORE.evicted, "fairs": STORE.evicted},
+        "evicted": {"paddy": market.prices.evicted, "fairs": market.fairs.evicted},
         "last_pass_at": run.get("at"),
         "stale_paddy": run.get("stale_paddy", 0), "stale_fairs": run.get("stale_fairs", 0),
         "matched": run.get("matched", 0), "paired": run.get("paired", 0),

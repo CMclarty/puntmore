@@ -22,7 +22,7 @@ in one pull request.
 |---|---|---|
 | `scraper_tips` | `<scraper data>/hub/tips/<ms>-<source>.json`, one per run of a target posting to `hub:<channel>` (a Finder source) | `source, at, url, channel, trust_weight, rows[]`; every row has `event, market, selection` and its `tip_id` (`$defs/scraper_tip_row`) |
 | `scraper_event` | `<scraper data>/hub/events/<ms>-<ref>.json` | `kind` (`unhealthy_source` or `blocked_source`), `ref`, `detail`, `at` |
-| `scraper_prices` | `<scraper data>/hub/prices/<ms>-<source>-<8hex>.json`, one per parse of one tab of a target whose `post` is a Render route; the 8 hex are the start of the `msg_id`, so two tabs parsed in one tick are two files | `source` (the target's name), `at` (the parse), `url` (the target's), `route` (`/api/paddy/most-prices`, `/api/paddy/saves-fair` or `/api/2up/bb`, nothing else), `rows[]` (at least one object, the parser's rows unchanged) |
+| `scraper_prices` | `<scraper data>/hub/prices/<ms>-<source>-<8hex>.json`, one per parse of one tab of a target whose `post` is a Render route; the 8 hex are the start of the `msg_id`, so two tabs parsed in one tick are two files | `source` (the target's name), `at` (the parse), `url` (the target's), `route` (`/api/paddy/most-prices`, `/api/paddy/saves-fair`, `/api/paddy/fouls-fair` (2 Dec 2026; no parser posts there yet) or `/api/2up/bb`, nothing else), `rows[]` (at least one object, the parser's rows unchanged) |
 
 `at` is unix seconds. Every file is written atomically (temp file + rename), so the Hub never reads
 half a file: it reads only `*.json`, never a `*.json.tmp`. The Hub moves each tips or events file to

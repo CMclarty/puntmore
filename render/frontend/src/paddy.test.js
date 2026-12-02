@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { age, kickoff, snapOdds } from './paddy'
+import {
+  age, BOOK_MARKETS, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, marketLabel, marketsLabel,
+  savedMarkets, snapOdds,
+} from './paddy'
 
 describe('age', () => {
   const now = Date.parse('2026-11-08T15:05:00Z')
@@ -31,5 +34,60 @@ describe('snapOdds', () => {
     expect(snapOdds(2.3, 2.5)).toBe(2.3)
     expect(snapOdds(2.7, 2.5)).toBe(2.7)
     expect(snapOdds(8, 2.5)).toBe(8)
+  })
+})
+
+describe('savedMarkets', () => {
+  const offered = ['corners', 'saves', 'fouls', 'most_cards']
+  const defaults = ['corners', 'saves', 'fouls']
+  it('keeps what was saved, less what is no longer offered', () => {
+    expect(savedMarkets(['saves', 'gone'], offered, defaults, offered)).toEqual(['saves'])
+  })
+  it('turns on a default market the saved filter never knew', () => {
+    // saved before team fouls existed: fouls is on, a market turned off stays off
+    expect(savedMarkets(['saves'], offered, defaults, ['corners', 'saves', 'most_cards']))
+      .toEqual(['saves', 'fouls'])
+  })
+  it('leaves a known market off when it was turned off', () => {
+    expect(savedMarkets(['corners'], offered, defaults, offered)).toEqual(['corners'])
+  })
+  it('never turns on a market that is off by default', () => {
+    expect(savedMarkets([], offered, defaults, ['corners', 'saves', 'fouls'])).toEqual([])
+  })
+})
+
+describe('the markets pill, per book', () => {
+  // On main before team fouls, Hills offered these, and its pill read "Markets" at its defaults.
+  const HILLS_ON_MAIN = ['corners', 'cards', 'goals', 'saves', 'team_corners', 'team_cards']
+  const hills = BOOK_MARKETS.hills
+  const paddy = BOOK_MARKETS.paddy
+  it('leaves Hills its chips as they were: no Fouls', () => {
+    expect(hills).toEqual(HILLS_ON_MAIN)
+    expect(hills.map(marketLabel)).toEqual(['Corners', 'Cards', 'Goals', 'Saves', 'Team corners', 'Team cards'])
+  })
+  it('gives Paddy a Fouls chip, on by default', () => {
+    expect(paddy.map(marketLabel)).toContain('Fouls')
+    expect(defaultMarkets(paddy)).toContain('fouls')
+    expect(defaultMarkets(paddy)).not.toContain('most_corners')
+  })
+  it('reads "Markets" on Hills with no saved filter, a filter saved on main, or one saved now', () => {
+    for (const saved of [null, { markets: HILLS_ON_MAIN }, { markets: HILLS_ON_MAIN, known: hills }]) {
+      const markets = filterMarkets(saved, hills)
+      expect(markets).toEqual(HILLS_ON_MAIN)
+      expect(isDefaultMarkets(markets, hills)).toBe(true)
+      expect(marketsLabel(markets, hills)).toBe('Markets')
+    }
+  })
+  it('keeps a Hills choice as it was', () => {
+    expect(marketsLabel(filterMarkets({ markets: ['saves'] }, hills), hills)).toBe('Saves')
+    expect(marketsLabel(filterMarkets({ markets: [] }, hills), hills)).toBe('No markets')
+    expect(isDefaultMarkets(filterMarkets({ markets: ['corners', 'cards'] }, hills), hills)).toBe(false)
+  })
+  it('turns Fouls on for a Paddy filter saved before it, so the pill still reads "Markets"', () => {
+    const before = ['corners', 'cards', 'goals', 'saves', 'team_corners', 'team_cards']
+    const markets = filterMarkets({ markets: before }, paddy)
+    expect(markets).toContain('fouls')
+    expect(marketsLabel(markets, paddy)).toBe('Markets')
+    expect(marketsLabel(filterMarkets(null, paddy), paddy)).toBe('Markets')
   })
 })

@@ -515,6 +515,12 @@ names and no other; older names appear only in `docs/retired.md`.
   up is detached first). What the session does not see, where Playwright's event did: a
   page's workers' and cross-site iframes' requests; that every job still reads is to be
   checked live, as are the driver's memory and Chrome's over a full run.
+- **Corners and cards are no longer clicked** (2 Dec 2026). Callum: "We don't need corners and
+  cards anymore". The Paddy sweep no longer clicks Corners or Cards: the live job's
+  `market_tabs` is empty (`[]`), so its match pages stay on Paddy's first tab, Popular, where the
+  saves and team fouls are. The code that reads Paddy's "most corners / most cards" three-ways
+  (`pp_most`'s most rows, Render's `cards/most.py` and its fair-only rows) and the clicked-page
+  machinery for them are still in the tree; their removal is owed, in a pull request of its own.
 - **Never guess a tip.** Parsers are written from real pages only; a parser
   that cannot read the page returns nothing and `min_rows` raises the alarm.
 
@@ -736,6 +742,27 @@ The older product decisions, settled while the coupon tracker was built.
   midnight passes mid-way; a call held to about 20 seconds; a keeper's line shown twice gives
   no row; Render's ingest taking `fresh_at`, rather than the parser posting only once a
   refresh (which would trip the no-rows alert and lose an hour's fairs to one failed post).
+- **Team fouls, the saves' process** (2 Dec 2026). Callum: "in addition to the saves bets, same
+  process but for team fouls", and, to the plan, "ok, build it". Paddy sells "Team To Commit N
+  Or More Fouls" per team (TEAM_TO_COMMIT_<N>_OR_MORE_FOULS, two runners named by team, N = 9..16
+  on the Popular tab and 8..16 on Cards & Fouls, seen 2 Dec 2026) on the same arrival event-page
+  as the goalkeeper saves. The Paddy sweep's parser (`pp_most`) reads them from that payload with
+  no further load or click, by the saves' rules (one row per team and N, `team_fouls`, sent only
+  while fresh, a watch page included), posted with the saves to `/api/paddy/most-prices`. The fair
+  is Bookie Bashing's for that team and N, to come from the same Betbuilder Coupon reader with nine
+  presets `Home 8 Fouls` ... `Home 16 Fouls` in Callum's account; their table rows had not been
+  seen on 2 Dec 2026, so that reader is not changed yet. Render takes the fairs on
+  `POST /api/paddy/fouls-fair` (`ingest`): one team's "N or more" per row, `line` N − 0.5 as the
+  saves fairs, `fresh_at` aged as theirs. Render prices them with the saves' code, generalised
+  over a market (`cards/saves.py`, `cards/fouls.py`), on stores of their own; the feed's `market`
+  is `fouls`, the pick "Liverpool 10+ fouls", the diagnostics a `fouls` block; the Paddy page
+  shows them where and as it shows the saves rows. Paddy's fouls prices come from Paddy's page,
+  never OddsPapi, as the saves'. The builder's calls, not Callum's: the saves' limits for fouls
+  (Paddy's price from 1.1 to 10, the 15-minute and 2-hour ages, +100% a misread, the minimum
+  edge); one alert per team per game, as per keeper; `n` accepted from 1 to 30; a fair row with no
+  `side` refused ("no side"); the names (`team_fouls`, `team_fouls_<side>`, `fouls`); a whistle
+  for its market glyph on the page; a remembered market filter turning on a market it never knew
+  (so the fouls show without a tap).
 
 ### Design
 
