@@ -531,6 +531,57 @@ The older product decisions, settled while the coupon tracker was built.
   deal with it". The window is the Games setting: Callum, 1 Dec 2026, "It should only scrape
   for games in the next 72 hours" (`games.within_h` set to 72 that day).
   Callum, 1 Dec 2026: "set a limit of 10 odds as the upper limit and 1.1 as the lowest".
+- **The saves fairs are read off Bookie Bashing's Betbuilder Coupon** (1 Dec 2026), parser
+  `bb_saves_coupon`, on `https://www.bookiebashing.net/tools/daily/#/coupon`: one table prices
+  every keeper's "N or more saves" for every game added, where `bb_saves` drives the bet
+  builder one keeper and one line at a time (about 70 seconds of clicking, selecting and
+  typing in every pass of the Scraper's loop, and it does not get round every game). Callum,
+  1 Dec 2026: "Actually I think the betbuilder coupon tool might be a faster way of pulling the
+  whole coupon in one request", and, once it was shown working, "ok great, lets use that in the
+  tool". Its first aim is the load on Bookie Bashing, ahead of freshness. Callum, 1 Dec 2026:
+  "technically the prime target is reducing scraping load on BB", and "the fair odds very
+  rarely change, it's the paddy odds that get cut and change". So between refreshes a call
+  touches nothing and reads the table already drawn. A refresh comes every
+  `bb.coupon_update_every_s` (its own setting, 3600 s by default, 600 to 5400), on a new
+  London day, and on a fresh page: "Update Data" pressed, the tool's data dot seen not green
+  and then green (a dot that stays green is no proof), "Clear Games", each competition added
+  again, the table drawn; only then are the fairs fresh, from the time of the press. That is
+  11 actions. Nothing seen on 1 Dec 2026 shows that "Update Data" alone re-prices the table
+  (not one fair moved across a press), nor that clearing and adding alone fetch new data, so a
+  refresh does both; a live check, a fair seen to move on a press alone, could cut it to the
+  press. A reload loses the coupon and its games (seen 1 Dec 2026), so a fresh page first
+  chooses the coupon and adds one competition for the "Update Data" button: about 15
+  actions and the load. The parser marks the page active on calls that work, and on failing
+  ones for their first 30 minutes, then lets it go for the runner's stale reload; fresh pages
+  otherwise come from the recycle and restarts, and the job's `every_min` is cleared when it
+  is switched over. Steady state is about 11 actions an hour on Bookie Bashing; each failure
+  path is held by a per-job clock that a reload or restart does not reset, its worst hour
+  stated in the parser's docstring. Old fairs are never posted as fresh: rows are handed over
+  only while the fairs are under 6600 seconds old, and each carries `fresh_at`, the press's
+  time; Render's `/api/paddy/saves-fair` ages the fair from it instead of from each minute's
+  re-send, so no saves fair is priced more than 2 hours (`FAIR_MAX_AGE_S`) after the refresh
+  that made it. A row without `fresh_at` (`bb_saves`, an older Scraper) is aged from its post,
+  as before, so the Scraper, the Hub and Render can be updated in any order. Its rows are
+  otherwise `bb_saves`' rows, posted to the same route. It depends on what is in
+  Callum's Bookie Bashing account, made by hand: the eight presets `Home 3 Saves` ...
+  `Home 10 Saves` (the keeper's N or more saves, saved under the bookmaker "Paddy Power") and
+  the saved coupon `Keeper saves` holding them. The Scraper never writes to the account from
+  this parser: it presses only "Clear Games", "Add Game(s)" and "Update Data", selects only
+  that coupon, a competition and "all" games, and types nothing; a missing coupon is said,
+  never made. One job runs it: a second page running it is refused. `bb_saves` stays as the
+  fallback, and the `bb-saves` job keeps it, until the new parser has run live and the job's
+  `parser` is changed by a `targets` edit (Callum's, after a live check of what its docstring
+  lists as not yet seen); the `bb-coupon-look` job is removed first, as two tabs on one coupon
+  would undo each other. The builder's calls, not Callum's: the competitions it adds (the
+  three the Paddy sweep covers: English Premier League, Spanish La Liga, Italian Serie A); a
+  refresh being the press and the games added again; the one-competition bootstrap on a fresh
+  page; fairs handed over until 6600 seconds old; the retry clocks (10 minutes for a
+  bootstrap, a failed refresh and a coupon that did not take; 5 minutes between presses); 30
+  minutes of failing before a page is let go; a coupon left empty resting an hour, doubling;
+  a coupon whose games are all hidden kept open, not rested; adding started again when
+  midnight passes mid-way; a call held to about 20 seconds; a keeper's line shown twice gives
+  no row; Render's ingest taking `fresh_at`, rather than the parser posting only once a
+  refresh (which would trip the no-rows alert and lose an hour's fairs to one failed post).
 
 ### Design
 

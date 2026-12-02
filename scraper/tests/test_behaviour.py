@@ -57,6 +57,10 @@ OLD = {
     "games.within_h": 48, "games.look_again_s": 86400,
     "bb.call_budget_s": 40.0, "bb.update_every_s": 1800, "bb.update_tries": 3,
     "bb.xsaves_retries": 3, "bb.settle_s": 0.25,
+    # new with the Betbuilder Coupon reader (1 Dec 2026, Callum: "technically the prime
+    # target is reducing scraping load on BB", "the fair odds very rarely change, it's the
+    # paddy odds that get cut and change"); no constant before
+    "bb.coupon_update_every_s": 3600,
     # new with the Scraper's own alerts (12 Nov 2026, Callum); no constant before
     "alerts.stuck_s": 180, "alerts.failing_min": 15, "alerts.no_rows_min": 60,
 }

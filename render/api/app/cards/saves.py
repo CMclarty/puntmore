@@ -7,7 +7,8 @@ and bookiebashing, oddspapi has nothing to deal with it".
 THE FAIR. Pinnacle does not post a saves ladder, so there is nothing to de-vig
 here; Bookie Bashing publishes fair saves prices, but behind a login, so they
 are read by the Scraper service in a logged-in browser (scraper/, the
-`bb_saves` parser) and posted, through the Hub, to /api/paddy/saves-fair.
+`bb_saves_coupon` parser off the Betbuilder Coupon, or `bb_saves` off the bet
+builder) and posted, through the Hub, to /api/paddy/saves-fair.
 Nothing on the server ever holds the Bookie Bashing login. PER GOALKEEPER
 (1 Dec 2026): Paddy sells "Goalkeeper To Make N Or More Saves" and no
 match-total saves market, so each fair is one keeper's "N or more", stored
@@ -23,7 +24,13 @@ carries it. Nothing is priced off a Paddy price older than PADDY_MAX_AGE_S
 (15 min; the Scraper itself refuses older) or a fair older than
 FAIR_MAX_AGE_S (2 h; the fair reader takes many minutes to get round every
 game in its 72-hour window), so a price that stops being sent leaves the
-board. The stores' own TTLs only bound memory.
+board. A fair row may say when the fair was made (`made`, the post's
+`fresh_at`: `bb_saves_coupon` re-sends the same table every minute between
+its hourly refreshes); then `received` is that time, never later than the
+post, so a fair is priced at most FAIR_MAX_AGE_S after the refresh that made
+it however often it is re-sent. A row without it is aged from its post, as
+before (`bb_saves`, an older Scraper). The stores' own TTLs only bound
+memory.
 
 THE JOIN (`saves_value`). Each Paddy price is joined to a sweep fixture as
 most.py joins its Scraper rows (`team_similarity` at MIN_TEAM_SIMILARITY on
@@ -101,7 +108,8 @@ class FairSaves:
     over: float      # fair decimal odds
     under: float
     team: str = ""   # the keeper's team as Bookie Bashing's builder names it
-    received: datetime = field(default_factory=_utcnow)   # the last post carrying it
+    received: datetime = field(default_factory=_utcnow)   # the last post carrying it, or `made`
+    made: datetime | None = None     # when the fair was made, as the post says (FRESHNESS)
 
 
 STORE = TTLCache(ttl=FAIR_TTL, maxsize=FAIR_MAXSIZE)
@@ -142,9 +150,11 @@ def complete(over: float | None, under: float | None) -> tuple[float, float] | N
 
 
 def store(entries: list[FairSaves], now: datetime | None = None) -> None:
+    """Stamp each entry `received`: the post's time, or when the fair was made
+    when the row says so (never later than the post), and keep it."""
     now = now or _utcnow()
     for e in entries:
-        e.received = now
+        e.received = now if e.made is None else min(now, e.made)
     STORE.set_many(((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.line), e)
                    for e in entries)
 

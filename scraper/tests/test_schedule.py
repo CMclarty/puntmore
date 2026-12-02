@@ -504,3 +504,27 @@ def test_a_rest_raised_by_one_tab_stops_the_parse_of_the_jobs_other_tabs(tmp_pat
     assert not [k for k in r.tabs if k.startswith("epl")]
     assert "epl" in r.resting
     assert not [m for m in _msgs(tmp_path, "epl") if m.startswith("parser failed")]
+
+
+def _page_tab(due_at=None, last_load=0.0):
+    from types import SimpleNamespace
+    return SimpleNamespace(due_at=due_at, last_load=last_load,
+                           capture=SimpleNamespace(quiet_for=lambda now: 0.0), worn=lambda now: False)
+
+
+def test_a_due_at_set_by_a_sign_in_is_honoured_without_an_every_min():
+    """runner._login sets the tab's due_at to reload the page once signed in;
+    a job with no every_min (a kept-open page reloaded only when stale) must
+    take that reload too, not wait for its stale_min or its recycle."""
+    from types import SimpleNamespace
+    t = SimpleNamespace(every_min=None, stale_min=20.0)
+    now = 10_000.0
+    assert schedule.page_due(t, _page_tab(due_at=now - 1), now)
+    assert not schedule.page_due(t, _page_tab(due_at=now + 60), now)
+    tab = _page_tab()
+    assert not schedule.page_due(t, tab, now) and tab.due_at is None     # nothing set: nothing drawn
+    # With an every_min: drawn once per load, as before.
+    t2 = SimpleNamespace(every_min=60.0, stale_min=20.0)
+    tab = _page_tab(last_load=now)
+    assert not schedule.page_due(t2, tab, now) and tab.due_at is not None
+    assert schedule.page_due(t2, tab, tab.due_at)

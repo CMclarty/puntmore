@@ -488,3 +488,45 @@ def test_10000_keeper_rows_through_the_route_cost_the_cache_well_under_a_second(
     assert r.json() == {"stored": 10000, "rejected": []}
     assert len(saves.PADDY_STORE) == 10000
     assert spent and spent[0] < 0.5
+
+
+def _row(**extra):
+    return {"home": "Arsenal", "away": "Chelsea", "kickoff": "2026-10-18T15:00:00Z", "team": "Chelsea",
+            "side": "away", "line": 3.5, "over": 2.0, **extra}
+
+
+def test_a_fair_is_aged_from_when_it_was_made_not_from_each_resend(client):
+    """bb_saves_coupon re-sends the same table every minute between its
+    refreshes; `fresh_at` says when the fair was made, so it leaves the
+    board FAIR_MAX_AGE_S after that, however often it is re-sent."""
+    now = datetime.now(timezone.utc)
+    made = now - timedelta(seconds=saves.FAIR_MAX_AGE_S - 60)
+    r = client.post("/paddy/saves-fair", headers={"X-API-Key": "k-123"},
+                    json={"prices": [_row(fresh_at=made.strftime("%Y-%m-%dT%H:%M:%SZ"))]})
+    assert r.json() == {"stored": 1, "rejected": []}
+    (entry,) = saves.STORE.values()
+    assert abs((entry.received - made).total_seconds()) < 1
+    args = dict(prices=[_paddy(n=4, price=2.5)])
+    assert len(saves.saves_value([_event()], min_edge=0.0, now=now, **args)) == 1
+    later = now + timedelta(seconds=120)                  # re-sent all the while: still past the limit
+    client.post("/paddy/saves-fair", headers={"X-API-Key": "k-123"},
+                json={"prices": [_row(fresh_at=made.strftime("%Y-%m-%dT%H:%M:%SZ"))]})
+    assert saves.saves_value([_event()], min_edge=0.0, now=later,
+                             prices=[_paddy(n=4, price=2.5, received=later)]) == []
+
+
+def test_a_fair_without_fresh_at_is_aged_from_its_post_as_before(client):
+    before = datetime.now(timezone.utc)
+    client.post("/paddy/saves-fair", headers={"X-API-Key": "k-123"}, json={"prices": [_row()]})
+    (entry,) = saves.STORE.values()
+    assert entry.made is None and entry.received >= before
+
+
+def test_a_fresh_at_in_the_future_counts_as_the_post_and_an_unreadable_one_is_refused(client):
+    before = datetime.now(timezone.utc)
+    r = client.post("/paddy/saves-fair", headers={"X-API-Key": "k-123"}, json={"prices": [
+        _row(fresh_at="2099-01-01T00:00:00Z"), _row(line=4.5, fresh_at="yesterday")]})
+    assert r.json() == {"stored": 1, "rejected": [
+        {"match": "Arsenal v Chelsea", "line": 4.5, "reason": "fresh_at unreadable"}]}
+    (entry,) = saves.STORE.values()
+    assert before <= entry.received <= datetime.now(timezone.utc)
