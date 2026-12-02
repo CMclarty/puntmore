@@ -144,6 +144,36 @@ class _Route:
         self.aborted = True
 
 
+class _Cdp:
+    """The page's CDP session (capture.py): records the capture's listeners
+    and answers what it asks; the sign-in's POST goes through it as Chrome's
+    Network events would carry it."""
+    def __init__(self):
+        self.handlers = {}
+
+    def on(self, event, fn):
+        self.handlers[event] = fn
+
+    def send(self, method, params=None):
+        if method == "Page.getFrameTree":
+            return {"frameTree": {"frame": {"id": "MAIN"}}}
+        if method == "Network.getResponseBody":
+            return {"body": ECHO, "base64Encoded": False}
+        return {}
+
+    def detach(self):
+        pass
+
+    def sign_in(self):
+        e = {"requestId": "s1", "type": "XHR", "frameId": "MAIN"}
+        self.handlers["Network.requestWillBeSent"](
+            {**e, "request": {"url": AJAX, "method": "POST", "postData": SIGN_IN_POST}})
+        self.handlers["Network.responseReceived"](
+            {**e, "response": {"url": AJAX, "status": 200,
+                               "headers": {"Content-Type": "application/json"}}})
+        self.handlers["Network.loadingFinished"]({"requestId": "s1"})
+
+
 class _BBPage(_Nothing):
     """A Bookie Bashing page: logged out (on OUT, with the hidden pop-up form) or
     in. Submitting the form sends the background POST (to the page's response
@@ -158,6 +188,14 @@ class _BBPage(_Nothing):
         self.submitted = False
         self.calls, self.typed, self.handlers, self.routes = [], {}, {}, []
         self.main_frame = object()
+        self.cdp = _Cdp()
+
+    @property
+    def context(self):
+        return self
+
+    def new_cdp_session(self, page):
+        return self.cdp
 
     def _late(self, step):
         if self.timeout_at == step:
@@ -207,6 +245,8 @@ class _BBPage(_Nothing):
             return
         if "response" in self.handlers:
             self.handlers["response"](_Resp(self, _Req()))
+        if "Network.responseReceived" in self.cdp.handlers:
+            self.cdp.sign_in()
         if self.refusal is not None:
             return
         self.form_open = False                  # the page navigates, or reloads where it was
@@ -662,7 +702,7 @@ def test_password_never_written(tmp_path, monkeypatch, capsys):
     r.tick(time.time())
     assert any("refused: " in a for a in _alerts(tmp_path / "refused"))
     page = r.ctx.pages[0]
-    assert page.submitted and "response" in page.handlers   # the Capture was listening
+    assert page.submitted and "Network.responseReceived" in page.cdp.handlers  # the Capture was listening
     # the site's script never bound the form: Chrome's own GET would carry it
     native = _World(accept=False, native=True)
     r = _bb_runner(tmp_path / "native", native)

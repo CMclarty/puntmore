@@ -496,7 +496,7 @@ journalctl --user -u puntmore-screen -f
 systemctl --user status|restart|stop puntmore-scraper
 # from ~/Projects/puntmore; the commands find the service through its data dir:
 export SCRAPER_DATA_DIR=/opt/puntmore-scraper/data
-~/.venvs/puntmore/bin/python -m scraper status
+~/.venvs/puntmore/bin/python -m scraper status      # budgets, jobs, heartbeat, memory
 ~/.venvs/puntmore/bin/python -m scraper selfcheck   # what a site sees, WebGL renderer included
 ~/.venvs/puntmore/bin/python -m scraper dump bb-saves
 ~/.venvs/puntmore/bin/python -m scraper look bb-look '[{"click": "Show/Hide Presets"}]'   # steps, then saved (below)
@@ -909,9 +909,16 @@ alone is applied in place within 60 s: raised, more pages open through the
 opener; lowered, the newest watch pages close (not retired, so a game may
 come back) and nothing else is touched.
 
-Watch the memory once it is set (`systemctl --user status puntmore-scraper`,
-the Memory line), and again after a league is added: the service has
-MemoryMax 16G and peaked at 6.3G with six clicked pages and the other jobs.
+Watch the memory once it is set (`python -m scraper status`, its `memory`
+line: the Playwright driver, Chrome and the Scraper, each the anonymous memory
+of the minute the status was written; or `systemctl --user status
+puntmore-scraper`, the Memory line), and again after a league is added: the
+service has MemoryMax 16G and peaked at 6.3G with six clicked pages and the
+other jobs. Until 2 Dec 2026 about 5 GB of the service's memory was the
+driver holding the bodies of the last 10,000 responses the capture had read
+(`capture.py`, the register); it now reads them through a CDP session of its
+own and the driver should stay well under 1 GB however long it runs. A driver
+that climbs again is that bug back.
 To bring the number up gently, set `watch_tabs` lower first (4, 8, 16, ...)
 and raise it in steps; a lower number is also the brake if memory runs high. Each page is one more
 Chrome renderer, and its capture in the Scraper (up to 12 MB of payloads and

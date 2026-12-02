@@ -90,8 +90,8 @@ from .config import host_allowed
 from .parsers import PARSERS, pp_listing
 from .sinks import Sinks, _safe, deliver_to_hub, emit_event  # noqa: F401  (re-exported)
 from .sites import SITES
-from .status import (HEALTH_PING_S, STATUS_EVERY_S, Reporter, market_tabs_said,  # noqa: F401
-                     site_status, target_entry)
+from .status import (HEALTH_PING_S, STATUS_EVERY_S, Reporter, capture_said,  # noqa: F401
+                     market_tabs_said, memory, site_status, target_entry)
 
 PARSE_EVERY_S = 60
 # A change to only these fields is applied to the open tabs in place; a change
@@ -515,11 +515,13 @@ class Runner:
                               keep_first=SITES[site].keep_first if site in SITES else None)
                 tab = Tab(target, url, page, cap, now)
                 self.tabs[key] = tab
+                self._say_capture(target, url, cap)
                 resp = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
             else:
                 old = tab.page
                 page = self.ctx.new_page()
                 tab.capture.attach(page)
+                self._say_capture(target, url, tab.capture)
                 tab.fresh_page(page, now)
                 try:
                     old.close()
@@ -1549,7 +1551,8 @@ class Runner:
         return {"at": now, "targets_file": str(self.targets_file) if self.targets_file else None,
                 "targets": targets, "sites": site_status(self.guard, now),
                 "behaviour": {"changed": len(behaviour.changed()),
-                              "problems": list(self.behaviour_problems)}}
+                              "problems": list(self.behaviour_problems)},
+                "memory": memory()}
 
     def _state(self, t, now) -> tuple[str, str]:
         """A target's (state, detail), as status.json gives them."""
@@ -1575,6 +1578,7 @@ class Runner:
                                                 (self.opener_said.get(t.name) or [None])[0],
                                                 NOT_HELD if t.no_budget else None,
                                                 market_tabs_said(mine),
+                                                capture_said(mine),
                                                 self.listing_said.get(t.name),
                                                 self.read_said.get(t.name),
                                                 self.parser_said.get(t.name)) if x)
@@ -1929,6 +1933,15 @@ class Runner:
         if not self._ask_save(a["result"]):
             self.ask_unwritten = a["result"]
         self._say(ASK_LOG, f"{a['req'].id}: {state}" + (f" - {reason}" if reason else ""))
+
+    def _say_capture(self, target, url, cap) -> None:
+        """A page the capture hears through Playwright's response event (no
+        CDP session, capture.py): said in the job's log; its status says it
+        while the page is open (capture_said)."""
+        if getattr(cap, "mode", "cdp") != "cdp":
+            self._say(target.name, f"{login.safe_url(url)}: capture: no CDP session "
+                                   f"({cap.fallback_why}); Playwright's response event instead, "
+                                   "which holds the bodies it reads in the driver")
 
     def _say(self, name: str, msg: str) -> None:
         """A line about one job: printed as "<name>: <msg>" for the journal, and

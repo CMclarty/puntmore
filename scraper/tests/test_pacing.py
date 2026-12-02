@@ -20,6 +20,9 @@ class _Nothing:
     def __call__(self, *a, **k):
         return _Nothing()
 
+    def __getitem__(self, key):         # a CDP answer too (capture.py's session)
+        return _Nothing()
+
     def count(self):
         return 0
 

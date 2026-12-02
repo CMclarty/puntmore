@@ -74,7 +74,9 @@ prices are `scraper_prices` files that the Hub posts to Render.
   `scraper_prices` drop files the Hub posts to that route; `hub:<chan>`:
   tips (each row with its `tip_id`); events. All are drop files for the
   Hub; the Scraper sends Render nothing.
-- `status.py` - the heartbeat, `data/status.json`, the per-site budget summary.
+- `status.py` - the heartbeat, `data/status.json`, the per-site budget summary,
+  and the memory line (the Scraper, its Playwright driver, its Chrome; from
+  `/proc`, never raising).
 - `rest.py` - a job's rest: a parser raises `Rest(until, why)` when its page
   has nothing to read for a while, and a listing job rests when no match on
   its listings kicks off within its window (`runner._window_links`); the
@@ -206,7 +208,22 @@ prices are `scraper_prices` files that the Hub posts to Render.
   the ring and the pins a `mark()` makes, a tab keeps for its life the first
   payload matching its site's `keep_first` (`sites.py`: Paddy's arrival
   event-page, the only payload naming the saves; one payload, at most
-  `PIN_BYTES`).
+  `PIN_BYTES`). It hears a page's HTTP through a CDP session of that page's
+  own (`_Network`: `Network` events, each body read once it has arrived with
+  `Network.getResponseBody`, Chrome's buffer for it 16 MB a page), never
+  `page.on("response")` with `resp.text()`: Playwright's driver keeps the
+  newest 10,000 Response objects alive, each with the body it was asked for,
+  which held ~5 GB at Paddy's polls (2 Dec 2026, the register;
+  `test_capture_memory.py` fails if it comes back). Not seen that way: a
+  page's workers' and cross-site iframes' requests. A response is judged at
+  its headers (refusals, the sign-in check, main documents) and read once
+  arrived; a POST whose post data cannot be had is dropped as a sign-in; a
+  body Chrome no longer holds is counted (`lost`, in the job's status) and
+  is still activity; an event that fails never raises (`event_errors`).
+  Where no session can be opened it falls back to Playwright's response
+  event (`mode`), said in the job's log and status. Websocket frames stay on
+  Playwright's event (nothing is kept). `status.memory()` puts the driver's,
+  Chrome's and the Scraper's memory in `status.json` and `status`.
 - `standing.py` - when the Scraper is not working it says so, once, and once
   when it clears: a stalled loop (`__main__.Watchdog`, on its own thread,
   never the browser; `data/stalled.json` for the next start), a job failing
