@@ -13,7 +13,8 @@ import s from './HillsBuilder.module.css'
  * BB Boost — Hills' third offer: William Hill's boosted bet builder on the
  * team's ONE target match (25% on winnings, 50% on some cup finals).
  *
- *   Target    picked from this weekend's Premier League games and the cup /
+ *   Target    picked from this weekend's Premier League games, the Scottish
+ *             Premiership's games (any day) and the cup /
  *             Champions League finals; one for the whole team, so it is shown
  *             with who set it and anyone can change it.
  *   WH price  a wheel: the builder price the William Hill app quotes.
