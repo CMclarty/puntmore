@@ -224,9 +224,10 @@ def status(s):
     """Per site: budget and cool-off. Per target: the running service's last
     report (data/status.json) - the same file the Hub reads. A site with a
     job not held by the budget (`no_budget`) names it: its loads count, so
-    the site's loads may read over the limit."""
+    the site's loads may read over the limit. Then the memory the same report
+    gives: the Playwright driver's, Chrome's and the Scraper's."""
     import json
-    from .status import site_status
+    from .status import memory_line, site_status
     rep = s.data_dir / "status.json"
     body, unread = None, None
     if rep.exists():
@@ -268,6 +269,7 @@ def status(s):
                       + (f"  ({t['detail']})" if t.get("detail") else ""))
         except (KeyError, TypeError, ValueError) as exc:
             print(f"targets        {rep} is not as the service writes it ({exc.__class__.__name__}: {exc})")
+        print(memory_line(body.get("memory")))
     hb = s.data_dir / "heartbeat"
     print(f"heartbeat      {int(time.time() - int(hb.read_text()))} s ago" if hb.exists()
           else "heartbeat      none")

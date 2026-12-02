@@ -481,6 +481,40 @@ names and no other; older names appear only in `docs/retired.md`.
   failing the refresh nor resting the coupon while others have games. On 1 Dec 2026 the
   tool's list held five of the ten (the Premier League, the Championship, La Liga, Serie A,
   the Bundesliga); only the Premier League and La Liga have been seen added.
+- **The capture hears a page through a CDP session of its own** (2 Dec 2026; the builder's
+  finding). Callum, on the Scraper's memory: "no, that's way to much memory". Live on 2 Dec,
+  two hours after a restart with 12 pages open, the Playwright driver held 4.9 GB and Chrome
+  5.1 GB of the service's 10.4 GB. The cause, reproduced on a local page that polls a local
+  feed: Playwright's driver keeps the newest 10,000 Response objects of its connection alive
+  (its dispatcher limit; nothing the client can change), and a Response whose body was read
+  keeps the body; the capture read every textual XHR, fetch and document body with
+  `resp.text()`, so the driver held about the last 10,000 responses' bodies, ~5 GB at Paddy's
+  polls (`getMarketPrices` about 465 KB on average, up to 1 MB), more on a busier day.
+  Measured: with 50 KB polls the driver grew 650 MB over 10,000 responses and then held
+  there; a response listener that reads no body, 120 MB; no listener, 5 MB. No handle,
+  route, tracing or other listener in the Scraper adds to it. The capture now reads HTTP
+  through a CDP session of the page's own (`Network` events, each body read with
+  `Network.getResponseBody` once it has arrived); the driver passes the events on and keeps
+  nothing (1,200 polls of 200 KB: 378 MB before, 0 to 2 MB after, `test_capture_memory.py`;
+  ten pages, 12,000 polls of 100 KB: 1.3 GB before, 75 MB after, Chrome 14 MB a page more).
+  Its ring, pins, `keep_first`, `last_activity`, refusals, disk samples and what every parser
+  reads are as before: a response is judged at its headers as Playwright's event judged it (a
+  403 or 429 counted, the sign-in's own response dropped, a main document counted, whether or
+  not its load then finishes) and read once all of it has arrived. A POST whose post data
+  cannot be had is taken for a sign-in and dropped, as one Playwright could not decode was. A
+  body that arrived but that Chrome no longer holds (pushed out of the session's buffer, too
+  big for it, gone with a navigation) is counted, shown in the job's status, and still counts
+  as the page receiving, so a busy page is not reloaded as quiet. The browser, its launch and
+  what a page sees are unchanged, and no limit or default moved. `status` gains a line: the driver's, Chrome's and the Scraper's
+  own memory. The builder's calls, not Callum's: the CDP session (no Playwright setting bounds
+  what it keeps); Chrome's buffer for that session, 16 MB a page and 8 MB a body (a busy
+  page's renderer holds that much more; enough, since a body is read as soon as it has
+  arrived, but a backlog of more than that on one page loses its oldest bodies); websocket
+  frames left on Playwright's event, which keeps nothing; Playwright's response event kept
+  only where a session cannot be opened, said in the job's log and status (a session half set
+  up is detached first). What the session does not see, where Playwright's event did: a
+  page's workers' and cross-site iframes' requests; that every job still reads is to be
+  checked live, as are the driver's memory and Chrome's over a full run.
 - **Corners and cards are no longer clicked** (2 Dec 2026). Callum: "We don't need corners and
   cards anymore". The Paddy sweep no longer clicks Corners or Cards: the live job's
   `market_tabs` is empty (`[]`), so its match pages stay on Paddy's first tab, Popular, where the
