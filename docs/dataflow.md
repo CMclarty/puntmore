@@ -10,7 +10,7 @@ change, not a bug fix, and needs a line in the register.
 | # | Stage | Record produced | Owner, where it lives | Id | Status words |
 |---|---|---|---|---|---|
 | 1 | A page is loaded | nothing durable: a page load, counted against the site's budget | Scraper service, `guard.sqlite3` | — | per target: `running`, `paused`, `blocked`, `retired`, `finished` (past its `until`) (`status.json`) |
-| 2 | A parser reads rows | **prices** (raw rows the Paddy board turns into value bets: Paddy Power's lines off a Paddy page, and the fair saves prices read from Bookie Bashing, one goalkeeper's "N or more" per row, by the `bb-saves` job: `bb_saves_coupon` off the Betbuilder Coupon's one table is the reader to use (it needs the eight `Home N Saves` presets and the `Keeper saves` coupon in Callum's Bookie Bashing account and never writes to it), `bb_saves` off the bet builder the fallback until the coupon reader has run live; same rows, same route, the coupon reader's rows also carrying `fresh_at`, when the fair was made, which Render ages the fair from instead of from each re-send) or **tips** (an external source's bets): event, market, selection, optional advised price, stake units, tip time, expiry, origin. A tipster's email is parsed the same way on the Hub (`hub/puntmore_hub/mail.py`, one parser per tipster in `tipsters/`) | Scraper service, `latest/<target>.json`; an email: the Hub, in memory (the message recorded in `mail_seen`) | **`tip_id`**, minted here: sha1 of source, normalised event, market, selection, day (`scraper/ids.py` = `hub/puntmore_hub/ids.py`) | — |
+| 2 | A parser reads rows | **prices** (raw rows the Paddy board turns into value bets: Paddy Power's lines off a Paddy page, and the fair saves prices read from Bookie Bashing, one goalkeeper's "N or more" per row, by the `bb-saves` job: `bb_saves_coupon` off the Betbuilder Coupon's one table is the reader to use (it needs the eight `Home N Saves` presets and the `Keeper saves` coupon in Callum's Bookie Bashing account and never writes to it), `bb_saves` off the bet builder the fallback until the coupon reader has run live; same rows, same route, the coupon reader's rows also carrying `fresh_at`, when the fair was made, which Render ages the fair from instead of from each re-send; team fouls the same way since 2 Dec 2026: Paddy's per team and N off the same pages, `team_fouls`, and their fairs, one team's "N or more" per row, to `/api/paddy/fouls-fair`, which no reader posts to yet) or **tips** (an external source's bets): event, market, selection, optional advised price, stake units, tip time, expiry, origin. A tipster's email is parsed the same way on the Hub (`hub/puntmore_hub/mail.py`, one parser per tipster in `tipsters/`) | Scraper service, `latest/<target>.json`; an email: the Hub, in memory (the message recorded in `mail_seen`) | **`tip_id`**, minted here: sha1 of source, normalised event, market, selection, day (`scraper/ids.py` = `hub/puntmore_hub/ids.py`) | — |
 | 3 | Rows leave the Scraper service | a **drop file** per run under `<data>/hub/tips/` (`scraper_tips`), problems as **event** files under `<data>/hub/events/` (`scraper_event`), and Paddy's **prices** as `scraper_prices` files under `<data>/hub/prices/`, one per parse of a price target's tab: `hub/PROTOCOL.md`. The Scraper service sends nothing to Render | Scraper service writes; the Hub reads and moves each file to `done/` (prices: `done/prices/`) | `tip_id` on every row; `msg_id` per file | event kinds: `unhealthy_source`, `blocked_source` |
 | 4 | Scraper control takes them in | a **tip** row in the Hub store, deduplicated on `tip_id` (`inbox.ingest_rows`, the one storage path, also for an email's rows); an event becomes an **escalation** for HubAI; prices: posted to Render as `{"prices": rows}` on the file's route (`inbox.post_prices`), oldest first, within about 10 s of the drop; a file older than 15 min is moved aside unsent; each handled file goes to `done/prices/` | the Hub daemon (`hub/puntmore_hub/inbox.py`, `mail.py`), `hub.sqlite` (`tips`, `escalations`); prices: Render's Paddy store (`/api/paddy/*`) and the 2-Up tracker snapshot (`/api/2up/bb`) | `tip_id` | escalation: open, resolved |
 | 5 | HubAI judges the tip | a **tip on Finder**: the tip's event, market, selection, the price and fair price it quotes, origin, advised stake, a one-line reason and a verdict, posted by `puntmore finder post` to `POST /api/finder/rows`; the tip is marked in `finder_posted` with the status Render stored. `puntmore finder skip` marks a tip HubAI cannot post | HubAI (`hub/puntmore_hub/finder.py`); Callum asked on Telegram when HubAI is unsure | `tip_id` | `asked`, `offered`, `rejected` |
@@ -40,7 +40,8 @@ Each leg's fair comes from Paddy's board as it stood at the slip's printed time
 kick-off, `render/api/app/cards/history.py`); a leg not on it is neutral. Paddy's board
 carries a goalkeeper's saves line ("Brentford keeper 4+ saves") only where both Paddy's
 price and Bookie Bashing's fair for that keeper and N had arrived (`cards/saves.py`); a
-saves leg not on it is recorded with an assumed fair.
+saves leg not on it is recorded with an assumed fair. A team's fouls line ("Liverpool 10+
+fouls", `cards/fouls.py`, 2 Dec 2026) is the same.
 
 ## Live dogs fair prices (beside the chain)
 
@@ -126,8 +127,8 @@ dogsreader resume`), then `GET /api/dogs-live/state` on Render (`received_at` an
      `matches.watch_tabs`), and when it has room for a page and opens none its status says why
      ("no game left to open: ... N match links have no kick-off read", the guard's reason, the
      open gap, the pacer); its log names each match page retired and each watch page
-     promoted, closed or given up from clicking. A game with no page has no Paddy price; a watch page has saves but never
-     corners or cards;
+     promoted, closed or given up from clicking. A game with no page has no Paddy price; a watch page has saves and team
+     fouls but never corners or cards;
   1. the Scraper's journal (`journalctl --user -u puntmore-scraper`, "price row(s) handed to
      the Hub");
   2. `<scraper data>/hub/prices/` (waiting) and `done/prices/` (handled);
@@ -149,6 +150,10 @@ dogsreader resume`), then `GET /api/dogs-live/state` on Render (`received_at` an
      "Brentford keeper 4+ saves", `odds` Paddy's, `fair` Bookie Bashing's) proves both halves
      arrived, are fresh (Paddy's under 15 minutes old, the fair under 2 hours) and joined;
      there is no fair-only saves entry, so no bet does not say which half is missing.
+     Team fouls (2 Dec 2026) are the same in every step: Paddy's prices ride in the same posts
+     (`market` `team_fouls`), the fairs come to `/api/paddy/fouls-fair` (same shape, same
+     `fresh_at`), a fouls bet on the feed is `market` `fouls`, pick "Liverpool 10+ fouls", and
+     `GET /api/paddy/diagnostics` → `fouls` has the same counts (`cards/fouls.py`).
      `GET /api/paddy/diagnostics` → `saves` does: each store's size and the age of its oldest
      and newest entry, then the Paddy sweep's last pass: entries skipped as stale, `matched`
      (a Paddy price joined to a sweep fixture), `paired` (with a fair for that keeper at that

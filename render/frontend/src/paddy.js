@@ -20,3 +20,12 @@ export function kickoff(iso, now = Date.now()) {
 export function snapOdds(o, at, zone = 0.15) {
   return Math.abs(o - at) <= zone + 1e-9 ? at : o
 }
+
+// A remembered market filter, read back: what it holds that is still offered,
+// plus any market on by default that it never knew (`known`: the markets
+// offered when it was saved), so a market added later (team fouls, 2 Dec
+// 2026) shows without a tap, while one turned off stays off.
+export function savedMarkets(saved, offered, defaults, known) {
+  const kept = saved.filter(m => offered.includes(m))
+  return [...kept, ...defaults.filter(m => !known.includes(m) && !kept.includes(m))]
+}

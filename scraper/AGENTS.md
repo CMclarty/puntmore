@@ -45,7 +45,7 @@ prices are `scraper_prices` files that the Hub posts to Render.
   reloaded, recycled and retired the same way and through the same `_load`
   and `open_gap_min`, but no market tab is clicked (`Tab.watch`; a load
   settles as every load does, a wheel scroll down and back), so they stay
-  on Paddy's Popular tab, where the saves refresh. A clicked page whose
+  on Paddy's Popular tab, where the saves and team fouls refresh. A clicked page whose
   click round finds none of the job's market tabs but `HOME_TAB` (Popular)
   offered becomes a watch page while there is watch room, its clicked slot
   going to the next game, and is not promoted back until its page is fresh
@@ -70,8 +70,9 @@ prices are `scraper_prices` files that the Hub posts to Render.
   kick-off sweep (`near_min` within `near_hours` of a kick-off the rows
   report; nearest kick-off first when a budget is short), and `within_h`:
   the hours ahead a job reads games, its own `within_h` or `games.within_h`.
-- `sinks.py` - where rows go, by `post`: `/api/...` targets:
-  `scraper_prices` drop files the Hub posts to that route; `hub:<chan>`:
+- `sinks.py` - where rows go, by `post`: `/api/...` targets
+  (`PRICE_ROUTES`; `/api/paddy/fouls-fair` since 2 Dec 2026, which no parser
+  posts to yet): `scraper_prices` drop files the Hub posts to that route; `hub:<chan>`:
   tips (each row with its `tip_id`); events. All are drop files for the
   Hub; the Scraper sends Render nothing.
 - `status.py` - the heartbeat, `data/status.json`, the per-site budget summary.
@@ -205,8 +206,8 @@ prices are `scraper_prices` files that the Hub posts to Render.
   never the sign-in's own response) / the alert webhook and log. Besides
   the ring and the pins a `mark()` makes, a tab keeps for its life the first
   payload matching its site's `keep_first` (`sites.py`: Paddy's arrival
-  event-page, the only payload naming the saves; one payload, at most
-  `PIN_BYTES`).
+  event-page, the only payload naming the saves and the team fouls; one
+  payload, at most `PIN_BYTES`).
 - `standing.py` - when the Scraper is not working it says so, once, and once
   when it clears: a stalled loop (`__main__.Watchdog`, on its own thread,
   never the browser; `data/stalled.json` for the next start), a job failing
@@ -316,12 +317,16 @@ prices are `scraper_prices` files that the Hub posts to Render.
   most-cards three-ways (written from the 29 Oct 2026 capture) and, off the
   same pages with no further load or click, Paddy's goalkeeper saves
   (`keeper_saves`, one row per keeper per N saves, full match only; written
-  from the 26 Nov 2026 `ask` capture). The saves are on the page's first tab:
+  from the 26 Nov 2026 `ask` capture) and its team fouls (`team_fouls`, one
+  row per team per N, "Team To Commit N Or More Fouls", full match only;
+  written from the sweep's samples of 2 Dec 2026; Callum, 2 Dec 2026: "in
+  addition to the saves bets, same process but for team fouls"), read by the
+  saves' rules. Both are on the page's first tab:
   the sweep's Corners and Cards clicks are not known to keep them refreshed,
   so they are sent only while fresh, like every pp_most price, named from
   the arrival event-page the tab keeps (`capture.py`); a watch page
   (`matches.watch_tabs`, no market tab clicked, so it stays on that tab) gives the
-  saves rows alone, and its missing corners and cards rows delete nothing,
+  saves and fouls rows alone, and its missing corners and cards rows delete nothing,
   fail nothing and raise no alert; `pp_listing`
   reads the kick-off times off a Paddy listing (written from the 12 Nov 2026
   dump; the coming week's headers, "Tomorrow" and a bare weekday, from the 19 Nov 2026 dump;

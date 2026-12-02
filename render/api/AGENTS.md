@@ -956,6 +956,28 @@ Pinnacle's fair reference, joined on the same fixture id.
   This BB target is `bb-saves`, driven after the Scraper signs in; the
   Scraper may run Bookie Bashing jobs (`docs/decisions.md`, "Scraping
   conduct", 12 Nov 2026), the Early Payout Tracker for 2-Up among them.
+- **Team FOULS are the saves' process** (`cards/fouls.py`; the register, 2 Dec
+  2026, Callum: "in addition to the saves bets, same process but for team
+  fouls"). Paddy's "Team To Commit N Or More Fouls" per team against Bookie
+  Bashing's fair for that team and N, through the SAME code: `cards/saves.py`
+  is written over a `PerTeamMarket` (names, its own two TTLCaches, its own
+  last pass), `saves.MARKET` the saves' and `fouls.MARKET` the fouls', so
+  every rule above (freshness and `fresh_at`, the join and its derby rule,
+  1.1 to 10, the minimum edge, +100% a misread, one alert per team per game)
+  holds for both and a keeper's fair can never price a team's fouls. Never
+  copy `saves.py` for a third market: add a `PerTeamMarket`. Paddy's rows
+  ride in the same `/paddy/most-prices` posts, `market: "team_fouls"`, `side`,
+  `team`, `n` (1..30; 8..16 seen), `price` (`PaddyFoulsIn`, refused row by
+  row like a keeper row, reasons `fouls: ...`). The fairs come to
+  `POST /paddy/fouls-fair` (`ingest`), the saves fairs' row and rules
+  (`line` N − 0.5, `over`, optional `under` and `fresh_at`), a row with no
+  `side` refused ("no side: a team's line is needed"); on 2 Dec 2026 nothing
+  posts there yet (the Betbuilder Coupon's fouls presets come next). Market
+  key `team_fouls_home | _away`, the feed's `market` `fouls`, `basis`
+  `fouls`, pick "Liverpool 10+ fouls" (`feed.describe`; `market_name` checks
+  `team_fouls_` before the team corners / cards lines). `/paddy/diagnostics`
+  → `fouls`: the `saves` block's keys. The limits being the saves' is the
+  builder's call, not Callum's for fouls.
 - **A page never waits behind the sweep** (21 Nov 2026). `GET /api/paddy/feed`
   reads `OddsPapiPaddySource.served_events()`: the events the last finished
   sweep left, with no fetch and no lock, while a sweep has finished inside

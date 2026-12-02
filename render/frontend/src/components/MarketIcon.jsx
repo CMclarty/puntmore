@@ -1,7 +1,7 @@
 /**
  * One glyph per Paddy market, so a row's market reads at a glance.
  * Monochrome (Callum: no colour clutter) and SOLID shapes — readability over
- * artistry: flag, card, ball, glove must be told apart at 20 px on a phone.
+ * artistry: flag, card, ball, glove, whistle must be told apart at 20 px on a phone.
  */
 const PATHS = {
   // Corner flag: pole and a solid pennant.
@@ -20,6 +20,11 @@ const PATHS = {
     <path d="M7 10.5h12.6V15a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4Z" fill="currentColor" />
     <path d="M7.5 15 4 9.5" strokeWidth="2.6" />
     <rect x="9" y="19.5" width="8.5" height="3" rx="0.8" fill="currentColor" stroke="none" />
+  </>,
+  // Referee's whistle: a solid round chamber and its mouthpiece.
+  fouls: <>
+    <circle cx="9" cy="14" r="6" fill="currentColor" />
+    <path d="M9 8h12v5h-7" fill="currentColor" />
   </>,
 }
 

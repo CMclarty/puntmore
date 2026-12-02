@@ -7,10 +7,10 @@ import { shortTeams } from '../teams'
 import { DEFAULTS as ACCA_DEFAULTS, evaluate, legScore, trueProb } from '../accaInsurance'
 import { boostEval, boostLegScore, HILLS_BOOST } from '../accaBoost'
 import HillsBuilder from './HillsBuilder'
-import { age, kickoff, snapOdds } from '../paddy'
+import { age, kickoff, savedMarkets, snapOdds } from '../paddy'
 
 /**
- * Paddy — Paddy Power's corners, cards, goals and saves against fair prices.
+ * Paddy — Paddy Power's corners, cards, goals, saves and team fouls against fair prices.
  *
  * One feed. A band in the bookmaker's colours (Callum, 8 Nov 2026) holds the
  * book's name, how long since the prices were fetched, and one pill per
@@ -60,7 +60,9 @@ const freeBetScore = b => (b.odds == null ? -Infinity : (1 + b.value) * (b.odds 
 
 // Filters: one pill each in the band, so the usual
 // visit is open → glance → bet. Shared across offers, remembered.
-const MARKETS = ['corners', 'cards', 'goals', 'saves', 'team_corners', 'team_cards', 'most_corners', 'most_cards']
+const MARKETS = ['corners', 'cards', 'goals', 'saves', 'fouls', 'team_corners', 'team_cards', 'most_corners', 'most_cards']
+// What a filter saved before team fouls (2 Dec 2026) was offered: it carries no `known`.
+const MARKETS_BEFORE_FOULS = MARKETS.filter(m => m !== 'fouls')
 const MARKET_LABELS = { team_corners: 'Team corners', team_cards: 'Team cards',
   most_corners: 'Most corners', most_cards: 'Most cards' }
 // "Most corners / cards" rows carry a FAIR price only — the vendor feed has no
@@ -87,7 +89,8 @@ function loadFilters(cfg) {
     if (!v || !Array.isArray(v.markets)) return NO_FILTERS
     const oneOf = (x, opts, dflt) => (opts.includes(x) ? x : dflt)
     return {
-      markets: v.markets.filter(m => cfg.markets.includes(m)),
+      markets: savedMarkets(v.markets, cfg.markets, DEFAULT_MARKETS.filter(m => cfg.markets.includes(m)),
+        Array.isArray(v.known) ? v.known : MARKETS_BEFORE_FOULS),
       within: oneOf(v.within, WITHIN.map(([w]) => w), null),
       maxOdds: typeof v.maxOdds === 'number' && v.maxOdds >= ODDS_SLIDER.min && v.maxOdds < ODDS_SLIDER.max ? v.maxOdds : null,
       sort: oneOf(v.sort, SORTS, 'best'),
@@ -229,7 +232,7 @@ export default function CardsPage({ book = 'paddy' }) {
     try { localStorage.setItem(cfg.offerKey, offer) } catch { /* private mode */ }
   }, [offer, cfg])
   useEffect(() => {
-    try { localStorage.setItem(cfg.filterKey, JSON.stringify(fl)) } catch { /* private mode */ }
+    try { localStorage.setItem(cfg.filterKey, JSON.stringify({ ...fl, known: cfg.markets })) } catch { /* private mode */ }
   }, [fl, cfg])
   const setF = patch => setFl(v => ({ ...v, ...patch }))
 
