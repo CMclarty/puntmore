@@ -581,7 +581,8 @@ def test_market_tabs_are_clicked_and_their_markets_arrive(tmp_path, site):
         r.tick(t0 + 400)
         tab = next(tab for k, tab in r.tabs.items() if ":m:" in k)
         assert tab.market_tabs == {"Corners": "loaded", "Cards": "loaded",
-                                   "Goalscorer": "not offered"}
+                                   "Goalscorer": "not offered",
+                                   "Popular": "not offered"}
         labels = {p[4] for p in tab.capture.pinned if "event-page" in p[2]}
         assert labels == {"tab:Corners", "tab:Cards & Fouls"}
         # the tab keeps its first event-page for good (this fake page has no

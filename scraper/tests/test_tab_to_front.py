@@ -39,4 +39,26 @@ def test_market_tabs_clicked_on_the_tab_in_front(monkeypatch):
                                 tabs_said=None, next_clicks=0)
     r._open_market_tabs(t, tab, 1000.0)
     assert page.calls[0] == "front" and "find Corners" in page.calls
-    assert tab.market_tabs == {"Corners": "not offered"}
+    assert tab.market_tabs == {"Corners": "not offered", "Popular": "not offered"}
+
+
+def test_a_click_round_ends_on_the_home_tab(monkeypatch):
+    """6 Dec 2026: a job clicking "Shots" alone left its pages on that tab,
+    where Paddy refreshes no keeper price. Popular is clicked last, whatever
+    the job lists and wherever it lists it."""
+    for listed in (["Shots"], ["Popular", "Shots"], ["Shots", "Popular"]):
+        page = Page()
+        monkeypatch.setattr(browser, "dismiss_consent", lambda p: None)
+        monkeypatch.setattr(browser, "find_tab", lambda p, name: p.calls.append(f"find {name}"))
+        monkeypatch.setattr(browser, "visible_tabs", lambda p: [])
+        r = Runner.__new__(Runner)
+        r.spent, r._inner = {}, []
+        r.guard = types.SimpleNamespace(can_load=lambda *a, **k: (True, None))
+        r._say = lambda *a: None
+        r._snapshot_once = lambda *a: None
+        t = types.SimpleNamespace(site="paddypower", name="pp", no_budget=False,
+                                  matches=types.SimpleNamespace(market_tabs=listed))
+        tab = types.SimpleNamespace(page=page, capture=None, url=page.url, market_tabs={},
+                                    tabs_said=None, next_clicks=0)
+        r._open_market_tabs(t, tab, 1000.0)
+        assert [c for c in page.calls if c.startswith("find")] == ["find Shots", "find Popular"]

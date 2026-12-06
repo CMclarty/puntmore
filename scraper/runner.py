@@ -1422,7 +1422,13 @@ class Runner:
         # (which is in front), and held the whole loop.
         browser.to_front(page)
         browser.dismiss_consent(page)       # a banner drawn after the load's own try
-        for name in t.matches.market_tabs:
+        # A Paddy round always ends on HOME_TAB: the page refreshes only the tab on
+        # screen, and the saves are on that one. (6 Dec 2026: a job set to
+        # click "Shots" alone left its pages there, and no keeper price
+        # arrived for three hours.)
+        names = [n for n in t.matches.market_tabs if n != HOME_TAB]
+        names += [HOME_TAB] if t.matches.market_tabs and t.site == "paddypower" else []
+        for name in names:
             if not self.guard.can_load(t.site, now, quiet_applies=_quiet_applies(t.site),
                                        budget_applies=not t.no_budget)[0]:
                 tab.market_tabs[name] = "not clicked (budget)"
