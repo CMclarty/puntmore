@@ -286,3 +286,274 @@ def test_a_three_way_runner_with_no_name_is_no_row_for_that_market_only():
         rows = pp_most(None, _Cap(p + _saves_payloads()), now=S0 + 60)
         assert {r["market"] for r in rows} == {"most_cards", "keeper_saves"}
         assert len(_saves(rows)) == 16
+
+
+# Team fouls, from the 2 Dec 2026 sweep's samples (Liverpool v Sunderland,
+# pp-epl-most; the arrival event-page and a later price poll, trimmed into
+# fixtures/pp_most/7-*, 8-*: the foul and saves markets, and two player-fouls
+# markets cut to three runners). The arrival event-page carries
+# TEAM_TO_COMMIT_<N>_OR_MORE_FOULS for N = 9..16 here (other pages had 8..16),
+# each with two runners named by team, beside the goalkeeper saves.
+
+F0 = 1_796_197_200.0
+FOULS_EP = (FIX / "7-event-page-fouls.json").read_text()
+FOULS_PRICES = (FIX / "8-prices-fouls.json").read_text()
+# Both teams' prices on the arrival event-page, by N: (Liverpool, Sunderland).
+FOULS_EP_PRICES = {9: (1.0556, 1.1429), 10: (1.125, 1.2857), 11: (1.25, 1.5), 12: (1.4444, 1.8),
+                   13: (1.7273, 2.3), 14: (2.2, 3.0), 15: (2.8, 4.0), 16: (3.75, 5.5)}
+# The later poll moved four of them.
+FOULS = {**FOULS_EP_PRICES, 9: (1.0625, 1.1429), 12: (1.4444, 1.8333), 14: (2.2, 3.1),
+         15: (2.875, 4.2)}
+
+
+def _fouls_payloads(ep=FOULS_EP, prices=FOULS_PRICES):
+    return [(F0 + 0, "http", EP, ep), (F0 + 30, "http", PRICES, prices)]
+
+
+def _fouls_market(body, n):
+    return next(m for m in body["attachments"]["markets"].values()
+                if m["marketType"] == f"TEAM_TO_COMMIT_{n}_OR_MORE_FOULS")
+
+
+def _fouls(rows):
+    return {(r["side"], r["n"]): r for r in rows if r["market"] == "team_fouls"}
+
+
+def test_both_teams_fouls_are_read_at_every_n_the_page_carries():
+    rows = pp_most(None, _Cap(_fouls_payloads()), now=F0 + 60)
+    got = _fouls(rows)
+    assert set(got) == {(side, n) for n in FOULS for side in ("home", "away")}
+    assert got[("home", 10)] == {
+        "home": "Liverpool", "away": "Sunderland", "kickoff": "2026-12-02T19:30:00.000Z",
+        "market": "team_fouls", "side": "home", "team": "Liverpool", "n": 10, "price": 1.125}
+    for n, (home, away) in FOULS.items():
+        assert (got[("home", n)]["price"], got[("away", n)]["price"]) == (home, away)
+        assert got[("home", n)]["team"] == "Liverpool" and got[("away", n)]["team"] == "Sunderland"
+    # the same payload's saves are read as before, and nothing else
+    assert len(_saves(rows)) == 16
+    assert {r["market"] for r in rows} == {"team_fouls", "keeper_saves"}
+
+
+def test_the_event_page_alone_names_and_prices_the_fouls():
+    got = _fouls(pp_most(None, _Cap(_fouls_payloads()[:1]), now=F0 + 60))
+    assert {k: v["price"] for k, v in got.items()} == {
+        (side, n): p[i] for n, p in FOULS_EP_PRICES.items() for i, side in enumerate(("home", "away"))}
+
+
+def test_only_the_whole_team_fouls_type_is_read():
+    """Player fouls ("Player To Commit ..."), a player's first half and a
+    team's first half (not seen; named by analogy with the saves) are not."""
+    def half(body):
+        _fouls_market(body, 11)["marketType"] = "TEAM_TO_COMMIT_11_OR_MORE_FOULS_IN_FIRST_HALF"
+    rows = pp_most(None, _Cap(_fouls_payloads(_edit(FOULS_EP, half))), now=F0 + 60)
+    assert {n for _, n in _fouls(rows)} == set(FOULS) - {11}
+    assert {r["market"] for r in rows} == {"team_fouls", "keeper_saves"}
+
+
+def test_a_suspended_or_closed_fouls_market_is_not_sent():
+    poll = json.loads(FOULS_PRICES)
+    ep = json.loads(FOULS_EP)
+    for n, status in ((10, "SUSPENDED"), (13, "CLOSED")):
+        mid = _fouls_market(ep, n)["marketId"]
+        next(m for m in poll if m["marketId"] == mid)["marketStatus"] = status
+    got = _fouls(pp_most(None, _Cap(_fouls_payloads(prices=json.dumps(poll))), now=F0 + 60))
+    assert {n for _, n in got} == set(FOULS) - {10, 13}
+
+
+def test_a_fouls_market_suspended_on_the_event_page_is_not_sent():
+    ep = _edit(FOULS_EP, lambda b: _fouls_market(b, 16).__setitem__("marketStatus", "SUSPENDED"))
+    got = _fouls(pp_most(None, _Cap(_fouls_payloads(ep)[:1]), now=F0 + 60))
+    assert {n for _, n in got} == set(FOULS) - {16}
+
+
+def test_an_inactive_team_is_not_sent_and_the_other_still_is():
+    poll = json.loads(FOULS_PRICES)
+    mid = _fouls_market(json.loads(FOULS_EP), 12)["marketId"]
+    m = next(m for m in poll if m["marketId"] == mid)
+    m["runnerDetails"][0]["runnerStatus"] = "REMOVED"      # Liverpool
+    got = _fouls(pp_most(None, _Cap(_fouls_payloads(prices=json.dumps(poll))), now=F0 + 60))
+    assert ("home", 12) not in got and got[("away", 12)]["price"] == 1.8333
+
+
+def test_a_team_named_as_neither_side_is_not_sent():
+    def rename(body):
+        for m in body["attachments"]["markets"].values():
+            for r in m.get("runners") or []:
+                if r["runnerName"] == "Liverpool" and m["marketType"].startswith("TEAM_TO_COMMIT_"):
+                    r["runnerName"] = "Liverpool FC"
+    got = _fouls(pp_most(None, _Cap(_fouls_payloads(_edit(FOULS_EP, rename))), now=F0 + 60))
+    assert {s for s, _ in got} == {"away"} and len(got) == 8
+
+
+def test_a_stale_fouls_price_is_not_sent():
+    later = F0 + 30 + PRICE_FRESH_S + 5
+    assert _fouls(pp_most(None, _Cap(_fouls_payloads()), now=later)) == {}
+
+
+def test_a_team_with_no_name_gives_no_row_and_breaks_nothing():
+    ep = _edit(FOULS_EP, lambda b: _fouls_market(b, 9)["runners"][0].__setitem__("runnerName", None))
+    got = _fouls(pp_most(None, _Cap(_fouls_payloads(ep)), now=F0 + 60))
+    assert ("home", 9) not in got and got[("away", 9)]["price"] == 1.1429 and len(got) == 15
+
+
+def test_a_fouls_market_with_no_runners_gives_no_row_and_breaks_nothing():
+    ep = _edit(FOULS_EP, lambda b: _fouls_market(b, 14).__setitem__("runners", None))
+    rows = pp_most(None, _Cap(_fouls_payloads(ep)), now=F0 + 60)
+    assert {n for _, n in _fouls(rows)} == set(FOULS) - {14}
+    assert len(_saves(rows)) == 16
+
+
+def test_two_runners_on_one_side_give_that_side_no_fouls_row():
+    def twin(body):
+        m = _fouls_market(body, 15)
+        m["runners"].append(dict(m["runners"][1], selectionId=99999999))   # a second "Sunderland"
+    got = _fouls(pp_most(None, _Cap(_fouls_payloads(_edit(FOULS_EP, twin))), now=F0 + 60))
+    assert ("away", 15) not in got and got[("home", 15)]["price"] == 2.875
+    assert len(got) == 15
+
+
+def test_fouls_still_read_after_the_ring_rolls_past_the_arrival_event_page(tmp_path):
+    from scraper.capture import Capture, DiskBudget
+    from scraper.sites import SITES
+
+    class _Page:
+        def on(self, *_):
+            pass
+
+    cap = Capture(_Page(), tmp_path, DiskBudget(10), keep_first=SITES["paddypower"].keep_first)
+    cap._keep("http", EP, FOULS_EP)
+    other = (FIX / "2-prices-corners.json").read_text()
+    for _ in range(cap.recent.maxlen + 5):
+        cap._keep("http", PRICES, other)
+    assert not any("event-page" in r[2] for r in cap.recent)
+    cap.first[0] = (time.time() - 3600, *cap.first[0][1:])
+    assert _fouls(pp_most(None, cap)) == {}
+    cap._keep("http", PRICES, FOULS_PRICES)
+    assert len(_fouls(pp_most(None, cap))) == 16
+
+
+def test_the_saves_capture_gives_no_fouls_rows():
+    """The 26 Nov capture carried no team fouls: its rows are as before."""
+    rows = pp_most(None, _Cap(_saves_payloads()), now=S0 + 60)
+    assert _fouls(rows) == {} and len(_saves(rows)) == 16
+
+
+# Team shots on target (Callum, 2 Dec 2026: "Add team shots and team shots on
+# targets to the paddy tracker as before"; 10 Dec 2026: "Go live with team sot
+# and team Fouls"). From the sweep's samples of 9 Dec 2026 (Man City v Chelsea,
+# pp-epl-most, a page clicking Popular only): its arrival event-page, trimmed
+# into fixtures/pp_most/9-* (the Popular and Shots tabs' layout cards, the
+# shots markets the payload carried, two fouls and two saves markets, player
+# markets cut to three runners). Its layout lists TEAM_TO_HAVE_<N>_OR_MORE_
+# SHOTS_ON_TARGET (N = 3..15) on the Shots tab only, and the arrival payload
+# carries none of them: they come in with a click on Shots. No Shots-tab
+# payload has been cut into a fixture yet (the 2 Dec 2026 sample that held one
+# was rotated away before this was built), so the rows below are the rule run
+# on a real market relabelled, as the first-half test above relabels one.
+
+M0 = 1_796_844_262.0
+SOT_EP = (FIX / "9-event-page-arrival-sot.json").read_text()
+
+
+def _shots_card(body):
+    return next(c for c in body["layout"]["cards"].values() if c["title"] == "Shots")
+
+
+def _sot(rows):
+    return {(r["side"], r["n"]): r for r in rows if r["market"] == "team_sot"}
+
+
+def _shots_tab_event_page():
+    """The arrival event-page as a Shots click would bring it: its two team
+    fouls markets relabelled as Paddy's team shots on target at N = 5 and 6
+    (two runners named by team, the fouls' shape, as Paddy's layout pairs
+    them; the prices are the fouls' own)."""
+    def relabel(body):
+        markets = body["attachments"]["markets"]
+        for mid, m in list(markets.items()):
+            got = {"TEAM_TO_COMMIT_10_OR_MORE_FOULS": 5, "TEAM_TO_COMMIT_11_OR_MORE_FOULS": 6}.get(m["marketType"])
+            if got:                    # a market of its own: the fouls' id stays the fouls'
+                markets[mid + "9"] = dict(m, marketId=mid + "9", marketName=f"Team To Have {got} Or More Shots On Target",
+                                          marketType=f"TEAM_TO_HAVE_{got}_OR_MORE_SHOTS_ON_TARGET")
+                del markets[mid]
+    return _edit(SOT_EP, relabel)
+
+
+def test_only_the_whole_team_sot_type_is_read():
+    """Every market type Paddy's Shots tab lists (9 Dec 2026): the team's
+    "N or more shots on target" is read, and nothing else there: not a
+    team's plain shots, the match's shots or shots on target, the each-half
+    markets or any player's; nor a first half (not seen for a team; named
+    by the players')."""
+    from scraper.parsers.pp_most import SOT_TYPE
+    listed = _shots_card(json.loads(SOT_EP))["marketTypes"]
+    read = {t: int(m.group(1)) for t in listed if (m := SOT_TYPE.fullmatch(t))}
+    assert read == {f"TEAM_TO_HAVE_{n}_OR_MORE_SHOTS_ON_TARGET": n for n in range(3, 16)}
+    for t in ("TEAM_TO_HAVE_7_OR_MORE_SHOTS", "MATCH_SHOTS_ON_TARGET", "MATCH_SHOTS",
+              "HOME_TEAM_SHOTS_ON_TARGET_IN_EACH_HALF", "PLAYER_TO_HAVE_1_OR_MORE_SHOTS_ON_TARGET"):
+        assert t in listed and not SOT_TYPE.fullmatch(t)
+    for t in ("TEAM_TO_HAVE_5_OR_MORE_SHOTS_ON_TARGET_IN_1ST_HALF",
+              "PLAYER_TO_HAVE_1_OR_MORE_SHOTS_ON_TARGET_INCLUDING_WOODWORK"):
+        assert not SOT_TYPE.fullmatch(t)
+    for t in ("TEAM_TO_HAVE_10_OR_MORE_SHOTS", "HOME_TEAM_SHOTS_ON_TARGET_IN_EACH_HALF"):
+        assert not SOT_TYPE.search(t)
+
+
+def test_the_arrival_event_page_gives_no_team_sot_so_a_watch_page_sends_none():
+    """Popular lists no team shots on target and the arrival payload carries
+    none: a watch page (no tab clicked) never sends one. Its saves and fouls
+    are read as before; its shots markets (players', each half) are not."""
+    body = json.loads(SOT_EP)
+    popular = next(c for c in body["layout"]["cards"].values() if c["title"] == "Popular")
+    assert not any(t.startswith("TEAM_TO_HAVE_") for t in popular["marketTypes"])
+    rows = pp_most(None, _Cap([(M0, "http", EP, SOT_EP)]), now=M0 + 60)
+    assert _sot(rows) == {}
+    assert {r["market"] for r in rows} == {"team_fouls", "keeper_saves"}
+    assert {(r["team"], r["n"]) for r in rows if r["market"] == "team_fouls"} == {
+        (t, n) for t in ("Man City", "Chelsea") for n in (10, 11)}
+
+
+def test_a_shots_click_on_a_clicked_page_gives_each_teams_sot_rows():
+    rows = pp_most(None, _Cap([(M0, "http", EP, SOT_EP)],
+                              pinned=[(M0 + 600, "http", EP, _shots_tab_event_page(), "tab:Shots")]),
+                   now=M0 + 660)
+    got = _sot(rows)
+    assert set(got) == {(side, n) for side in ("home", "away") for n in (5, 6)}
+    fouls = {(r["side"], r["n"]): r for r in rows if r["market"] == "team_fouls"}
+    # the fouls' shape, `market` apart; the price the Shots payload carried
+    for side in ("home", "away"):
+        assert got[(side, 5)] == {**fouls[(side, 10)], "market": "team_sot", "n": 5}
+    assert got[("home", 5)]["team"] == "Man City" and got[("away", 6)]["team"] == "Chelsea"
+
+
+def test_a_sot_price_goes_stale_like_every_pp_most_price():
+    """Back on Popular the page polls Popular's markets alone: a team's shots
+    on target price lasts PRICE_FRESH_S from the Shots click that brought it."""
+    cap = _Cap([(M0, "http", EP, SOT_EP)],
+               pinned=[(M0 + 600, "http", EP, _shots_tab_event_page(), "tab:Shots")])
+    assert len(_sot(pp_most(None, cap, now=M0 + 600 + PRICE_FRESH_S - 5))) == 4
+    assert _sot(pp_most(None, cap, now=M0 + 600 + PRICE_FRESH_S + 5)) == {}
+
+
+def test_the_shots_click_reaches_the_parser_through_the_pins(tmp_path):
+    """The runner marks the click (`tab:Shots`); the event-page it brings is
+    pinned, so it is read after the ring has rolled past it, and a page whose
+    only event-page is the arrival (a watch page) has no team SOT."""
+    from scraper.capture import PIN_WINDOW_S, Capture, DiskBudget
+    from scraper.sites import SITES
+
+    class _Page:
+        def on(self, *_):
+            pass
+
+    cap = Capture(_Page(), tmp_path, DiskBudget(10), keep_first=SITES["paddypower"].keep_first)
+    cap._keep("http", EP, SOT_EP)
+    assert _sot(pp_most(None, cap)) == {}
+    cap.mark("tab:Shots")
+    cap._keep("http", EP, _shots_tab_event_page())
+    cap._mark = (time.time() - PIN_WINDOW_S - 1, "tab:Shots")      # the pin window has passed
+    other = (FIX / "2-prices-corners.json").read_text()
+    for _ in range(cap.recent.maxlen + 5):
+        cap._keep("http", PRICES, other)
+    assert not any("TEAM_TO_HAVE_" in r[3] for r in cap.recent)
+    assert len(_sot(pp_most(None, cap))) == 4

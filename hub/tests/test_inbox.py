@@ -183,6 +183,34 @@ def test_bb_saves_rows_go_to_the_saves_route(pcfg, store):
     assert render.sent[0][0].endswith("/api/paddy/saves-fair") and render.sent[0][2] == {"prices": [SAVES_ROW]}
 
 
+FOULS_FAIR_ROW = {"home": "Arsenal", "away": "Spurs", "kickoff": "2026-11-08T16:30:00Z", "team": "Spurs",
+                  "side": "away", "line": 9.5, "over": 1.4, "fresh_at": "2026-11-08T12:00:00Z"}
+
+
+def test_fouls_fair_rows_go_to_the_fouls_route(pcfg, store):
+    """A team's "N or more fouls" fair (the coupon reader's follow-up): its own
+    route, which this inbox knows, so the drop is posted and not left waiting."""
+    _price_drop(pcfg, time.time(), route="/api/paddy/fouls-fair", rows=[FOULS_FAIR_ROW])
+    render = _Render(200)
+    inbox.ingest(store, pcfg, notify=False, opener=render)
+    assert render.sent[0][0].endswith("/api/paddy/fouls-fair")
+    assert render.sent[0][2] == {"prices": [FOULS_FAIR_ROW]}
+
+
+SOT_FAIR_ROW = {"home": "Tottenham", "away": "Fulham", "kickoff": "2026-12-02T20:00:00Z", "team": "Tottenham",
+                "side": "home", "line": 4.5, "over": 1.6, "fresh_at": "2026-12-02T12:00:00Z"}
+
+
+def test_sot_fair_rows_go_to_the_sot_route(pcfg, store):
+    """A team's "N or more shots on target" fair: its own route, which this
+    inbox knows, so the drop is posted and not left waiting."""
+    _price_drop(pcfg, time.time(), route="/api/paddy/sot-fair", rows=[SOT_FAIR_ROW])
+    render = _Render(200)
+    inbox.ingest(store, pcfg, notify=False, opener=render)
+    assert render.sent[0][0].endswith("/api/paddy/sot-fair")
+    assert render.sent[0][2] == {"prices": [SOT_FAIR_ROW]}
+
+
 def test_bb_2up_rows_go_to_the_2up_route(pcfg, store):
     row = {"bookmaker": "bet365", "event": "Real Madrid v PSV", "home": "Real Madrid", "away": "PSV",
            "selection": "PSV", "side": "away", "book_odds": 13.0, "lay": 15.0, "rating": 108.86,

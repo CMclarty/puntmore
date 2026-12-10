@@ -181,18 +181,25 @@ def _cards_key(row) -> tuple:
     return (row.event_id, row.market_key, row.line, row.side)
 
 
+# The per-team "N or more" markets (cards/saves.py, cards/fouls.py, cards/sot.py).
+_PER_TEAM = ("keeper_saves_", "team_fouls_", "team_sot_")
+
+
 def _one_saves_alert_per_keeper(rows: list) -> list:
     """At most one goalkeeper-saves alert per keeper per game per sweep: his
     best edge (cards/saves.py). Paddy prices every N from 1 to 12, so one
     keeper can carry half a dozen value lines at once. The rest are still
-    marked notified by the caller, so they do not alert on a later sweep."""
+    marked notified by the caller, so they do not alert on a later sweep.
+    Team fouls (cards/fouls.py, N = 8..16) the same: one per team per game
+    (the builder's call, 2 Dec 2026); and team shots on target (cards/sot.py,
+    N = 3..15; the builder's call, 10 Dec 2026)."""
     best: dict = {}
     for r in rows:
-        if r.market_key.startswith("keeper_saves_"):
+        if r.market_key.startswith(_PER_TEAM):
             key = (r.event_id, r.market_key)
             if key not in best or r.edge > best[key].edge:
                 best[key] = r
-    return [r for r in rows if not r.market_key.startswith("keeper_saves_")
+    return [r for r in rows if not r.market_key.startswith(_PER_TEAM)
             or best[(r.event_id, r.market_key)] is r]
 
 

@@ -7,10 +7,14 @@ import { shortTeams } from '../teams'
 import { DEFAULTS as ACCA_DEFAULTS, evaluate, legScore, trueProb } from '../accaInsurance'
 import { boostEval, boostLegScore, HILLS_BOOST } from '../accaBoost'
 import HillsBuilder from './HillsBuilder'
-import { age, kickoff, snapOdds } from '../paddy'
+import {
+  age, BOOK_MARKETS, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, lineLabel, marketLabel, marketsLabel,
+  selKey, snapOdds,
+} from '../paddy'
 
 /**
- * Paddy — Paddy Power's corners, cards, goals and saves against fair prices.
+ * Paddy — Paddy Power's corners, cards, goals, saves, team fouls and team shots on
+ * target against fair prices.
  *
  * One feed. A band in the bookmaker's colours (Callum, 8 Nov 2026) holds the
  * book's name, how long since the prices were fetched, and one pill per
@@ -60,15 +64,8 @@ const freeBetScore = b => (b.odds == null ? -Infinity : (1 + b.value) * (b.odds 
 
 // Filters: one pill each in the band, so the usual
 // visit is open → glance → bet. Shared across offers, remembered.
-const MARKETS = ['corners', 'cards', 'goals', 'saves', 'team_corners', 'team_cards', 'most_corners', 'most_cards']
-const MARKET_LABELS = { team_corners: 'Team corners', team_cards: 'Team cards',
-  most_corners: 'Most corners', most_cards: 'Most cards' }
-// "Most corners / cards" rows carry a FAIR price only — the vendor feed has no
-// Paddy quote for them; the terminal does. Read against the shop screen, so
-// off by default.
-const FAIR_ONLY = ['most_corners', 'most_cards']
-const DEFAULT_MARKETS = MARKETS.filter(m => !FAIR_ONLY.includes(m))
-const marketLabel = m => MARKET_LABELS[m] || m[0].toUpperCase() + m.slice(1)
+// The markets each book offers, their labels and defaults, and the pill's
+// text: paddy.js (BOOK_MARKETS, marketsLabel), pinned by paddy.test.js.
 const WITHIN = [[null, 'Any'], [1, '< 1h'], ['today', 'Today'], [24, '24h'], [48, '48h'], [72, '72h']]
 // Max odds is a slider (Callum: Paddy 20 Nov 2026, Hills 24 Nov 2026): 1.25 up
 // to 8, and the top of the slider is no limit.
@@ -77,24 +74,24 @@ const ODDS_SLIDER = { min: 1.25, max: 8, step: 0.05 }
 const ODDS_SNAP = 2.5
 const SORTS = ['best', 'shortest']   // by the Value and Odds headings
 const PER_MATCH = [[false, 'All legs'], [true, '1 per match']]   // Refund / Boost only
-const NO_FILTERS = { markets: DEFAULT_MARKETS, within: null, maxOdds: null, sort: 'best', onePerMatch: false }
+const noFilters = cfg => ({ markets: defaultMarkets(cfg.markets), within: null, maxOdds: null, sort: 'best', onePerMatch: false })
 // A saved filter must never hold a value its option list no longer offers (the
 // retired "< 3h" kick-off, the old league filter …): a pill looks the value
 // up by option and would throw, taking the whole page down.
 function loadFilters(cfg) {
   try {
     const v = JSON.parse(localStorage.getItem(cfg.filterKey))
-    if (!v || !Array.isArray(v.markets)) return NO_FILTERS
+    if (!v || !Array.isArray(v.markets)) return noFilters(cfg)
     const oneOf = (x, opts, dflt) => (opts.includes(x) ? x : dflt)
     return {
-      markets: v.markets.filter(m => cfg.markets.includes(m)),
+      markets: filterMarkets(v, cfg.markets),
       within: oneOf(v.within, WITHIN.map(([w]) => w), null),
       maxOdds: typeof v.maxOdds === 'number' && v.maxOdds >= ODDS_SLIDER.min && v.maxOdds < ODDS_SLIDER.max ? v.maxOdds : null,
       sort: oneOf(v.sort, SORTS, 'best'),
       onePerMatch: v.onePerMatch === true,
     }
   } catch { /* none saved, or private mode */ }
-  return NO_FILTERS
+  return noFilters(cfg)
 }
 function inWindow(iso, within, now) {
   if (within == null) return true
@@ -103,13 +100,7 @@ function inWindow(iso, within, now) {
   if (within === 'today') return ko < midnight.getTime()
   return ko - now <= within * 3600_000
 }
-// Each filter's pill shows its current setting.
-function marketsLabel(markets) {
-  const same = markets.length === DEFAULT_MARKETS.length && DEFAULT_MARKETS.every(m => markets.includes(m))
-  if (same) return 'Markets'
-  if (!markets.length) return 'No markets'
-  return markets.length === 1 ? marketLabel(markets[0]) : `${markets.length} markets`
-}
+// Each filter's pill shows its current setting (the markets pill's: paddy.js).
 const withinLabel = w => (w == null ? 'Any time' : w === 'today' ? 'Today'
   : w === 1 ? 'Next 1h' : `Next ${w}h`)
 const oddsLabel = o => (o == null ? 'Any odds' : `≤ ${o.toFixed(2)}`)
@@ -125,13 +116,8 @@ function Chips({ options, isOn, onPick, icons = false }) {
 
 const shortPick = p => p.replace(/^Over /, 'O').replace(/^Under /, 'U')
 const evPct = v => `${((1 + v) * 100).toFixed(1)}%`
-// "N or more" picks ("Brentford keeper 4+ saves") carry their number as " N+ ".
-const N_PLUS = / (\d+\+) /
-const lineLabel = b => b.pick.match(N_PLUS)?.[1] ?? (b.side === 'Over' ? 'O' : 'U') + b.line.toFixed(1)
-// A selection = one match · market · side · (team): its lines differ only by the
-// number. Drop the line from the pick (always " X.X ", space-padded) to get a
-// key shared across the ladder — for plain Over/Under and team picks alike.
-const selKey = b => `${b.matchId}|${b.pick.replace(` ${b.line.toFixed(1)} `, ' ').replace(N_PLUS, ' ')}`
+// A selection's ladder: its key and each line's label (paddy.js, selKey and
+// lineLabel, pinned by paddy.test.js).
 // The best-scoring leg from each match (an acca takes one leg per game).
 const bestPerMatch = xs => {
   const top = new Map()
@@ -189,10 +175,10 @@ function Selection({ lead, others, expanded, onToggle, now }) {
 // which offers and markets it has.
 const BOOKS = {
   paddy: { feed: getCardsFeed, why: getCardsDiagnostics, offerKey: 'paddy.tab',
-    filterKey: 'paddy.filters', offers: OFFERS, markets: MARKETS },
+    filterKey: 'paddy.filters', offers: OFFERS, markets: BOOK_MARKETS.paddy },
   hills: { feed: getHillsFeed, why: getHillsDiagnostics, offerKey: 'hills.tab',
     filterKey: 'hills.filters', offers: [['value', 'Value'], ['bb', 'BB Boost'], ['boost', 'Boost']],
-    markets: MARKETS.filter(m => !FAIR_ONLY.includes(m)), boost: HILLS_BOOST },
+    markets: BOOK_MARKETS.hills, boost: HILLS_BOOST },
 }
 
 export default function CardsPage({ book = 'paddy' }) {
@@ -231,7 +217,7 @@ export default function CardsPage({ book = 'paddy' }) {
     try { localStorage.setItem(cfg.offerKey, offer) } catch { /* private mode */ }
   }, [offer, cfg])
   useEffect(() => {
-    try { localStorage.setItem(cfg.filterKey, JSON.stringify(fl)) } catch { /* private mode */ }
+    try { localStorage.setItem(cfg.filterKey, JSON.stringify({ ...fl, known: cfg.markets })) } catch { /* private mode */ }
   }, [fl, cfg])
   const setF = patch => setFl(v => ({ ...v, ...patch }))
 
@@ -309,7 +295,7 @@ export default function CardsPage({ book = 'paddy' }) {
     <button type="button" className={`${f.pill} ${on ? f.pillOn : ''} ${open === key ? f.pillOpen : ''}`}
       aria-expanded={open === key} onClick={() => setOpen(o => (o === key ? null : key))}>{label}</button>
   )
-  const sameMarkets = fl.markets.length === DEFAULT_MARKETS.length && DEFAULT_MARKETS.every(m => fl.markets.includes(m))
+  const sameMarkets = isDefaultMarkets(fl.markets, cfg.markets)
   const sortBy = k => () => setF({ sort: k })
   const offerSwitch = cfg.offers.length > 1 && (
     <div className={f.offerSwitch} role="group" aria-label="Offer">
@@ -345,7 +331,7 @@ export default function CardsPage({ book = 'paddy' }) {
           {updated && <span className={f.updated}>Updated {updated}</span>}
         </div>
         <div className={f.pills} role="group" aria-label="Filters">
-          {pill('markets', marketsLabel(fl.markets), !sameMarkets)}
+          {pill('markets', marketsLabel(fl.markets, cfg.markets), !sameMarkets)}
           {pill('within', withinLabel(fl.within), fl.within != null)}
           {pill('odds', oddsLabel(fl.maxOdds), fl.maxOdds != null)}
           {!singles && pill('match', fl.onePerMatch ? '1 per match' : 'All legs', fl.onePerMatch)}

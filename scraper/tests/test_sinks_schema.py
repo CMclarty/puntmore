@@ -166,6 +166,8 @@ def test_a_post_with_no_hub_route_is_refused_when_targets_load():
         with pytest.raises(ValueError, match="post must be"):
             _price_target(post)
     assert _price_target("/api/paddy/saves-fair").post == "/api/paddy/saves-fair"
+    assert _price_target("/api/paddy/fouls-fair").post == "/api/paddy/fouls-fair"
+    assert _price_target("/api/paddy/sot-fair").post == "/api/paddy/sot-fair"
     assert _price_target("hub:tips").post == "hub:tips"
 
 

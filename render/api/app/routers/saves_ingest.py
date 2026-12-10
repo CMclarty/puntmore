@@ -9,19 +9,38 @@ UTC if no offset): when the fair was made. The fair is then aged from it,
 not from the post (cards/saves.py, FRESHNESS); one that cannot be read is
 named in `rejected`. Without it a fair is aged from its post, as before.
 
+POST /api/paddy/fouls-fair — fair team-fouls prices (2 Dec 2026; Callum: "in
+addition to the saves bets, same process but for team fouls"), the saves
+fairs' route for the other market: one row is one team's "N or more fouls"
+(`side` home | away, the team committing them; `line` N - 0.5, the saves'
+convention), with the same `fresh_at` ageing and the same refusals, into
+cards/fouls.py's own store. A row with no side is refused ("no side"). On
+2 Dec 2026 nothing posts here yet: Bookie Bashing's Betbuilder Coupon gains
+the fouls presets next.
+
+POST /api/paddy/sot-fair — fair team shots-on-target prices (10 Dec 2026;
+Callum, 2 Dec 2026: "Add team shots and team shots on targets to the paddy
+tracker as before"), the fouls fairs' route and rules for the third market:
+one row is one team's "N or more shots on target" (`side` home | away, the
+team having them; `line` N - 0.5), into cards/sot.py's own store. On 10 Dec
+2026 nothing posts here yet.
+
 POST /api/paddy/most-prices — Paddy Power's own prices off the Paddy page,
 from the Paddy sweep's parser: "most corners / most cards" three-ways and, in
-the same batches, each goalkeeper's "N or more saves" (`keeper_saves`).
+the same batches, each goalkeeper's "N or more saves" (`keeper_saves`) and
+each team's "N or more fouls" (`team_fouls`) and "N or more shots on target"
+(`team_sot`).
 
 Key-guarded rather than session-guarded, like /state: the caller is the Hub
 on Callum's PC, not a browser. They write to bounded, expiring in-memory stores
-(cards/saves.py, cards/most.py) and nothing else — no database, no vendor call.
+(cards/saves.py, cards/fouls.py, cards/sot.py, cards/most.py) and nothing else — no database, no vendor call.
 """
 from typing import Annotated, Literal, Union
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, PrivateAttr, ValidationError, model_validator
 
+from ..cards import fouls, sot
 from ..cards.most import PaddyMost, store as store_most
 from ..cards.saves import FairSaves, PaddyKeeper, complete, store, store_paddy, _parse_time
 from ..schemas import IngestOut
@@ -59,6 +78,28 @@ class SavesBatchIn(BaseModel):
     prices: list[FairSavesIn] = Field(max_length=MAX_BATCH_ROWS)
 
 
+class FairFoulsIn(FairSavesIn):
+    """One team's fair "N or more fouls": `team` and `side` the team
+    committing them, `line` N - 0.5 (as the saves fairs), `over` the fair
+    decimal (`under` optional: the complement when absent), `fresh_at` when
+    the fair was made. The bounds are the saves fairs'."""
+
+
+class FoulsBatchIn(BaseModel):
+    prices: list[FairFoulsIn] = Field(max_length=MAX_BATCH_ROWS)
+
+
+class FairSotIn(FairSavesIn):
+    """One team's fair "N or more shots on target": `team` and `side` the team
+    having them, `line` N - 0.5 (as the saves and fouls fairs), `over` the fair
+    decimal (`under` optional: the complement when absent), `fresh_at` when
+    the fair was made. The bounds are the saves fairs'."""
+
+
+class SotBatchIn(BaseModel):
+    prices: list[FairSotIn] = Field(max_length=MAX_BATCH_ROWS)
+
+
 def _team_problem(team: str | None, side: str, home: str, away: str) -> str | None:
     """A keeper whose team is not his side's: it must clear the join's floor
     against its own side and score strictly higher there than against the
@@ -70,17 +111,16 @@ def _team_problem(team: str | None, side: str, home: str, away: str) -> str | No
     return None
 
 
-@router.post("/saves-fair", response_model=IngestOut, dependencies=[Depends(require_ingest_key)])
-def post_saves_fair(batch: SavesBatchIn):
-    """Store a batch; report what was kept and why anything was not."""
+def _fair_rows(rows: list[FairSavesIn], no_side: str) -> tuple[list[FairSaves], list[dict]]:
+    """A fairs post's rows, kept or refused one by one, with the reason; the
+    saves' and the fouls' alike (`no_side`: the reason a row without one gets)."""
     kept, rejected = [], []
-    for p in batch.prices:
+    for p in rows:
         when = _parse_time(p.kickoff)
         pair = complete(p.over, p.under)
         made = _parse_time(p.fresh_at) if p.fresh_at is not None else None
         if p.side is None:
-            rejected.append({"match": f"{p.home} v {p.away}", "line": p.line,
-                             "reason": "match total: no longer used"})
+            rejected.append({"match": f"{p.home} v {p.away}", "line": p.line, "reason": no_side})
         elif problem := _team_problem(p.team, p.side, p.home, p.away):
             rejected.append({"match": f"{p.home} v {p.away}", "line": p.line, "reason": problem})
         elif when is None:
@@ -93,7 +133,46 @@ def post_saves_fair(batch: SavesBatchIn):
         else:
             kept.append(FairSaves(p.home, p.away, when, p.side, p.line, *pair, team=p.team or "",
                                   made=made))
+    return kept, rejected
+
+
+@router.post("/saves-fair", response_model=IngestOut, dependencies=[Depends(require_ingest_key)])
+def post_saves_fair(batch: SavesBatchIn):
+    """Store a batch; report what was kept and why anything was not."""
+    kept, rejected = _fair_rows(batch.prices, "match total: no longer used")
     store(kept)
+    return {"stored": len(kept), "rejected": rejected}
+
+
+@router.post("/fouls-fair", response_model=IngestOut, dependencies=[Depends(require_ingest_key)])
+def post_fouls_fair(batch: FoulsBatchIn):
+    """Bookie Bashing's fair for one team to commit N or more fouls, the
+    saves fairs' contract and rules (above), into cards/fouls.py's store.
+
+    Payload: {"prices": [{"home", "away", "kickoff" (ISO 8601, UTC if no
+    offset), "team", "side": "home" | "away", "line": N - 0.5, "over": the
+    fair decimal, "under" (optional), "fresh_at" (optional, ISO 8601: when
+    the fair was made; the fair is aged from it)}]}. Refused row by row, the
+    rest stored: no side, a team that is not its side, an unreadable kickoff
+    or fresh_at, no fair pair. A row past the schema's bounds is a 422."""
+    kept, rejected = _fair_rows(batch.prices, "no side: a team's line is needed")
+    fouls.store(kept)
+    return {"stored": len(kept), "rejected": rejected}
+
+
+@router.post("/sot-fair", response_model=IngestOut, dependencies=[Depends(require_ingest_key)])
+def post_sot_fair(batch: SotBatchIn):
+    """Bookie Bashing's fair for one team to have N or more shots on target,
+    the fouls fairs' contract and rules (above), into cards/sot.py's store.
+
+    Payload: {"prices": [{"home", "away", "kickoff" (ISO 8601, UTC if no
+    offset), "team", "side": "home" | "away", "line": N - 0.5, "over": the
+    fair decimal, "under" (optional), "fresh_at" (optional, ISO 8601: when
+    the fair was made; the fair is aged from it)}]}. Refused row by row, the
+    rest stored: no side, a team that is not its side, an unreadable kickoff
+    or fresh_at, no fair pair. A row past the schema's bounds is a 422."""
+    kept, rejected = _fair_rows(batch.prices, "no side: a team's line is needed")
+    sot.store(kept)
     return {"stored": len(kept), "rejected": rejected}
 
 
@@ -124,12 +203,38 @@ class PaddyKeeperIn(BaseModel):
     price: float = Field(gt=1, le=1000)
 
 
+# Paddy's "Team To Commit N Or More Fouls" (cards/fouls.py), one row per team
+# and N, from the same parser in the same batches: a keeper row's rules.
+class PaddyFoulsIn(BaseModel):
+    home: str = Field(min_length=1, max_length=80)
+    away: str = Field(min_length=1, max_length=80)
+    kickoff: str                       # ISO 8601; UTC if no offset
+    market: Literal["team_fouls"]
+    side: Literal["home", "away"]      # the team's
+    team: str | None = Field(default=None, max_length=80)     # the team, as Paddy names it
+    # "n or more fouls": 8..16 seen on 2 Dec 2026; room either side.
+    n: int = Field(ge=1, le=30)
+    price: float = Field(gt=1, le=1000)
+
+
+# Paddy's "Team To Have N Or More Shots On Target" (cards/sot.py), one row per
+# team and N, from the same parser in the same batches: a fouls row's rules
+# and bounds (n 1..30; 3..15 listed on 9 Dec 2026).
+class PaddySotIn(PaddyFoulsIn):
+    market: Literal["team_sot"]
+
+
+# The per-team rows: validated one by one, a failure named with this prefix.
+_PER_TEAM_ROWS = {"keeper_saves": (PaddyKeeperIn, "saves"), "team_fouls": (PaddyFoulsIn, "fouls"),
+                  "team_sot": (PaddySotIn, "sot")}
+
+
 def _row_match(raw: dict) -> str:
     return f"{raw.get('home')} v {raw.get('away')}"
 
 
 class MostBatchIn(BaseModel):
-    prices: list[Annotated[Union[PaddyMostIn, PaddyKeeperIn],
+    prices: list[Annotated[Union[PaddyMostIn, PaddyKeeperIn, PaddyFoulsIn, PaddySotIn],
                            Field(discriminator="market")]] = Field(max_length=MAX_BATCH_ROWS)
     _rejected: list[dict] = PrivateAttr(default_factory=list)
 
@@ -137,8 +242,8 @@ class MostBatchIn(BaseModel):
     @classmethod
     def _rows_one_by_one(cls, data, handler):
         """Only a most row can refuse the post (a 422, as before keeper rows
-        existed; any `market` starting `most_` counts). A keeper_saves row is
-        validated on its own, and one that fails is taken out and reported; so
+        existed; any `market` starting `most_` counts). A keeper_saves,
+        team_fouls or team_sot row is validated on its own, and one that fails is taken out and reported; so
         is a row with any other `market`, or none, or one that is not an
         object. The rest of the post stands."""
         rejected = []
@@ -154,14 +259,15 @@ class MostBatchIn(BaseModel):
                 if isinstance(market, str) and market.startswith("most_"):
                     kept.append(raw)
                     origin.append(i)
-                elif market == "keeper_saves":
+                elif market in _PER_TEAM_ROWS:
+                    model, what = _PER_TEAM_ROWS[market]
                     try:
-                        PaddyKeeperIn.model_validate(raw)
+                        model.model_validate(raw)
                     except ValidationError as exc:
                         err = exc.errors()[0]
                         where = ".".join(str(x) for x in err["loc"]) or "row"
                         rejected.append({"match": _row_match(raw),
-                                         "reason": f"saves: {where}: {err['msg']}"})
+                                         "reason": f"{what}: {where}: {err['msg']}"})
                         continue
                     kept.append(raw)
                     origin.append(i)
@@ -194,8 +300,9 @@ def _original_loc(loc: tuple, origin: list[int]) -> tuple:
 @router.post("/most-prices", response_model=IngestOut, dependencies=[Depends(require_ingest_key)])
 def post_most_prices(batch: MostBatchIn):
     """Paddy Power's own prices that OddsPapi does not carry, read off the Paddy
-    page by the Scraper: "team to have most corners / most cards", and one
-    goalkeeper to make N or more saves. Same key as /saves-fair.
+    page by the Scraper: "team to have most corners / most cards", one
+    goalkeeper to make N or more saves, one team to commit N or more fouls,
+    and one team to have N or more shots on target. Same key as /saves-fair.
 
     Payload: {"prices": [...]}, each row one of
     - {"home", "away", "kickoff" (ISO 8601, UTC if no offset), "market":
@@ -204,30 +311,39 @@ def post_most_prices(batch: MostBatchIn):
       without stays a fair-only row;
     - {"home", "away", "kickoff", "market": "keeper_saves", "side": "home" |
       "away", "team", "n", "price"}: kept in cards/saves.py and valued against
-      Bookie Bashing's fair for that keeper at line n - 0.5.
-    Both are matched to the sweep's fixtures by team names and kickoff day.
+      Bookie Bashing's fair for that keeper at line n - 0.5;
+    - {"home", "away", "kickoff", "market": "team_fouls", "side", "team", "n",
+      "price"}: the same for one team's fouls, kept in cards/fouls.py;
+    - {"home", "away", "kickoff", "market": "team_sot", "side", "team", "n",
+      "price"}: the same for one team's shots on target, kept in cards/sot.py.
+    All are matched to the sweep's fixtures by team names and kickoff day.
     Most rows are kept 36 h; a keeper price is priced only while under 15
     minutes old (cards/saves.py), so the Scraper resends them. Rejected row by
     row, the rest stored: an unreadable kickoff; a keeper row that fails
-    validation or whose team is not its side; a row with any other `market`.
+    validation or whose team is not its side (a fouls or SOT row likewise); a row
+    with any other `market`.
     A most row that fails validation is a 422 for the post, as is a list over
     MAX_BATCH_ROWS.
     """
-    most_kept, keeper_kept, rejected = [], [], list(batch._rejected)
+    most_kept, rejected = [], list(batch._rejected)
+    team_kept = {what: [] for _, what in _PER_TEAM_ROWS.values()}     # saves | fouls | sot
     for p in batch.prices:
         when = _parse_time(p.kickoff)
         problem = "kickoff unreadable" if when is None else None
-        if isinstance(p, PaddyKeeperIn):
+        if p.market in _PER_TEAM_ROWS:
+            what = _PER_TEAM_ROWS[p.market][1]
             team = _team_problem(p.team, p.side, p.home, p.away)
-            problem = (f"saves: {team}" if team else None) or problem
+            problem = (f"{what}: {team}" if team else None) or problem
             if problem is None:
-                keeper_kept.append(PaddyKeeper(p.home, p.away, when, p.side, p.team or "",
-                                               p.n, p.price))
+                team_kept[what].append(
+                    PaddyKeeper(p.home, p.away, when, p.side, p.team or "", p.n, p.price))
         elif problem is None:
             most_kept.append(PaddyMost(p.home, p.away, when, p.market,
                                        p.home_price, p.tie_price, p.away_price))
         if problem:
             rejected.append({"match": f"{p.home} v {p.away}", "reason": problem})
     store_most(most_kept)
-    store_paddy(keeper_kept)
-    return {"stored": len(most_kept) + len(keeper_kept), "rejected": rejected}
+    store_paddy(team_kept["saves"])
+    fouls.store_paddy(team_kept["fouls"])
+    sot.store_paddy(team_kept["sot"])
+    return {"stored": len(most_kept) + sum(len(v) for v in team_kept.values()), "rejected": rejected}

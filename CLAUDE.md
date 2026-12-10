@@ -29,7 +29,8 @@ the main domain.
 
 - **Coupon tracker** (`/`, `coupons` grant): photographed coupons priced off the score grid.
 - **Paddy** (`/paddy`, API `/api/paddy/*`, `cards` grant, `ENABLE_CARDS`, package `app/cards/`):
-  corners, cards, goals and saves against Paddy Power; a board, feed `GET /api/paddy/feed`.
+  corners, cards, goals, saves, team fouls and team shots on target against Paddy Power; a
+  board, feed `GET /api/paddy/feed`.
   `/cards` is its legacy alias, page redirect and API mounted twice. The grant, flag and package
   keep the old name on purpose: renaming a grant revokes accounts' access.
 - **Hills** (`/hills`, `hills` grant): William Hill boosted bet builders; priced from odds-api.net

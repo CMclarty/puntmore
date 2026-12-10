@@ -7,7 +7,9 @@ from ..schemas import CardFeedItem, CardFeedBet, CardFeedFair
 from .laddered import compute_laddered_value
 from .most import most_fairs, most_value
 from .oddspapi import BOOK_LABELS, PADDY_POWER
+from .fouls import fouls_value
 from .saves import saves_value
+from .sot import sot_value
 
 
 def price_events(events, min_edge, book=PADDY_POWER, sweep=False):
@@ -21,15 +23,18 @@ def price_events(events, min_edge, book=PADDY_POWER, sweep=False):
       must never sit on another book: "most corners / cards" (Paddy's price
       from the Scraper, the fair from the team split, cards/most.py) and
       goalkeeper saves (Paddy's price from the Scraper, Bookie Bashing's fair,
-      cards/saves.py).
+      cards/saves.py), and team fouls (cards/fouls.py) and team shots on
+      target (cards/sot.py) the same way.
 
     `sweep`: this is the Paddy sweep's pass (scheduler.sweep_cards), the one
-    whose saves counts /paddy/diagnostics reports.
+    whose saves, fouls and SOT counts /paddy/diagnostics reports.
     """
     rows = compute_laddered_value(events, min_edge, book)
     if book == PADDY_POWER:
         rows += most_value(events, min_edge)
         rows += saves_value(events, min_edge, record=sweep)
+        rows += fouls_value(events, min_edge, record=sweep)
+        rows += sot_value(events, min_edge, record=sweep)
     rows.sort(key=lambda r: r.edge, reverse=True)
     return rows
 
@@ -55,10 +60,14 @@ def prime_fits(events, book) -> None:
 
 
 def market_name(market_key: str) -> str:
-    """corners | cards | goals | saves | team_corners | team_cards, from
-    whichever key a vendor used."""
+    """corners | cards | goals | saves | fouls | sot | team_corners |
+    team_cards, from whichever key a vendor used."""
     if market_key.startswith("most_"):
         return market_key
+    if market_key.startswith("team_fouls_"):
+        return "fouls"           # Paddy's team fouls (cards/fouls.py), ahead of the team lines
+    if market_key.startswith("team_sot_"):
+        return "sot"             # Paddy's team shots on target (cards/sot.py), likewise
     if market_key.startswith("team_"):
         return "team_corners" if "corners" in market_key else "team_cards"
     for word in ("corners", "cards", "goals", "saves"):
@@ -70,7 +79,9 @@ def market_name(market_key: str) -> str:
 def describe(bet) -> str:
     """The pick as the page and the Discord alert print it — "Over 9.5 corners",
     or "Arsenal Over 4.5 corners" for a team line, since there the match isn't
-    the subject, and "Brentford keeper 4+ saves" for a goalkeeper's saves. One decimal always: every line is an x.5 (pushes are never bet).
+    the subject, "Brentford keeper 4+ saves" for a goalkeeper's saves and
+    "Liverpool 10+ fouls" for a team's fouls, "Tottenham 5+ shots on target" for
+    a team's shots on target. One decimal always: every line is an x.5 (pushes are never bet).
     """
     if bet.market_key.startswith("most_"):
         # A three-way: side is Home | Tie | Away, there is no line.
@@ -80,6 +91,14 @@ def describe(bet) -> str:
         # One goalkeeper's "N or more" (cards/saves.py): line is N - 0.5.
         team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
         return f"{team} keeper {round(bet.line + 0.5)}+ saves"
+    if bet.market_key.startswith("team_fouls_"):
+        # One team's "N or more fouls" (cards/fouls.py): line is N - 0.5.
+        team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
+        return f"{team} {round(bet.line + 0.5)}+ fouls"
+    if bet.market_key.startswith("team_sot_"):
+        # One team's "N or more shots on target" (cards/sot.py): line is N - 0.5.
+        team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
+        return f"{team} {round(bet.line + 0.5)}+ shots on target"
     if bet.market_key.startswith("team_"):
         team = bet.home_team if bet.market_key.endswith("_home") else bet.away_team
         kind = "corners" if "corners" in bet.market_key else "cards"
@@ -288,6 +307,8 @@ def diagnose(client) -> dict:
         "fit_cache": fit_store.status(),
     }
     if book == PADDY_POWER:
-        from . import saves
+        from . import fouls, saves, sot
         out["saves"] = saves.status()      # goalkeeper saves (cards/saves.py)
+        out["fouls"] = fouls.status()      # team fouls, the same keys (cards/fouls.py)
+        out["sot"] = sot.status()          # team shots on target, the same keys (cards/sot.py)
     return out

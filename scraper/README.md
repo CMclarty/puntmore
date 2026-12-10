@@ -80,8 +80,13 @@ the 48-hour window and never rests. A job with it exists so the builder can be
 looked at with `look` (below). It is the start of the general preset-driven
 bet-builder job (`docs/superpowers/specs/2026-11-12-wop-check-design.md`).
 `pp_most` reads Paddy's most-corners / most-cards three-ways (written from
-the 29 Oct 2026 capture) and its goalkeeper saves, `keeper_saves` (from the
-26 Nov 2026 capture); see its docstring.
+the 29 Oct 2026 capture), its goalkeeper saves, `keeper_saves` (from the
+26 Nov 2026 capture), and its team fouls, `team_fouls` ("Team To Commit N Or
+More Fouls", one row per team and N, off the same arrival event-page; from
+the sweep's samples of 2 Dec 2026), and its team shots on target, `team_sot`
+("Team To Have N Or More Shots On Target", one row per team and N, off the
+event-page a click on the Shots tab brings, so only on a page whose job
+clicks "Shots"; from the sweep's samples of 9 Dec 2026); see its docstring.
 `tc_reload` reads Team Casino's reload-offers dashboard
 (`https://www.teamcasino.com/reload-offers-dashboard`, signed in; written from
 the page `look` saved on 13 Nov 2026, 121 offers). One row per offer: its id
