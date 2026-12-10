@@ -45,7 +45,8 @@ prices are `scraper_prices` files that the Hub posts to Render.
   reloaded, recycled and retired the same way and through the same `_load`
   and `open_gap_min`, but no market tab is clicked (`Tab.watch`; a load
   settles as every load does, a wheel scroll down and back), so they stay
-  on Paddy's Popular tab, where the saves and team fouls refresh. A clicked page whose
+  on Paddy's Popular tab, where the saves and team fouls refresh (team
+  shots on target need a Shots click, so a watch page has none). A clicked page whose
   click round finds none of the job's market tabs but `HOME_TAB` (Popular)
   offered becomes a watch page while there is watch room, its clicked slot
   going to the next game, and is not promoted back until its page is fresh
@@ -71,8 +72,8 @@ prices are `scraper_prices` files that the Hub posts to Render.
   report; nearest kick-off first when a budget is short), and `within_h`:
   the hours ahead a job reads games, its own `within_h` or `games.within_h`.
 - `sinks.py` - where rows go, by `post`: `/api/...` targets
-  (`PRICE_ROUTES`; `/api/paddy/fouls-fair` since 2 Dec 2026, which no parser
-  posts to yet): `scraper_prices` drop files the Hub posts to that route; `hub:<chan>`:
+  (`PRICE_ROUTES`; `/api/paddy/fouls-fair` since 2 Dec 2026 and
+  `/api/paddy/sot-fair` since 10 Dec 2026, which no parser posts to yet): `scraper_prices` drop files the Hub posts to that route; `hub:<chan>`:
   tips (each row with its `tip_id`); events. All are drop files for the
   Hub; the Scraper sends Render nothing.
 - `status.py` - the heartbeat, `data/status.json`, the per-site budget summary,
@@ -338,7 +339,15 @@ prices are `scraper_prices` files that the Hub posts to Render.
   row per team per N, "Team To Commit N Or More Fouls", full match only;
   written from the sweep's samples of 2 Dec 2026; Callum, 2 Dec 2026: "in
   addition to the saves bets, same process but for team fouls"), read by the
-  saves' rules. Both are on the page's first tab:
+  saves' rules; and its team shots on target (`team_sot`, "Team To Have N
+  Or More Shots On Target", one row per team per N, the fouls' rules; Callum,
+  2 Dec 2026: "Add team shots and team shots on targets to the paddy tracker
+  as before"; written from the 9 Dec 2026 samples, whose arrival payload
+  carries none: Paddy lists them on the Shots tab alone, so they come only
+  from a clicked page whose job's `market_tabs` has "Shots", the click's
+  event-page pinned and read, and never from a watch page; a team's plain
+  shots, the match's and each half's are not read). The saves and fouls are
+  on the page's first tab:
   the sweep's Corners and Cards clicks are not known to keep them refreshed,
   so they are sent only while fresh, like every pp_most price, named from
   the arrival event-page the tab keeps (`capture.py`); a watch page

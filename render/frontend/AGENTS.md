@@ -79,6 +79,16 @@ homage to the bookmaker. What Callum asked for, piece by piece; keep it:
   on by default that it never knew is turned on when it is read back
   (`paddy.js::savedMarkets`), so fouls show without a tap while a market
   turned off stays off. The glyph and that rule are the builder's calls.
+- **Team shots on target rows are shown as the fouls rows are** (10 Dec 2026,
+  Callum: "Add team shots and team shots on targets to the paddy tracker as
+  before", "Go live with team sot and team Fouls"): the feed's `market` `sot`,
+  one more market on Paddy's markets pill ("Shots on target", on by default,
+  its glyph a goal frame with a ball in it), the pick as the feed writes it
+  ("Tottenham 5+ shots on target"); Paddy's alone, not on Hills' pill. A
+  remembered filter that never knew `sot` turns it on (`savedMarkets`). A
+  team's lines drop down from one row like a keeper's saves and a team's fouls
+  (`paddy.js`: `selKey`, `lineLabel`, the " N+ " in the pick). Nothing else
+  was added for them. The label and glyph are the builder's calls.
 
 ## Props (`pages/PropsPage.jsx`, Callum, 17 Nov 2026)
 "A bet tool similar to the main paddy": the Paddy board's band, pills and columns by importing

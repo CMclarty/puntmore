@@ -257,6 +257,7 @@
           "enum": [
             "/api/paddy/saves-fair",
             "/api/paddy/fouls-fair",
+            "/api/paddy/sot-fair",
             "/api/paddy/most-prices",
             "/api/2up/bb"
           ]

@@ -768,6 +768,27 @@ The older product decisions, settled while the coupon tracker was built.
   `side` refused ("no side"); the names (`team_fouls`, `team_fouls_<side>`, `fouls`); a whistle
   for its market glyph on the page; a remembered market filter turning on a market it never knew
   (so the fouls show without a tap).
+- **Team shots on target, the fouls' process** (10 Dec 2026). Callum, 2 Dec 2026: "Add team
+  shots and team shots on targets to the paddy tracker as before"; 10 Dec 2026: "Go live with
+  team sot and team Fouls". Paddy sells "Team To Have N Or More Shots On Target" per team
+  (TEAM_TO_HAVE_<N>_OR_MORE_SHOTS_ON_TARGET, N = 3..15 listed on 9 Dec 2026). Unlike the saves
+  and fouls they are not on the Popular tab nor in the arrival event-page: Paddy lists them on
+  the Shots tab, so `pp_most` reads them from the event-page a click on Shots brings (pinned by
+  the capture), and only a clicked page whose job's `market_tabs` has "Shots" sends them; a watch
+  page never does. One row per team and N, `team_sot`, by the fouls' rules, posted with the saves
+  and fouls to `/api/paddy/most-prices`. The fair is Bookie Bashing's for that team and N, to
+  `POST /api/paddy/sot-fair` (`ingest`), the fouls fairs' body and rules; no reader posts there
+  yet. Render prices them as a third `PerTeamMarket` (`cards/sot.py`) on stores of their own; the
+  feed's `market` is `sot`, the pick "Tottenham 5+ shots on target", the diagnostics a `sot`
+  block; the Paddy page shows them where and as it shows the fouls rows. A team's plain shots
+  (TEAM_TO_HAVE_<N>_OR_MORE_SHOTS), the match's shots and the each-half markets are not read.
+  The builder's calls, not Callum's: the fouls' limits and alert rule for SOT (as the fouls took
+  the saves'); `n` 1 to 30; the names (`team_sot`, `team_sot_<side>`, `sot`, `/api/paddy/sot-fair`);
+  the pill's label "Shots on target" and a goal frame with a ball for its glyph. Not yet done:
+  the live job clicks only "Popular" (`targets.toml`, unchanged here), so no SOT row is sent until
+  "Shots" is added to its `market_tabs`; and the parser's test runs the rule on a real fouls
+  market relabelled, since the 2 Dec 2026 Shots payload it was to be cut from had been rotated out
+  of the samples: a fixture from a real Shots payload is owed.
 
 ### Design
 

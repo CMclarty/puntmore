@@ -64,7 +64,9 @@ Bashing's fair for that team and N. Everything here is written over a
 `PerTeamMarket` (its names and its own two stores and last pass), `MARKET`
 being the saves'; every saves name below keeps its meaning and its default,
 so the saves are unchanged. Each market keeps its own stores: a keeper's
-fair never prices a team's fouls, or the other way round.
+fair never prices a team's fouls, or the other way round. Team shots on target
+(cards/sot.py, 10 Dec 2026; Callum, 2 Dec 2026: "Add team shots and team shots
+on targets to the paddy tracker as before") are the third such market.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -110,7 +112,7 @@ def _utcnow() -> datetime:
 @dataclass
 class FairLine:
     """Bookie Bashing's fair for one team's "N or more" (saves: its keeper's;
-    fouls: the team's)."""
+    fouls, shots on target: the team's)."""
     home: str
     away: str
     kickoff: datetime
@@ -129,7 +131,8 @@ FairSaves = FairLine
 @dataclass
 class PaddyLine:
     """Paddy Power's price for one team's "n or more" (saves: one goalkeeper
-    to make n or more saves; fouls: one team to commit n or more fouls)."""
+    to make n or more saves; fouls: one team to commit n or more fouls; SOT:
+    one team to have n or more shots on target)."""
     home: str
     away: str
     kickoff: datetime
@@ -264,7 +267,8 @@ def saves_value(events: list[dict], min_edge: float, prices=None, fairs=None, *,
                 now: datetime | None = None, record: bool = False,
                 market: PerTeamMarket | None = None) -> list[CardValueRow]:
     """Value rows for Paddy's "keeper to make N or more saves" prices (or the
-    market's: "team to commit N or more fouls") that have Bookie Bashing's
+    market's: "team to commit N or more fouls", "team to have N or more shots
+    on target") that have Bookie Bashing's
     fair for that keeper (team) at line N - 0.5. Over only, fresh
     prices only (PADDY_MAX_AGE_S, FAIR_MAX_AGE_S), Paddy's price from
     MIN_PADDY_ODDS to MAX_PADDY_ODDS, never an edge above
@@ -341,7 +345,7 @@ def _ages(entries, now: datetime) -> dict | None:
 
 
 def status(now: datetime | None = None, *, market: PerTeamMarket | None = None) -> dict:
-    """/paddy/diagnostics' `saves` (`fouls` for that market): what is held now (sizes, the ages of the
+    """/paddy/diagnostics' `saves` (`fouls`, `sot` for those markets): what is held now (sizes, the ages of the
     oldest and newest entry, evictions by the size ceiling) and the sweep's
     last pass (LAST_RUN): stale entries skipped, Paddy prices `matched` to a
     sweep fixture, `paired` with a fair for that keeper at that line,

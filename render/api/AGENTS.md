@@ -978,6 +978,19 @@ Pinnacle's fair reference, joined on the same fixture id.
   `team_fouls_` before the team corners / cards lines). `/paddy/diagnostics`
   → `fouls`: the `saves` block's keys. The limits being the saves' is the
   builder's call, not Callum's for fouls.
+- **Team SHOTS ON TARGET are the third `PerTeamMarket`** (`cards/sot.py`; the
+  register, 10 Dec 2026, Callum: "Add team shots and team shots on targets to
+  the paddy tracker as before", "Go live with team sot and team Fouls").
+  Paddy's "Team To Have N Or More Shots On Target" per team against Bookie
+  Bashing's fair for that team and N, by the fouls' rules in every respect and
+  on stores of its own. Paddy's rows `market: "team_sot"` in the same
+  `/paddy/most-prices` posts (`PaddySotIn`, the fouls row's bounds, reasons
+  `sot: ...`; 3..15 listed); fairs to `POST /paddy/sot-fair` (`ingest`), the
+  fouls fairs' body and refusals. Market key `team_sot_home | _away`, the
+  feed's `market` `sot`, `basis` `sot`, pick "Tottenham 5+ shots on target";
+  `/paddy/diagnostics` → `sot`; one alert per team per game. A team's plain
+  shots are not taken (no row kind for them). The limits and names are the
+  builder's call, as for fouls.
 - **A page never waits behind the sweep** (21 Nov 2026). `GET /api/paddy/feed`
   reads `OddsPapiPaddySource.served_events()`: the events the last finished
   sweep left, with no fetch and no lock, while a sweep has finished inside

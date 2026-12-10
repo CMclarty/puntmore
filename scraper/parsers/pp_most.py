@@ -1,5 +1,6 @@
 """Paddy Power's "most corners" / "most cards" three-ways, its goalkeeper
-saves and its team fouls on a match page, for POST /api/paddy/most-prices.
+saves, its team fouls and its team shots on target on a match page, for POST
+/api/paddy/most-prices.
 
 Written from the 29 Oct 2026 capture (Chelsea v Man Utd, Corners and Cards &
 Fouls tabs clicked; trimmed into tests/fixtures/pp_most/):
@@ -71,6 +72,32 @@ into tests/fixtures/pp_most/7-*, 8-*):
 - Seen on 2 Dec 2026 only open markets, active runners and games not yet
   started: a suspended market or an inactive runner is read by the rule
   every market here keeps (no row), not from a seen page.
+
+Team shots on target (`team_sot`; Callum, 2 Dec 2026: "Add team shots and
+team shots on targets to the paddy tracker as before", and, 10 Dec 2026, "Go
+live with team sot and team Fouls"), from the 9 Dec 2026 sweep's samples (Man
+City v Chelsea; the arrival event-page trimmed into tests/fixtures/pp_most/9-*):
+
+- Paddy's layout lists TEAM_TO_HAVE_<N>_OR_MORE_SHOTS_ON_TARGET ("Team To
+  Have N Or More Shots On Target", N = 3..15) on the Shots tab only, and on Bet
+  Builder for 3..6; the Popular tab, where the saves and fouls are, lists none
+  and the arrival event-page carries none. So, unlike the saves and fouls,
+  they come in only with a click on the Shots tab: a clicked page whose job's
+  `market_tabs` has "Shots" (runner.py; the round still ends on Popular). The
+  click's event-page is pinned (capture.py `mark`) and read here like any
+  other; a watch page, never clicked, never gives a team SOT row. Back on
+  Popular the page polls Popular's markets, so a SOT price is sent only while
+  fresh (PRICE_FRESH_S) from the click that brought it, and the next click
+  (`click.every_s`) brings it again.
+- Two runners named by team alone (as the fouls), the price at runners[].
+  winRunnerOdds.trueOdds.decimalOdds.decimalOdds: from the 2 Dec 2026 Shots
+  payload (Tottenham v Fulham), which was rotated out of the samples before a
+  fixture was cut from it. Owed: a fixture cut from a real Shots payload.
+- One row per team per N, {home, away, kickoff, market: "team_sot", side,
+  team, n, price}, by the saves' rule (exact team name, the only runner on its
+  side). Only that whole type: not TEAM_TO_HAVE_<N>_OR_MORE_SHOTS (a team's
+  shots), MATCH_SHOTS / MATCH_SHOTS_ON_TARGET, HOME_ / AWAY_TEAM_SHOTS_ON_
+  TARGET_IN_EACH_HALF or any player's market.
 """
 import json
 import re
@@ -85,8 +112,13 @@ SAVES_TYPE = re.compile(r"GOALKEEPER_TO_MAKE_(\d+)_OR_MORE_SAVES")   # whole typ
 KEEPER = " Goalkeeper"
 FOULS = "team_fouls"
 FOULS_TYPE = re.compile(r"TEAM_TO_COMMIT_(\d+)_OR_MORE_FOULS")    # whole type only
-# The two per-team markets: market kind -> the runner name's suffix after the team.
-PER_TEAM = {SAVES: KEEPER, FOULS: ""}
+SOT = "team_sot"
+# Whole type only (fullmatch): never TEAM_TO_HAVE_<N>_OR_MORE_SHOTS, the match's
+# shots, the each-half markets or a player's.
+SOT_TYPE = re.compile(r"TEAM_TO_HAVE_(\d+)_OR_MORE_SHOTS_ON_TARGET")
+# The per-team markets: market kind -> the runner name's suffix after the team.
+PER_TEAM = {SAVES: KEEPER, FOULS: "", SOT: ""}
+PER_TEAM_TYPES = ((SAVES, SAVES_TYPE), (FOULS, FOULS_TYPE), (SOT, SOT_TYPE))
 
 
 def _odds(runner) -> float | None:
@@ -133,7 +165,7 @@ def pp_most(page, capture, now=None) -> list[dict]:
                 events[str(eid)] = ev
             for mid, m in (att.get("markets") or {}).items():
                 kind, n = MARKETS.get(m.get("marketType")), None
-                for per_team, pattern in ((SAVES, SAVES_TYPE), (FOULS, FOULS_TYPE)):
+                for per_team, pattern in PER_TEAM_TYPES:
                     got = pattern.fullmatch(str(m.get("marketType")))
                     if got:
                         kind, n = per_team, int(got.group(1))
@@ -186,7 +218,7 @@ def _runners(m, key) -> list[dict]:
 
 def _team_rows(m, mid, prices, home, away, kickoff, now) -> list[dict]:
     """One row per team with a fresh price, each on its own: a runner named
-    "<Team><suffix>" (saves: "<Team> Goalkeeper"; fouls: the team alone)
+    "<Team><suffix>" (saves: "<Team> Goalkeeper"; fouls, SOT: the team alone)
     whose team is exactly one of the match's two sides, and the only runner in
     the market on that side. Anything else is not a row (never a guess at
     the side)."""

@@ -436,3 +436,124 @@ def test_the_saves_capture_gives_no_fouls_rows():
     """The 26 Nov capture carried no team fouls: its rows are as before."""
     rows = pp_most(None, _Cap(_saves_payloads()), now=S0 + 60)
     assert _fouls(rows) == {} and len(_saves(rows)) == 16
+
+
+# Team shots on target (Callum, 2 Dec 2026: "Add team shots and team shots on
+# targets to the paddy tracker as before"; 10 Dec 2026: "Go live with team sot
+# and team Fouls"). From the sweep's samples of 9 Dec 2026 (Man City v Chelsea,
+# pp-epl-most, a page clicking Popular only): its arrival event-page, trimmed
+# into fixtures/pp_most/9-* (the Popular and Shots tabs' layout cards, the
+# shots markets the payload carried, two fouls and two saves markets, player
+# markets cut to three runners). Its layout lists TEAM_TO_HAVE_<N>_OR_MORE_
+# SHOTS_ON_TARGET (N = 3..15) on the Shots tab only, and the arrival payload
+# carries none of them: they come in with a click on Shots. No Shots-tab
+# payload has been cut into a fixture yet (the 2 Dec 2026 sample that held one
+# was rotated away before this was built), so the rows below are the rule run
+# on a real market relabelled, as the first-half test above relabels one.
+
+M0 = 1_796_844_262.0
+SOT_EP = (FIX / "9-event-page-arrival-sot.json").read_text()
+
+
+def _shots_card(body):
+    return next(c for c in body["layout"]["cards"].values() if c["title"] == "Shots")
+
+
+def _sot(rows):
+    return {(r["side"], r["n"]): r for r in rows if r["market"] == "team_sot"}
+
+
+def _shots_tab_event_page():
+    """The arrival event-page as a Shots click would bring it: its two team
+    fouls markets relabelled as Paddy's team shots on target at N = 5 and 6
+    (two runners named by team, the fouls' shape, as Paddy's layout pairs
+    them; the prices are the fouls' own)."""
+    def relabel(body):
+        markets = body["attachments"]["markets"]
+        for mid, m in list(markets.items()):
+            got = {"TEAM_TO_COMMIT_10_OR_MORE_FOULS": 5, "TEAM_TO_COMMIT_11_OR_MORE_FOULS": 6}.get(m["marketType"])
+            if got:                    # a market of its own: the fouls' id stays the fouls'
+                markets[mid + "9"] = dict(m, marketId=mid + "9", marketName=f"Team To Have {got} Or More Shots On Target",
+                                          marketType=f"TEAM_TO_HAVE_{got}_OR_MORE_SHOTS_ON_TARGET")
+                del markets[mid]
+    return _edit(SOT_EP, relabel)
+
+
+def test_only_the_whole_team_sot_type_is_read():
+    """Every market type Paddy's Shots tab lists (9 Dec 2026): the team's
+    "N or more shots on target" is read, and nothing else there: not a
+    team's plain shots, the match's shots or shots on target, the each-half
+    markets or any player's; nor a first half (not seen for a team; named
+    by the players')."""
+    from scraper.parsers.pp_most import SOT_TYPE
+    listed = _shots_card(json.loads(SOT_EP))["marketTypes"]
+    read = {t: int(m.group(1)) for t in listed if (m := SOT_TYPE.fullmatch(t))}
+    assert read == {f"TEAM_TO_HAVE_{n}_OR_MORE_SHOTS_ON_TARGET": n for n in range(3, 16)}
+    for t in ("TEAM_TO_HAVE_7_OR_MORE_SHOTS", "MATCH_SHOTS_ON_TARGET", "MATCH_SHOTS",
+              "HOME_TEAM_SHOTS_ON_TARGET_IN_EACH_HALF", "PLAYER_TO_HAVE_1_OR_MORE_SHOTS_ON_TARGET"):
+        assert t in listed and not SOT_TYPE.fullmatch(t)
+    for t in ("TEAM_TO_HAVE_5_OR_MORE_SHOTS_ON_TARGET_IN_1ST_HALF",
+              "PLAYER_TO_HAVE_1_OR_MORE_SHOTS_ON_TARGET_INCLUDING_WOODWORK"):
+        assert not SOT_TYPE.fullmatch(t)
+    for t in ("TEAM_TO_HAVE_10_OR_MORE_SHOTS", "HOME_TEAM_SHOTS_ON_TARGET_IN_EACH_HALF"):
+        assert not SOT_TYPE.search(t)
+
+
+def test_the_arrival_event_page_gives_no_team_sot_so_a_watch_page_sends_none():
+    """Popular lists no team shots on target and the arrival payload carries
+    none: a watch page (no tab clicked) never sends one. Its saves and fouls
+    are read as before; its shots markets (players', each half) are not."""
+    body = json.loads(SOT_EP)
+    popular = next(c for c in body["layout"]["cards"].values() if c["title"] == "Popular")
+    assert not any(t.startswith("TEAM_TO_HAVE_") for t in popular["marketTypes"])
+    rows = pp_most(None, _Cap([(M0, "http", EP, SOT_EP)]), now=M0 + 60)
+    assert _sot(rows) == {}
+    assert {r["market"] for r in rows} == {"team_fouls", "keeper_saves"}
+    assert {(r["team"], r["n"]) for r in rows if r["market"] == "team_fouls"} == {
+        (t, n) for t in ("Man City", "Chelsea") for n in (10, 11)}
+
+
+def test_a_shots_click_on_a_clicked_page_gives_each_teams_sot_rows():
+    rows = pp_most(None, _Cap([(M0, "http", EP, SOT_EP)],
+                              pinned=[(M0 + 600, "http", EP, _shots_tab_event_page(), "tab:Shots")]),
+                   now=M0 + 660)
+    got = _sot(rows)
+    assert set(got) == {(side, n) for side in ("home", "away") for n in (5, 6)}
+    fouls = {(r["side"], r["n"]): r for r in rows if r["market"] == "team_fouls"}
+    # the fouls' shape, `market` apart; the price the Shots payload carried
+    for side in ("home", "away"):
+        assert got[(side, 5)] == {**fouls[(side, 10)], "market": "team_sot", "n": 5}
+    assert got[("home", 5)]["team"] == "Man City" and got[("away", 6)]["team"] == "Chelsea"
+
+
+def test_a_sot_price_goes_stale_like_every_pp_most_price():
+    """Back on Popular the page polls Popular's markets alone: a team's shots
+    on target price lasts PRICE_FRESH_S from the Shots click that brought it."""
+    cap = _Cap([(M0, "http", EP, SOT_EP)],
+               pinned=[(M0 + 600, "http", EP, _shots_tab_event_page(), "tab:Shots")])
+    assert len(_sot(pp_most(None, cap, now=M0 + 600 + PRICE_FRESH_S - 5))) == 4
+    assert _sot(pp_most(None, cap, now=M0 + 600 + PRICE_FRESH_S + 5)) == {}
+
+
+def test_the_shots_click_reaches_the_parser_through_the_pins(tmp_path):
+    """The runner marks the click (`tab:Shots`); the event-page it brings is
+    pinned, so it is read after the ring has rolled past it, and a page whose
+    only event-page is the arrival (a watch page) has no team SOT."""
+    from scraper.capture import PIN_WINDOW_S, Capture, DiskBudget
+    from scraper.sites import SITES
+
+    class _Page:
+        def on(self, *_):
+            pass
+
+    cap = Capture(_Page(), tmp_path, DiskBudget(10), keep_first=SITES["paddypower"].keep_first)
+    cap._keep("http", EP, SOT_EP)
+    assert _sot(pp_most(None, cap)) == {}
+    cap.mark("tab:Shots")
+    cap._keep("http", EP, _shots_tab_event_page())
+    cap._mark = (time.time() - PIN_WINDOW_S - 1, "tab:Shots")      # the pin window has passed
+    other = (FIX / "2-prices-corners.json").read_text()
+    for _ in range(cap.recent.maxlen + 5):
+        cap._keep("http", PRICES, other)
+    assert not any("TEAM_TO_HAVE_" in r[3] for r in cap.recent)
+    assert len(_sot(pp_most(None, cap))) == 4

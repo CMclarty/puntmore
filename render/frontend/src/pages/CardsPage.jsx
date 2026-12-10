@@ -8,12 +8,13 @@ import { DEFAULTS as ACCA_DEFAULTS, evaluate, legScore, trueProb } from '../acca
 import { boostEval, boostLegScore, HILLS_BOOST } from '../accaBoost'
 import HillsBuilder from './HillsBuilder'
 import {
-  age, BOOK_MARKETS, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, marketLabel, marketsLabel,
-  snapOdds,
+  age, BOOK_MARKETS, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, lineLabel, marketLabel, marketsLabel,
+  selKey, snapOdds,
 } from '../paddy'
 
 /**
- * Paddy — Paddy Power's corners, cards, goals, saves and team fouls against fair prices.
+ * Paddy — Paddy Power's corners, cards, goals, saves, team fouls and team shots on
+ * target against fair prices.
  *
  * One feed. A band in the bookmaker's colours (Callum, 8 Nov 2026) holds the
  * book's name, how long since the prices were fetched, and one pill per
@@ -115,13 +116,8 @@ function Chips({ options, isOn, onPick, icons = false }) {
 
 const shortPick = p => p.replace(/^Over /, 'O').replace(/^Under /, 'U')
 const evPct = v => `${((1 + v) * 100).toFixed(1)}%`
-// "N or more" picks ("Brentford keeper 4+ saves") carry their number as " N+ ".
-const N_PLUS = / (\d+\+) /
-const lineLabel = b => b.pick.match(N_PLUS)?.[1] ?? (b.side === 'Over' ? 'O' : 'U') + b.line.toFixed(1)
-// A selection = one match · market · side · (team): its lines differ only by the
-// number. Drop the line from the pick (always " X.X ", space-padded) to get a
-// key shared across the ladder — for plain Over/Under and team picks alike.
-const selKey = b => `${b.matchId}|${b.pick.replace(` ${b.line.toFixed(1)} `, ' ').replace(N_PLUS, ' ')}`
+// A selection's ladder: its key and each line's label (paddy.js, selKey and
+// lineLabel, pinned by paddy.test.js).
 // The best-scoring leg from each match (an acca takes one leg per game).
 const bestPerMatch = xs => {
   const top = new Map()
