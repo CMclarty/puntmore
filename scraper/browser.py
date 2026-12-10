@@ -241,7 +241,7 @@ def logged_out(page, wanted_url: str | None = None, site: str | None = None) -> 
     try:
         if mark:
             return page.locator(mark).first.is_visible()
-        if also and page.locator(also).first.is_visible():
+        if also and page.locator(also).count() > 0:
             return True
         if page.locator("input[type=password]:visible").count() > 0:
             return True

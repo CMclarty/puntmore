@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from scraper import joblog, login
+from scraper import joblog, login, sites
 from scraper.capture import Capture, DiskBudget
 from scraper.config import Target
 from scraper.tests.test_pacing import _loads, _Nothing, _runner
@@ -86,6 +86,8 @@ class _Loc:
         role, p = self._role(), self.page
         if self.sel == "input[type=password]:visible":           # browser.logged_out
             return int(p.has_form and p.form_open)
+        if self.sel == sites.SITES["bookiebashing"].logged_out_also:   # the menu's Login item:
+            return int(p.has_opener and p.url == OUT)            # drawn only when logged out
         return {"opener": int(p.has_opener), "form": int(p.has_form)}.get(role, 0)
 
     def is_visible(self):
