@@ -73,6 +73,9 @@ class Site:
     # whose url says nothing when logged out; None: browser.py's general rule
     # (a visible password field, or a login path).
     logged_out: str | None = None
+    # CSS: shown only to a logged-out visitor, on a site that also follows the
+    # general rule; either one is logged out. None: the general rule alone.
+    logged_out_also: str | None = None
 
 
 # The keys are the sites; behaviour.py has the same ones under "Limits, per site".
@@ -81,7 +84,13 @@ SITES = {
                        market_list=_PP_MARKET_LIST, keep_first=_PP_EVENT_PAGE,
                        betslip=_PP_BETSLIP,
                        betslip_not=_PP_BETSLIP_NOT),
-    "bookiebashing": Site(needs_login=True, block_means_cooloff=False),
+    # Its menu's "Login" item (the pop-up's opener, login.py) is drawn only for a
+    # logged-out visitor. A logged-out tool url used to land on /how-it-works;
+    # on 9 Dec 2026 it stayed put and showed "To access this content, you must
+    # purchase ..." in the tool's place, with no password field shown, so the
+    # general rule read it as logged in and nothing signed in for hours.
+    "bookiebashing": Site(needs_login=True, block_means_cooloff=False,
+                          logged_out_also="li.xoo-el-login-tgr:visible"),
     # Its members page (reload-offers-dashboard) answers a logged-out visit at the
     # same url, with "Please Log In To View This Page" and the login form shown
     # (the page saved on 13 Nov 2026). Its forms are the mark, not a password
