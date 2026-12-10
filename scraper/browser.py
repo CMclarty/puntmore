@@ -235,11 +235,14 @@ def logged_out(page, wanted_url: str | None = None, site: str | None = None) -> 
     members page keeps its url and shows its login or reset form): that mark
     shown, and nothing else (a selector list: each part names its own
     `:visible`, so the first match is a shown one). Every other site: a visible password field, or a page
-    on one of the sites' login paths."""
+    on one of the sites' login paths, or the site's `logged_out_also` shown."""
     mark = SITES[site].logged_out if site in SITES else None
+    also = SITES[site].logged_out_also if site in SITES else None
     try:
         if mark:
             return page.locator(mark).first.is_visible()
+        if also and page.locator(also).count() > 0:
+            return True
         if page.locator("input[type=password]:visible").count() > 0:
             return True
         if wanted_url and any(p in _path(page.url) for p in _LOGIN_PATHS):
