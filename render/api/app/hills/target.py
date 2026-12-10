@@ -5,6 +5,7 @@ sometimes 50% on a cup final), so the team agrees a target and every phone
 sees it. The picker offers only what the boost runs on (Callum, Oct 2026):
 
   - Premier League fixtures on a weekend round (Fri–Mon, London time);
+  - Scottish Premiership fixtures, any day (Callum, 2 Dec 2026);
   - the FA Cup final, the EFL Cup final and the Champions League final.
 
 Fixtures come from the Hills sweep's own boards (OddsPapi, 7 days ahead), so
@@ -22,9 +23,10 @@ from ..time_utils import utcnow
 
 LONDON = ZoneInfo("Europe/London")
 
-PREMIER_LEAGUE, FA_CUP, EFL_CUP, CHAMPIONS_LEAGUE = 17, 19, 21, 7
+PREMIER_LEAGUE, FA_CUP, EFL_CUP, CHAMPIONS_LEAGUE, SCOTTISH_PREMIERSHIP = 17, 19, 21, 7, 36
 COMPETITIONS = {PREMIER_LEAGUE: "Premier League", FA_CUP: "FA Cup",
-                EFL_CUP: "EFL Cup", CHAMPIONS_LEAGUE: "Champions League"}
+                EFL_CUP: "EFL Cup", CHAMPIONS_LEAGUE: "Champions League",
+                SCOTTISH_PREMIERSHIP: "Scottish Premiership"}
 FINALS_ONLY = (FA_CUP, EFL_CUP, CHAMPIONS_LEAGUE)
 # Swept for Hills on top of the shared list, which has no domestic cups.
 EXTRA_TOURNAMENTS = (FA_CUP, EFL_CUP)
@@ -55,6 +57,8 @@ def eligible(fixtures: list[dict]) -> list[dict]:
         if tid == PREMIER_LEAGUE:
             if fx["start"].astimezone(LONDON).weekday() not in WEEKEND:
                 continue
+        elif tid == SCOTTISH_PREMIERSHIP:
+            pass
         elif tid in FINALS_ONLY:
             final = is_final(fx.get("round"))
             if final is False or (final is None and per_cup[tid] != 1):

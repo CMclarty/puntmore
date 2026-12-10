@@ -61,7 +61,8 @@ def test_fixture_of_maps_the_league_to_the_sofascore_id():
                                "start": datetime(2026, 11, 12, 19, 45, tzinfo=timezone.utc),
                                "tournament_id": 23755, "round": None}
     start = datetime(2026, 11, 14, 15, 0, tzinfo=timezone.utc)
-    for league, tid in (("EPL", 17), ("English FA Cup", 19), ("EFL Cup", 21)):
+    for league, tid in (("EPL", 17), ("English FA Cup", 19), ("EFL Cup", 21),
+                        ("Scotland Premiership", 36)):
         listing = Listing("9", "A", "B", start, league, frozenset({"williamhill"}))
         assert fixture_of(listing)["tournament_id"] == tid
 

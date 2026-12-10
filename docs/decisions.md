@@ -205,6 +205,11 @@ names and no other; older names appear only in `docs/retired.md`.
 - **Hills shows William Hill's 11.5 corners line**; the 11.5 exclusion is
   Paddy Power's rule only. Callum, 11 Nov 2026: "add the 11.5 corner lines".
   (11 Nov 2026, Callum)
+- **Hills takes the Scottish Premiership; no other tool does.** Callum,
+  2 Dec 2026: "Can you add Scottish premier league in for the hills tracker
+  only". Its fixtures can be picked as the target on any day, priced on
+  odds-api.net ("Scotland Premiership" there). Paddy, 2-Up and the coupon
+  tracker are unchanged. (2 Dec 2026, Callum)
 - **365 is one tool**: AccaBonus + 2-Up (+ goalscorers when unparked). The
   `accabonus` grant keeps its name because renaming a grant revokes accounts'
   access. (5 Nov 2026, Callum)

@@ -59,6 +59,13 @@ def test_premier_league_weekend_fixtures_only():
     assert got[0]["competition"] == "Premier League"
 
 
+def test_scottish_premiership_fixtures_any_day():
+    sat, wed = _next(5), _next(2)
+    got = target.eligible([_fx("a", 36, sat), _fx("b", 36, wed, home="Celtic", away="Dundee")])
+    assert {f["fixture_id"] for f in got} == {"a", "b"}
+    assert got[0]["competition"] == "Scottish Premiership"
+
+
 def test_cup_finals_by_round_name_or_as_the_only_fixture():
     sat = _next(5)
     rows = [

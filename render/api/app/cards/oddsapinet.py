@@ -83,12 +83,16 @@ _BOOKS = (WILLIAM_HILL, PINNACLE)
 # odds-api.net's league name -> the Sofascore tournament id the rest of the
 # code keys on (target.py's competitions, TOURNAMENT_SPORT_KEYS). The same set
 # Hills swept on OddsPapi; the Championship goes by two names on the vendor.
+# "Scotland Premiership" (the vendor's name, read off its live listing 2 Dec
+# 2026; 36 is Sofascore's id for it) is Hills' alone and on this vendor alone:
+# it is not in the OddsPapi fallback's sweep.
 HILLS_LEAGUES: dict[str, int] = {
     "EPL": 17, "English FA Cup": 19, "EFL Cup": 21, "UEFA Champions League": 7,
     "English Championship": 18, "EFL Championship": 18, "League 1": 24,
     "La Liga": 8, "Serie A": 23, "Bundesliga": 35, "Ligue 1": 34,
     "Portuguese Primeira Liga": 238, "UEFA Europa League": 679,
     "UEFA Nations League": 23755, "World Cup Qualifiers Europe": 11,
+    "Scotland Premiership": 36,
 }
 
 _TOTAL_KEYS = {"corners": CORNERS, "cards": CARDS, "standard": GOALS}

@@ -236,7 +236,7 @@ def test_market_tabs_are_clicked_when_the_count_is_spent(tmp_path, monkeypatch):
         _spend(r.guard, "paddypower", NOON + 400, n=5)
         clicked.clear()
         r._open_market_tabs(t, tab, NOON + 400)
-        assert tab.market_tabs == {"Saves": want}
+        assert tab.market_tabs == {"Saves": want, "Popular": want}
         assert bool(clicked) is no_budget
 
 
