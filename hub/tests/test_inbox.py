@@ -176,6 +176,18 @@ def test_a_price_drop_is_posted_to_its_route_with_todays_body_and_moved_aside(pc
     assert not list((pcfg.inbox_dir / "done").glob("*.json"))      # the tips' done/ is not flooded
 
 
+def test_wop_rows_are_posted_unchanged_with_the_most_rows(pcfg, store):
+    """pp_most's WOP rows (12 Dec 2026): Render's /most-prices validates them;
+    the inbox passes them on as written."""
+    wop = {"home": "Liverpool", "away": "Leeds", "kickoff": "2026-12-12T15:00:00.000Z", "market": "wop",
+           "side": "away", "team": "Leeds", "wop": "2g6c", "price": 13.0}
+    _price_drop(pcfg, time.time(), rows=[MOST_ROW, wop])
+    render = _Render(200)
+    inbox.ingest(store, pcfg, notify=False, opener=render)
+    assert render.sent == [("https://puntmore.example/api/paddy/most-prices", "Bearer k-ingest",
+                            {"prices": [MOST_ROW, wop]})]
+
+
 def test_bb_saves_rows_go_to_the_saves_route(pcfg, store):
     _price_drop(pcfg, time.time(), route="/api/paddy/saves-fair", rows=[SAVES_ROW])
     render = _Render(200)

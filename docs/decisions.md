@@ -789,6 +789,28 @@ The older product decisions, settled while the coupon tracker was built.
   "Shots" is added to its `market_tabs`; and the parser's test runs the rule on a real fouls
   market relabelled, since the 2 Dec 2026 Shots payload it was to be cut from had been rotated out
   of the samples: a fixture from a real Shots payload is owed.
+- **WOPs, the saves' path** (12 Dec 2026, Callum). A WOP ("What Odds Paddy") is a prebuilt bet
+  builder Paddy Power prices. Callum wants three per team checked for value: the team 1+ goals
+  and 5+ corners; the team 2+ goals and 6+ corners; the team 1+ goals, 5+ corners and the other
+  team 2+ cards. They go through the same Scraper-to-Render path as the goalkeeper saves, team
+  fouls and team shots on target, not through a separate on-demand tool. Callum: "I like that
+  approach", and "I want it to be sort of one sort of hub or portal for the scraper". Paddy's
+  prices are read off the match pages the Scraper job `pp-epl-most` already holds; the fairs
+  will come from a Bookie Bashing Betbuilder Coupon; Render pairs the two; the WOPs show on the
+  Paddy page. The one-game-at-a-time builder pricing (PR #89, the `price` request of
+  `docs/superpowers/specs/2026-11-26-check-on-demand-design.md`) was closed, and that design is
+  replaced by this entry. Built first (slice 1), Paddy's side only: `pp_most` reads the five
+  `#WhatOddsPaddy - ...` markets (`PRE_MATCH_COMBO_-_...`) of the arrival event-page and the
+  page's price polls, listed on the Popular tab, so with no further load or click and on a
+  watch page too, and posts one row per team and WOP, `market: "wop"`, `wop` `1g5c`, `2g6c` or
+  `1g5c2k`, with the saves to `/api/paddy/most-prices`; Render holds them in memory
+  (`cards/wop.py`, the saves' 15-minute age) and reports them in `GET /api/paddy/diagnostics` →
+  `wop`. Still to come: the fair's reader and its route (`/api/paddy/wop-fair`), the pairing on
+  (event, side, WOP), the feed rows and the page. The builder's calls, not Callum's: the names
+  (`wop`, `1g5c`, `2g6c`, `1g5c2k`, `/api/paddy/wop-fair`); a WOP read only by Paddy's own wording
+  of it, matched whole (any case), with the event's own team names, as Paddy wrote every team on
+  the nine games of 11 Dec 2026; a market taken as a WOP market only by both its name and its
+  type; the same WOP in two markets one row when the prices agree and none when they differ.
 
 ### Design
 

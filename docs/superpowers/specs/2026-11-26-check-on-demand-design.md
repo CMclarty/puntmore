@@ -1,5 +1,9 @@
 # "Check X for the weekend", on demand: design
 
+> Replaced on 12 Dec 2026 (the register, "WOPs, the saves' path"): WOPs go through the
+> Scraper-to-Render path of the saves, fouls and shots on target, and the builder pricing of
+> PR #89 was closed. Kept for its history.
+
 Callum, 26 Nov 2026. Replaces `2026-11-12-wop-check-design.md` (the WOP check as first
 drawn); what that file settled and this one does not repeat still stands.
 

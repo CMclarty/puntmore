@@ -346,13 +346,18 @@ prices are `scraper_prices` files that the Hub posts to Render.
   carries none: Paddy lists them on the Shots tab alone, so they come only
   from a clicked page whose job's `market_tabs` has "Shots", the click's
   event-page pinned and read, and never from a watch page; a team's plain
-  shots, the match's and each half's are not read). The saves and fouls are
+  shots, the match's and each half's are not read); and three of its WOPs per
+  team (`wop`: `1g5c`, `2g6c`, `1g5c2k`, each matched whole by Paddy's own
+  wording with the event's own team names, off the five `#WhatOddsPaddy - ...`
+  markets of the same arrival event-page and the page's price polls, no click;
+  written from the sweep's samples of 11 Dec 2026; the register, 12 Dec 2026,
+  Callum: "I like that approach"). The saves, fouls and WOPs are
   on the page's first tab:
   the sweep's Corners and Cards clicks are not known to keep them refreshed,
   so they are sent only while fresh, like every pp_most price, named from
   the arrival event-page the tab keeps (`capture.py`); a watch page
   (`matches.watch_tabs`, no market tab clicked, so it stays on that tab) gives the
-  saves and fouls rows alone, and its missing corners and cards rows delete nothing,
+  saves, fouls and WOP rows alone, and its missing corners and cards rows delete nothing,
   fail nothing and raise no alert; `pp_listing`
   reads the kick-off times off a Paddy listing (written from the 12 Nov 2026
   dump; the coming week's headers, "Tomorrow" and a bare weekday, from the 19 Nov 2026 dump;

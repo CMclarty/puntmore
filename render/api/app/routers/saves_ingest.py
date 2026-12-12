@@ -29,18 +29,19 @@ POST /api/paddy/most-prices — Paddy Power's own prices off the Paddy page,
 from the Paddy sweep's parser: "most corners / most cards" three-ways and, in
 the same batches, each goalkeeper's "N or more saves" (`keeper_saves`) and
 each team's "N or more fouls" (`team_fouls`) and "N or more shots on target"
-(`team_sot`).
+(`team_sot`), and each team's three WOPs (`wop`, 12 Dec 2026), held for a
+fair that has no route yet (cards/wop.py).
 
 Key-guarded rather than session-guarded, like /state: the caller is the Hub
 on Callum's PC, not a browser. They write to bounded, expiring in-memory stores
-(cards/saves.py, cards/fouls.py, cards/sot.py, cards/most.py) and nothing else — no database, no vendor call.
+(cards/saves.py, cards/fouls.py, cards/sot.py, cards/wop.py, cards/most.py) and nothing else: no database, no vendor call.
 """
 from typing import Annotated, Literal, Union
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, PrivateAttr, ValidationError, model_validator
 
-from ..cards import fouls, sot
+from ..cards import fouls, sot, wop
 from ..cards.most import PaddyMost, store as store_most
 from ..cards.saves import FairSaves, PaddyKeeper, complete, store, store_paddy, _parse_time
 from ..schemas import IngestOut
@@ -224,9 +225,25 @@ class PaddySotIn(PaddyFoulsIn):
     market: Literal["team_sot"]
 
 
+# Paddy's WOPs (cards/wop.py; the register, 12 Dec 2026): one row per team and
+# WOP, from the same parser in the same batches, refused row by row as a keeper
+# row is. `side` and `team` are the team scoring and winning the corners.
+class PaddyWopIn(BaseModel):
+    home: str = Field(min_length=1, max_length=80)
+    away: str = Field(min_length=1, max_length=80)
+    kickoff: str                       # ISO 8601; UTC if no offset
+    market: Literal["wop"]
+    side: Literal["home", "away"]
+    team: str | None = Field(default=None, max_length=80)     # the team, as Paddy names it
+    wop: Literal["1g5c", "2g6c", "1g5c2k"]                   # cards/wop.py's WOPS
+    price: float = Field(gt=1, le=1000)
+
+
 # The per-team rows: validated one by one, a failure named with this prefix.
 _PER_TEAM_ROWS = {"keeper_saves": (PaddyKeeperIn, "saves"), "team_fouls": (PaddyFoulsIn, "fouls"),
                   "team_sot": (PaddySotIn, "sot")}
+# Every row validated one by one: the per-team rows and the WOPs.
+_ONE_BY_ONE = {**_PER_TEAM_ROWS, "wop": (PaddyWopIn, "wop")}
 
 
 def _row_match(raw: dict) -> str:
@@ -234,7 +251,7 @@ def _row_match(raw: dict) -> str:
 
 
 class MostBatchIn(BaseModel):
-    prices: list[Annotated[Union[PaddyMostIn, PaddyKeeperIn, PaddyFoulsIn, PaddySotIn],
+    prices: list[Annotated[Union[PaddyMostIn, PaddyKeeperIn, PaddyFoulsIn, PaddySotIn, PaddyWopIn],
                            Field(discriminator="market")]] = Field(max_length=MAX_BATCH_ROWS)
     _rejected: list[dict] = PrivateAttr(default_factory=list)
 
@@ -243,7 +260,7 @@ class MostBatchIn(BaseModel):
     def _rows_one_by_one(cls, data, handler):
         """Only a most row can refuse the post (a 422, as before keeper rows
         existed; any `market` starting `most_` counts). A keeper_saves,
-        team_fouls or team_sot row is validated on its own, and one that fails is taken out and reported; so
+        team_fouls, team_sot or wop row is validated on its own, and one that fails is taken out and reported; so
         is a row with any other `market`, or none, or one that is not an
         object. The rest of the post stands."""
         rejected = []
@@ -259,8 +276,8 @@ class MostBatchIn(BaseModel):
                 if isinstance(market, str) and market.startswith("most_"):
                     kept.append(raw)
                     origin.append(i)
-                elif market in _PER_TEAM_ROWS:
-                    model, what = _PER_TEAM_ROWS[market]
+                elif market in _ONE_BY_ONE:
+                    model, what = _ONE_BY_ONE[market]
                     try:
                         model.model_validate(raw)
                     except ValidationError as exc:
@@ -302,7 +319,8 @@ def post_most_prices(batch: MostBatchIn):
     """Paddy Power's own prices that OddsPapi does not carry, read off the Paddy
     page by the Scraper: "team to have most corners / most cards", one
     goalkeeper to make N or more saves, one team to commit N or more fouls,
-    and one team to have N or more shots on target. Same key as /saves-fair.
+    one team to have N or more shots on target, and one team's WOP. Same key
+    as /saves-fair.
 
     Payload: {"prices": [...]}, each row one of
     - {"home", "away", "kickoff" (ISO 8601, UTC if no offset), "market":
@@ -315,22 +333,31 @@ def post_most_prices(batch: MostBatchIn):
     - {"home", "away", "kickoff", "market": "team_fouls", "side", "team", "n",
       "price"}: the same for one team's fouls, kept in cards/fouls.py;
     - {"home", "away", "kickoff", "market": "team_sot", "side", "team", "n",
-      "price"}: the same for one team's shots on target, kept in cards/sot.py.
-    All are matched to the sweep's fixtures by team names and kickoff day.
+      "price"}: the same for one team's shots on target, kept in cards/sot.py;
+    - {"home", "away", "kickoff", "market": "wop", "side", "team", "wop":
+      "1g5c" | "2g6c" | "1g5c2k", "price"}: one team's WOP, kept in
+      cards/wop.py (no fair route yet, so no row comes of it).
+    All but the WOPs are matched to the sweep's fixtures by team names and kickoff day.
     Most rows are kept 36 h; a keeper price is priced only while under 15
     minutes old (cards/saves.py), so the Scraper resends them. Rejected row by
     row, the rest stored: an unreadable kickoff; a keeper row that fails
-    validation or whose team is not its side (a fouls or SOT row likewise); a row
+    validation or whose team is not its side (a fouls, SOT or WOP row likewise); a row
     with any other `market`.
     A most row that fails validation is a 422 for the post, as is a list over
     MAX_BATCH_ROWS.
     """
     most_kept, rejected = [], list(batch._rejected)
-    team_kept = {what: [] for _, what in _PER_TEAM_ROWS.values()}     # saves | fouls | sot
+    team_kept = {what: [] for _, what in _ONE_BY_ONE.values()}     # saves | fouls | sot | wop
     for p in batch.prices:
         when = _parse_time(p.kickoff)
         problem = "kickoff unreadable" if when is None else None
-        if p.market in _PER_TEAM_ROWS:
+        if p.market == "wop":
+            team = _team_problem(p.team, p.side, p.home, p.away)
+            problem = (f"wop: {team}" if team else None) or problem
+            if problem is None:
+                team_kept["wop"].append(wop.PaddyWop(p.home, p.away, when, p.side, p.team or "",
+                                                     p.wop, p.price))
+        elif p.market in _PER_TEAM_ROWS:
             what = _PER_TEAM_ROWS[p.market][1]
             team = _team_problem(p.team, p.side, p.home, p.away)
             problem = (f"{what}: {team}" if team else None) or problem
@@ -346,4 +373,5 @@ def post_most_prices(batch: MostBatchIn):
     store_paddy(team_kept["saves"])
     fouls.store_paddy(team_kept["fouls"])
     sot.store_paddy(team_kept["sot"])
+    wop.store_paddy(team_kept["wop"])
     return {"stored": len(most_kept) + sum(len(v) for v in team_kept.values()), "rejected": rejected}

@@ -991,6 +991,18 @@ Pinnacle's fair reference, joined on the same fixture id.
   `/paddy/diagnostics` → `sot`; one alert per team per game. A team's plain
   shots are not taken (no row kind for them). The limits and names are the
   builder's call, as for fouls.
+- **WOPs: Paddy's side only so far** (`cards/wop.py`; the register, 12 Dec 2026,
+  Callum: the saves' path, "I like that approach"). Paddy's rows `market:
+  "wop"` ride in the same `/paddy/most-prices` posts (`PaddyWopIn`: `side`,
+  `team`, `wop` one of `1g5c`, `2g6c`, `1g5c2k`, `price` above 1 to 1000;
+  refused row by row, reasons `wop: ...`, the team-vs-side check included).
+  Held in their own bounded TTLCache keyed on (home, away, kick-off day, side,
+  wop) (`wop.key`), the newest post winning, stale past `PADDY_MAX_AGE_S` (the
+  saves' 15 minutes). Not a `PerTeamMarket`: a WOP has no N and no line, so
+  its fair (from a Bookie Bashing Betbuilder Coupon, slice 2) will come to a
+  route of its own (`/paddy/wop-fair`) into `wop.FAIR_STORE` under the same
+  key. Until then no feed row, nothing on the page, and `/paddy/diagnostics`
+  → `wop` reports what is held with `fairs_held`, `rows` and `value_rows` 0.
 - **A page never waits behind the sweep** (21 Nov 2026). `GET /api/paddy/feed`
   reads `OddsPapiPaddySource.served_events()`: the events the last finished
   sweep left, with no fetch and no lock, while a sweep has finished inside
