@@ -557,3 +557,174 @@ def test_the_shots_click_reaches_the_parser_through_the_pins(tmp_path):
         cap._keep("http", PRICES, other)
     assert not any("TEAM_TO_HAVE_" in r[3] for r in cap.recent)
     assert len(_sot(pp_most(None, cap))) == 4
+
+
+# WOPs ("What Odds Paddy", Paddy's prebuilt bet builders; Callum, 12 Dec 2026: the
+# saves' and fouls' path, "I like that approach"). From the sweep's samples of
+# 11 Dec 2026 (Liverpool v Leeds, pp-epl-most): the arrival event-page's five
+# "#WhatOddsPaddy - ..." markets (PRE_MATCH_COMBO_-_...), every runner kept,
+# 150 in all, cut into fixtures/pp_most/10-*, and the page's next price poll of
+# those five markets into 11-*. Three WOPs per team are read; nothing else.
+
+W0 = 1_797_000_000.0
+WOP_EP = (FIX / "10-event-page-wop.json").read_text()
+WOP_PRICES = (FIX / "11-prices-wop.json").read_text()
+# The three WOPs' real prices on 11 Dec 2026: (Liverpool, Leeds).
+WOPS = {"1g5c": (1.5714, 3.75), "2g6c": (3.25, 13.0), "1g5c2k": (2.25, 6.0)}
+
+
+def _wop_payloads(ep=WOP_EP, prices=WOP_PRICES):
+    return [(W0 + 0, "http", EP, ep), (W0 + 30, "http", PRICES, prices)]
+
+
+def _wops(rows):
+    return {(r["side"], r["wop"]): r for r in rows if r["market"] == "wop"}
+
+
+def _wop_runner(body, name):
+    """The market and runner of the WOP whose text is `name`."""
+    return next((m, r) for m in body["attachments"]["markets"].values() for r in m["runners"]
+                if r["runnerName"] == name)
+
+
+A_HOME = "Liverpool scores 1+ goals & 5+ Liverpool corners"
+B_HOME = "Liverpool scores 2+ goals & 6+ Liverpool corners"
+C_HOME = "Liverpool to Score 1+ Goals; Liverpool 5+ Corners & Leeds 2+ Cards"
+
+
+def test_the_three_wops_for_both_teams_come_off_the_arrival_event_page():
+    rows = pp_most(None, _Cap(_wop_payloads()[:1]), now=W0 + 60)
+    got = _wops(rows)
+    assert set(got) == {(side, w) for w in WOPS for side in ("home", "away")}
+    assert got[("home", "1g5c")] == {
+        "home": "Liverpool", "away": "Leeds", "kickoff": "2026-12-12T15:00:00.000Z",
+        "market": "wop", "side": "home", "team": "Liverpool", "wop": "1g5c", "price": 1.5714}
+    for w, (home, away) in WOPS.items():
+        assert (got[("home", w)]["price"], got[("away", w)]["price"]) == (home, away)
+        assert got[("home", w)]["team"] == "Liverpool" and got[("away", w)]["team"] == "Leeds"
+    assert [r for r in rows if r["market"] != "wop"] == []      # nothing else in the fixture
+
+
+def test_the_price_polls_keep_the_wops_fresh():
+    """The page's getMarketPrices polls carry the WOP markets (all 150 runners,
+    11 Dec 2026), so the rows last PRICE_FRESH_S from the newest poll."""
+    later = W0 + PRICE_FRESH_S + 5
+    assert _wops(pp_most(None, _Cap(_wop_payloads()[:1]), now=later)) == {}
+    got = _wops(pp_most(None, _Cap(_wop_payloads()), now=later))
+    assert {k: v["price"] for k, v in got.items()} == {
+        (side, w): p[i] for w, p in WOPS.items() for i, side in enumerate(("home", "away"))}
+    assert _wops(pp_most(None, _Cap(_wop_payloads()), now=W0 + 30 + PRICE_FRESH_S + 5)) == {}
+
+
+def test_only_the_three_shapes_are_read_of_the_150_wop_runners():
+    """The other WOPs on the same page, near misses among them, give no row."""
+    from scraper.parsers.pp_most import wop_of
+    body = json.loads(WOP_EP)
+    names = [r["runnerName"] for m in body["attachments"]["markets"].values() for r in m["runners"]]
+    assert len(names) == 150
+    read = {n: wop_of(n, "Liverpool", "Leeds") for n in names}
+    assert {n: w for n, w in read.items() if w} == {
+        A_HOME: ("home", "Liverpool", "1g5c"), B_HOME: ("home", "Liverpool", "2g6c"),
+        C_HOME: ("home", "Liverpool", "1g5c2k"),
+        "Leeds scores 1+ goals & 5+ Leeds corners": ("away", "Leeds", "1g5c"),
+        "Leeds scores 2+ goals & 6+ Leeds corners": ("away", "Leeds", "2g6c"),
+        "Leeds to Score 1+ Goals; Leeds 5+ Corners & Liverpool 2+ Cards": ("away", "Leeds", "1g5c2k")}
+    for near in ("Liverpool to Score 2+ Goals; Liverpool 5+ Corners & Leeds 2+ Cards",
+                 "Leeds to Score 2+ Goals; Leeds 5+ Corners & Liverpool 2+ Cards",
+                 "Liverpool 1+ Goals in Each Half; Liverpool 3+ Corners in Each Half & Leeds 1+ Cards in Each Half",
+                 "Liverpool to Score 2+ Goals; Liverpool 6+ Corners & Leeds 3+ Cards",
+                 "Leeds scores 3+ goals & 7+ Leeds corners",
+                 "Liverpool to Score in Each Half & Liverpool 2+ Corners Each Half"):
+        assert near in names and read[near] is None
+
+
+def test_a_wop_names_the_events_own_teams_the_right_way_round():
+    from scraper.parsers.pp_most import wop_of
+    assert wop_of(A_HOME.upper(), "Liverpool", "Leeds") == ("home", "Liverpool", "1g5c")   # any case
+    for name in ("Liverpool scores 1+ goals & 5+ Leeds corners",                   # goals and corners apart
+                 "Liverpool to Score 1+ Goals; Liverpool 5+ Corners & Liverpool 2+ Cards",   # cards not the other
+                 "Liverpool to Score 1+ Goals; Leeds 5+ Corners & Leeds 2+ Cards",
+                 "Everton scores 1+ goals & 5+ Everton corners",                   # neither side
+                 "Liverpool scores 1+ goals & 5+ Liverpool corners in Each Half"):
+        assert wop_of(name, "Liverpool", "Leeds") is None, name
+    # a team the event names otherwise is no row (never a guessed mapping)
+    assert wop_of("Leeds scores 1+ goals & 5+ Leeds corners", "Liverpool", "Leeds United") is None
+
+
+def test_an_event_named_otherwise_loses_every_wop_naming_that_team():
+    """Leeds' three, and Liverpool's 1g5c2k, whose cards are "Leeds 2+ Cards"."""
+    def rename(body):
+        for ev in body["attachments"]["events"].values():
+            ev["name"] = "Liverpool v Leeds United"
+    got = _wops(pp_most(None, _Cap(_wop_payloads(_edit(WOP_EP, rename))[:1]), now=W0 + 60))
+    assert set(got) == {("home", "1g5c"), ("home", "2g6c")}
+
+
+def test_an_inactive_or_unpriced_wop_runner_is_dropped():
+    def inactive(body):
+        _wop_runner(body, C_HOME)[1]["runnerStatus"] = "SUSPENDED"
+        _wop_runner(body, B_HOME)[1]["winRunnerOdds"]["trueOdds"]["decimalOdds"]["decimalOdds"] = 1.0
+    got = _wops(pp_most(None, _Cap(_wop_payloads(_edit(WOP_EP, inactive))[:1]), now=W0 + 60))
+    assert set(got) == {(side, w) for w in WOPS for side in ("home", "away")} - {
+        ("home", "1g5c2k"), ("home", "2g6c")}
+
+
+def test_a_runner_the_poll_marks_inactive_is_dropped():
+    ep = json.loads(WOP_EP)
+    market, runner = _wop_runner(ep, A_HOME)
+    poll = json.loads(WOP_PRICES)
+    got = next(r for m in poll if m["marketId"] == market["marketId"] for r in m["runnerDetails"]
+               if r["selectionId"] == runner["selectionId"])
+    got["runnerStatus"] = "REMOVED"
+    rows = _wops(pp_most(None, _Cap(_wop_payloads(prices=json.dumps(poll))), now=W0 + 60))
+    assert ("home", "1g5c") not in rows and len(rows) == 5
+
+
+def test_a_suspended_wop_market_gives_none_of_its_wops():
+    """Five of the six are in "Up to 9/1"; Leeds' 2+ goals & 6+ corners is in "10/1 to 24/1"."""
+    def suspend(body):
+        _wop_runner(body, A_HOME)[0]["marketStatus"] = "SUSPENDED"
+    got = _wops(pp_most(None, _Cap(_wop_payloads(_edit(WOP_EP, suspend))[:1]), now=W0 + 60))
+    assert set(got) == {("away", "2g6c")}
+
+
+def _copy_into(body, name, market_name, price):
+    """The WOP `name` listed again, in another of the page's WOP markets."""
+    _, runner = _wop_runner(body, name)
+    other = next(m for m in body["attachments"]["markets"].values() if m["marketName"] == market_name)
+    twin = json.loads(json.dumps(runner))
+    twin["selectionId"] = 99999999
+    twin["winRunnerOdds"]["trueOdds"]["decimalOdds"]["decimalOdds"] = price
+    other["runners"].append(twin)
+
+
+def test_a_wop_in_two_markets_at_one_price_is_one_row():
+    ep = _edit(WOP_EP, lambda b: _copy_into(b, B_HOME, "#WhatOddsPaddy - Featured", 3.25))
+    got = _wops(pp_most(None, _Cap(_wop_payloads(ep)[:1]), now=W0 + 60))
+    assert len(got) == 6 and got[("home", "2g6c")]["price"] == 3.25
+    assert sum(r["market"] == "wop" for r in pp_most(None, _Cap(_wop_payloads(ep)[:1]), now=W0 + 60)) == 6
+
+
+def test_a_wop_in_two_markets_at_two_prices_is_no_row():
+    ep = _edit(WOP_EP, lambda b: _copy_into(b, B_HOME, "#WhatOddsPaddy - Featured", 3.5))
+    got = _wops(pp_most(None, _Cap(_wop_payloads(ep)[:1]), now=W0 + 60))
+    assert set(got) == {(side, w) for w in WOPS for side in ("home", "away")} - {("home", "2g6c")}
+
+
+def test_a_market_not_named_whatoddspaddy_is_not_read_as_a_wop():
+    def rename(body):
+        _wop_runner(body, A_HOME)[0]["marketName"] = "Up to 9/1"
+    got = _wops(pp_most(None, _Cap(_wop_payloads(_edit(WOP_EP, rename))[:1]), now=W0 + 60))
+    assert set(got) == {("away", "2g6c")}
+
+
+def test_the_wop_fixtures_hold_payloads_only():
+    """Cut from the response bodies: no request url, header or cookie."""
+    for name in ("10-event-page-wop.json", "11-prices-wop.json"):
+        text = (FIX / name).read_text()
+        assert "http" not in text and "cookie" not in text.lower()
+
+
+def test_the_other_captures_give_no_wop_rows():
+    for payloads, now in ((_saves_payloads(), S0 + 60), (_fouls_payloads(), F0 + 60), (_payloads(), T0 + 60)):
+        assert _wops(pp_most(None, _Cap(payloads), now=now)) == {}

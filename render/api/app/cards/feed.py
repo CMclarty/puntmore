@@ -307,8 +307,9 @@ def diagnose(client) -> dict:
         "fit_cache": fit_store.status(),
     }
     if book == PADDY_POWER:
-        from . import fouls, saves, sot
+        from . import fouls, saves, sot, wop
         out["saves"] = saves.status()      # goalkeeper saves (cards/saves.py)
         out["fouls"] = fouls.status()      # team fouls, the same keys (cards/fouls.py)
         out["sot"] = sot.status()          # team shots on target, the same keys (cards/sot.py)
+        out["wop"] = wop.status()          # WOPs: Paddy's prices held, no fairs yet (cards/wop.py)
     return out

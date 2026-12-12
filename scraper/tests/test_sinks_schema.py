@@ -90,6 +90,19 @@ def test_a_price_target_drops_its_rows_for_the_hub_and_sends_nothing(tmp_path, m
     assert not list((tmp_path / "hub" / "tips").glob("*"))     # never where an old inbox reads tips
 
 
+def test_wop_rows_ride_with_the_saves_rows_unchanged(tmp_path):
+    """pp_most's WOP rows (12 Dec 2026) need no route of their own: the same
+    drop to /api/paddy/most-prices, as the parser wrote them."""
+    rows = [{"home": "Liverpool", "away": "Leeds", "kickoff": "2026-12-12T15:00:00.000Z",
+             "market": "keeper_saves", "side": "away", "team": "Leeds", "n": 4, "price": 1.5714},
+            {"home": "Liverpool", "away": "Leeds", "kickoff": "2026-12-12T15:00:00.000Z",
+             "market": "wop", "side": "home", "team": "Liverpool", "wop": "1g5c2k", "price": 2.25}]
+    assert deliver_prices(tmp_path, _price_target(), rows, time.time())
+    env = _only(tmp_path / "hub" / "prices")
+    SCHEMA.validate(env)
+    assert env["body"]["route"] == "/api/paddy/most-prices" and env["body"]["rows"] == rows
+
+
 def test_bb_saves_rows_take_the_same_path_unchanged(tmp_path):
     t = config._target({"name": "bb-saves", "site": "bookiebashing",
                         "url": "https://www.bookiebashing.net/tools/betbuilder/", "every_min": 10,

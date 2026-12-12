@@ -86,7 +86,10 @@ More Fouls", one row per team and N, off the same arrival event-page; from
 the sweep's samples of 2 Dec 2026), and its team shots on target, `team_sot`
 ("Team To Have N Or More Shots On Target", one row per team and N, off the
 event-page a click on the Shots tab brings, so only on a page whose job
-clicks "Shots"; from the sweep's samples of 9 Dec 2026); see its docstring.
+clicks "Shots"; from the sweep's samples of 9 Dec 2026), and three of its WOPs
+per team, `wop` (`1g5c`, `2g6c`, `1g5c2k`, off the arrival event-page's
+`#WhatOddsPaddy - ...` markets and the page's price polls; from the sweep's
+samples of 11 Dec 2026); see its docstring.
 `tc_reload` reads Team Casino's reload-offers dashboard
 (`https://www.teamcasino.com/reload-offers-dashboard`, signed in; written from
 the page `look` saved on 13 Nov 2026, 121 offers). One row per offer: its id

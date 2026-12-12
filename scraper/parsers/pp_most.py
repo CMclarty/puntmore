@@ -1,6 +1,6 @@
 """Paddy Power's "most corners" / "most cards" three-ways, its goalkeeper
-saves, its team fouls and its team shots on target on a match page, for POST
-/api/paddy/most-prices.
+saves, its team fouls, its team shots on target and three of its WOPs on a
+match page, for POST /api/paddy/most-prices.
 
 Written from the 29 Oct 2026 capture (Chelsea v Man Utd, Corners and Cards &
 Fouls tabs clicked; trimmed into tests/fixtures/pp_most/):
@@ -98,6 +98,38 @@ City v Chelsea; the arrival event-page trimmed into tests/fixtures/pp_most/9-*):
   side). Only that whole type: not TEAM_TO_HAVE_<N>_OR_MORE_SHOTS (a team's
   shots), MATCH_SHOTS / MATCH_SHOTS_ON_TARGET, HOME_ / AWAY_TEAM_SHOTS_ON_
   TARGET_IN_EACH_HALF or any player's market.
+
+WOPs (`wop`, "What Odds Paddy": Paddy's prebuilt bet builders; Callum, 12 Dec
+2026, the saves', fouls' and shots on target's path: "I like that approach"),
+from the 11 Dec 2026 sweep's samples (nine Premier League games; Liverpool v
+Leeds cut into tests/fixtures/pp_most/10-*, 11-*; a tenth, Hull v Tottenham,
+carried no WOP market, which is no row):
+
+- The arrival event-page carries five WOP markets, marketName "#WhatOddsPaddy
+  - Featured", "- Up to 9/1", "- 10/1 to 24/1", "- 25/1 to 79/1" and "- 80/1
+  +", marketType PRE_MATCH_COMBO_-_<the same>, 75 to 150 runners a game in
+  all, each runner one WOP: its runnerName is the bet's text, its price at
+  winRunnerOdds.trueOdds.decimalOdds.decimalOdds. Paddy's layout lists them
+  on the Popular tab, where the saves and fouls are. The page's later
+  getMarketPrices polls carry all five markets beside the saves and fouls, so
+  they are read as those are: no tab is clicked, sent only while fresh
+  (PRICE_FRESH_S), named from the event-page the tab keeps; a watch page
+  gives them too. A market is a WOP market only by both its name and its type.
+- Three WOPs per team are read (`wop_of`), each by the text Paddy gave it on
+  every one of the nine games, case aside and spaces folded, and no other:
+    1g5c    "<Team> scores 1+ goals & 5+ <Team> corners"
+    2g6c    "<Team> scores 2+ goals & 6+ <Team> corners"
+    1g5c2k  "<Team> to Score 1+ Goals; <Team> 5+ Corners & <Other> 2+ Cards"
+  <Team> must be one of the event's two names (the same team both times; the
+  fouls' rule, exact but for case: Paddy's runner text named every team as its
+  event does, "Man Utd", "Nottm Forest", "Aston Villa"), <Other> the other one.
+  Near misses on the same page ("... 2+ Goals; ... 5+ Corners & ... 2+ Cards",
+  "... in Each Half", "... 3+ goals & 7+ ... corners") are not read.
+- An ACTIVE runner with a price above 1 in an OPEN market only. The same WOP
+  listed in two markets (not seen on 11 Dec 2026) is one row when the prices
+  agree and no row when they differ.
+- One row per team per WOP, {home, away, kickoff, market: "wop", side, team,
+  wop, price}: `side` and `team` the team scoring (and winning the corners).
 """
 import json
 import re
@@ -119,6 +151,17 @@ SOT_TYPE = re.compile(r"TEAM_TO_HAVE_(\d+)_OR_MORE_SHOTS_ON_TARGET")
 # The per-team markets: market kind -> the runner name's suffix after the team.
 PER_TEAM = {SAVES: KEEPER, FOULS: "", SOT: ""}
 PER_TEAM_TYPES = ((SAVES, SAVES_TYPE), (FOULS, FOULS_TYPE), (SOT, SOT_TYPE))
+WOP = "wop"
+WOP_NAME = "#WhatOddsPaddy - "         # the five markets' names start so ...
+WOP_TYPE = "PRE_MATCH_COMBO_"          # ... and their types so
+# The three WOPs read, by the runner's whole text (fullmatch, any case, spaces
+# folded); the named groups are the teams it names.
+WOP_SHAPES = (
+    (re.compile(r"(?P<goals>.+) scores 1\+ goals & 5\+ (?P<corners>.+) corners", re.I), "1g5c"),
+    (re.compile(r"(?P<goals>.+) scores 2\+ goals & 6\+ (?P<corners>.+) corners", re.I), "2g6c"),
+    (re.compile(r"(?P<goals>.+) to score 1\+ goals; (?P<corners>.+) 5\+ corners & (?P<cards>.+) 2\+ cards",
+                re.I), "1g5c2k"),
+)
 
 
 def _odds(runner) -> float | None:
@@ -165,6 +208,8 @@ def pp_most(page, capture, now=None) -> list[dict]:
                 events[str(eid)] = ev
             for mid, m in (att.get("markets") or {}).items():
                 kind, n = MARKETS.get(m.get("marketType")), None
+                if _is_wop(m):
+                    kind = WOP
                 for per_team, pattern in PER_TEAM_TYPES:
                     got = pattern.fullmatch(str(m.get("marketType")))
                     if got:
@@ -185,12 +230,15 @@ def pp_most(page, capture, now=None) -> list[dict]:
                 for r in _runners(m, "runnerDetails"):
                     price(m["marketId"], r, ts)
 
-    rows = []
+    rows, wops = [], []
     for mid, m in markets.items():
         ev = events.get(m["event"])
         if not m["open"] or not ev or " v " not in ev.get("name", ""):
             continue
         home, away = (s.strip() for s in ev["name"].split(" v ", 1))
+        if m["market"] == WOP:
+            wops.append((mid, m, home, away, ev.get("openDate")))
+            continue
         if m["market"] in PER_TEAM:
             rows.extend(_team_rows(m, mid, prices, home, away, ev.get("openDate"), now))
             continue
@@ -207,7 +255,59 @@ def pp_most(page, capture, now=None) -> list[dict]:
             rows.append({"home": home, "away": away, "kickoff": ev.get("openDate"),
                          "market": m["market"], "home_price": round(got["home"], 4),
                          "tie_price": round(got["tie"], 4), "away_price": round(got["away"], 4)})
+    rows.extend(_wop_rows(wops, prices, now))
     return rows
+
+
+def _is_wop(m) -> bool:
+    return (str(m.get("marketName") or "").startswith(WOP_NAME)
+            and str(m.get("marketType") or "").startswith(WOP_TYPE))
+
+
+def _same(a: str, b: str) -> bool:
+    return a.strip().casefold() == b.strip().casefold()
+
+
+def wop_of(name, home: str, away: str) -> tuple[str, str, str] | None:
+    """(side, team, wop) when the runner's text is one of the three WOPs read
+    for one of the event's two teams, else None. The goals and the corners are
+    the same team's; in 1g5c2k the cards are the other team's. Never a guess:
+    a name that is not exactly (case aside) the event's is no WOP."""
+    if not isinstance(name, str):
+        return None
+    text = " ".join(name.split())
+    teams = {"home": home, "away": away}
+    for pattern, wop in WOP_SHAPES:
+        got = pattern.fullmatch(text)
+        if not got:
+            continue
+        sides = [s for s, t in teams.items() if _same(got["goals"], t)]
+        if len(sides) != 1 or not _same(got["corners"], teams[sides[0]]):
+            return None
+        other = "away" if sides[0] == "home" else "home"
+        if "cards" in got.groupdict() and not _same(got["cards"], teams[other]):
+            return None
+        return sides[0], teams[sides[0]], wop
+    return None
+
+
+def _wop_rows(wops, prices, now) -> list[dict]:
+    """One row per team per WOP read, from the event's open WOP markets: a
+    fresh price above 1 for an active runner. The same WOP in two markets is
+    one row when their prices agree and none when they differ."""
+    seen: dict[tuple, tuple[dict, set]] = {}       # (event, side, wop) -> (row, prices)
+    for mid, m, home, away, kickoff in wops:
+        for sel, name in m["runners"].items():
+            got = wop_of(name, home, away)
+            price = prices.get((mid, sel))
+            if not got or price is None or now - price[0] > PRICE_FRESH_S or price[1] <= 1:
+                continue
+            side, team, wop = got
+            row, found = seen.setdefault((m["event"], side, wop), (
+                {"home": home, "away": away, "kickoff": kickoff, "market": WOP, "side": side,
+                 "team": team, "wop": wop}, set()))
+            found.add(round(price[1], 4))
+    return [{**row, "price": found.pop()} for row, found in seen.values() if len(found) == 1]
 
 
 def _runners(m, key) -> list[dict]:
