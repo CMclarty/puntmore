@@ -383,3 +383,53 @@ def test_a_paddy_row_with_no_fresh_at_is_aged_from_its_post_and_a_bad_one_refuse
     by_n = {p.n: p for p in sot.PADDY_STORE.values()}
     assert by_n[5].made is None and (now - by_n[5].received).total_seconds() < 5
     assert by_n[7].received <= now                  # a time ahead of the post is the post's
+
+
+def test_an_older_read_never_overwrites_a_fresher_price(client):
+    """Two posts for the same team and N: the one read later stands, whichever
+    arrives last (the Hub sends oldest first, but a drop file held back and
+    sent late must not take a fresher price's place)."""
+    now = datetime.now(timezone.utc)
+    fresh, old = now - timedelta(seconds=30), now - timedelta(seconds=500)
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.30, fresh_at=_iso(fresh))]})
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.40, fresh_at=_iso(old))]})
+    (held,) = sot.PADDY_STORE.values()
+    assert held.price == 1.30 and abs((held.received - fresh).total_seconds()) < 1
+    # a newer read replaces it, and a row with no fresh_at is read at its post
+    client.post("/paddy/most-prices", headers=H, json={"prices": [_team_sot(price=1.25)]})
+    (held,) = sot.PADDY_STORE.values()
+    assert held.price == 1.25
+
+
+def test_in_one_post_the_newer_read_of_a_line_stands():
+    now = datetime.now(timezone.utc)
+    a = _paddy(n=5, price=1.2)
+    b = _paddy(n=5, price=1.3)
+    a.made, b.made = now - timedelta(seconds=10), now - timedelta(seconds=400)
+    sot.store_paddy([a, b], now)
+    (held,) = sot.PADDY_STORE.values()
+    assert held.price == 1.2
+
+
+def test_after_a_scraper_clock_step_back_a_new_read_takes_a_stale_held_price(client):
+    """The Scraper's clock stepped back: each new read looks older than the
+    held one. Once the held price is past PADDY_MAX_AGE_S by Render's own
+    clock it no longer holds the line, and the new read is stored."""
+    now = datetime.now(timezone.utc)
+    held_at = now - timedelta(seconds=saves.PADDY_MAX_AGE_S + 10)
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.30, fresh_at=_iso(held_at))]})
+    stepped = held_at - timedelta(seconds=60)
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.40, fresh_at=_iso(stepped))]})
+    (held,) = sot.PADDY_STORE.values()
+    assert held.price == 1.40
+    # while the held price is fresh, an older read still never replaces it
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.25, fresh_at=_iso(now - timedelta(seconds=5)))]})
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.50, fresh_at=_iso(now - timedelta(seconds=300)))]})
+    (held,) = sot.PADDY_STORE.values()
+    assert held.price == 1.25

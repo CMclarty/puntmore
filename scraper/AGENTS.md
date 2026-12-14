@@ -230,14 +230,22 @@ prices are `scraper_prices` files that the Hub posts to Render.
   payload matching its site's `keep_first` (`sites.py`: Paddy's arrival
   event-page, the only payload naming the saves and the team fouls; one
   payload, at most `PIN_BYTES`), and, for each market tab clicked (each
-  `mark()` label), the newest payload matching `keep_first` (the tab's market
-  list) and the `CLICKED_POLLS` (2) newest matching the site's `price_poll`
-  (Paddy's getMarketPrices), of those arriving in that label's pin window,
-  each with the time it arrived, for the tab's life (`clicked`, 14 Dec 2026;
-  at most `CLICKED_LABELS` labels): Paddy fetches a tab's market list on the
+  `mark()` label), its market list (a payload matching `keep_first`, replaced
+  only by one whose events include the held one's, naming at least as many
+  markets) and the
+  newest poll of each market set matching the site's `price_poll` (Paddy's
+  getMarketPrices; up to `CLICKED_POLLS` sets), of those arriving in that
+  label's pin window, each with the time it arrived, for the tab's life
+  (`clicked`, 14 Dec 2026; at most `CLICKED_LABELS` labels and
+  `CLICKED_BYTES`, 6 MB, of polls a tab, the oldest poll of the label holding
+  the most dropped first and a label's only poll only when every label is down
+  to one; a market list is never dropped for that cap, Paddy sending it once,
+  and is bounded on its own, one a label of at most `PIN_BYTES`; a click round that leaves a
+  job's market tab with no market list says "clicked, no market list kept"): Paddy fetches a tab's market list on the
   first click on it only and polls only the tab on screen, and at its ~1 MB
   every 5 s the ring and the pins let the Shots market list go within two
-  minutes, so the team SOT went unread after a page's first round. A watch
+  minutes, so the team SOT went unread after a page's first round (seen on one
+  game, Hull v Tottenham, 14 Dec 2026). A watch
   page, never marked, keeps nothing there. It hears a page's HTTP through a CDP session of that page's
   own (`_Network`: `Network` events, each body read once it has arrived with
   `Network.getResponseBody`, Chrome's buffer for it 16 MB a page), never

@@ -39,10 +39,11 @@ into tests/fixtures/pp_most/5-*, 6-*):
   whole type is read: Paddy's catalogue also has first-half versions
   (..._SAVES_IN_THE_FIRST_HALF) and others, which are not.
 - The larger of the page's first two getMarketPrices polls carried all
-  eight saves markets. The capture spans two seconds, one poll of each, so
-  it does not show how often they are polled, nor whether they still are
-  once the sweep has clicked Corners or Cards (by the rule above, likely
-  not). No tab is clicked for them: a saves price is sent only while fresh
+  eight saves markets. How often: the sweep's samples of 14 Dec 2026 (one
+  game, Hull v Tottenham) show Popular's two calls about every 5 s, the
+  saves in one and the fouls in the other, and both polled again once a
+  click round is back on Popular (fixture 16-*, 07:28:50, half an hour after
+  the page's first round). No tab is clicked for them: a saves price is sent only while fresh
   (PRICE_FRESH_S), like the rest. Their names come from the arrival
   event-page, which the tab keeps for its life (capture.py `first`), so a
   poll that still carries them gives rows however far the ring has rolled.
@@ -88,13 +89,15 @@ City v Chelsea; the arrival event-page trimmed into tests/fixtures/pp_most/9-*):
   they come in only with a click on the Shots tab: a clicked page whose job's
   `market_tabs` has "Shots" (runner.py; the round still ends on Popular); a
   watch page, never clicked, never gives a team SOT row.
-- From the 14 Dec 2026 samples (Hull v Tottenham; fixtures/pp_most/12-* to
-  16-*): Paddy's page fetches the Shots event-page on the FIRST click on Shots
-  only; it names the SOT markets (N = 3..15). While Shots is on screen the
-  page polls their prices (getMarketPrices, about every 5 s, N = 3..13; 14
-  and 15 are never polled), on the first click and on every later one (a
+- Seen on ONE game (the 14 Dec 2026 samples, Hull v Tottenham, three page
+  loads; fixtures/pp_most/12-* to 16-*), not proven as Paddy's rule: Paddy's
+  page fetches the Shots event-page on the FIRST click on Shots only; it
+  names the SOT markets (N = 3..15). While Shots is on screen the page polls
+  their prices (getMarketPrices, about every 5 s, N = 3..13; 14 and 15 were
+  never polled on that game), on the first click and on every later one (a
   poll 2 s after the click; the round's status says "Shots clicked, nothing
-  new", no new market list). Back on Popular it polls Popular's markets alone.
+  new", no new market list). Back on Popular it polls Popular's markets
+  alone, so the SOT is re-priced only in the polls after a Shots click.
   At Paddy's ~1 MB every 5 s the ring and the pins had let the Shots
   event-page go within two minutes, so nothing named the SOT markets after
   that and every later Shots poll was dropped: SOT rows went out for about
@@ -104,7 +107,13 @@ City v Chelsea; the arrival event-page trimmed into tests/fixtures/pp_most/9-*):
   here like any other payload. So each round's Shots poll prices the SOT
   afresh, and between rounds the last poll's price is sent with its own time
   (`fresh_at`) until it is PRICE_FRESH_S old; a round that brings no poll
-  refreshes nothing, and the price goes at its own age.
+  refreshes nothing, and the price goes at its own age. Rounds come every
+  `click.every_s` (8 to 14 minutes at the default), but the loop clicks one
+  page's round at a time: with several clicked pages (and watch pages to
+  load) a round can run late, and that page's SOT rows then drop until its
+  next round, never sent as newer than they are. A click round that leaves
+  a job's market tab with no market list held is said in the job's status
+  and log ("clicked, no market list kept"; runner.py).
 - Two runners named by team alone (as the fouls), the price at runners[].
   winRunnerOdds.trueOdds.decimalOdds.decimalOdds on the event-page and
   runnerDetails[] on a poll: as the fouls', seen on the 14 Dec 2026 payloads.

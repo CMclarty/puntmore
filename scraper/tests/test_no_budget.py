@@ -211,7 +211,12 @@ def _clicker(monkeypatch):
     clicked = []
     monkeypatch.setattr(runner_mod.browser, "find_tab", lambda page, name: (object(), name))
     monkeypatch.setattr(runner_mod.browser, "click", lambda page, loc: clicked.append(page))
-    monkeypatch.setattr(runner_mod.browser, "wait_for_feed", lambda *a, **k: True)
+    def loaded(page, capture, since, feed, **k):
+        # the tab's market list arrives, as a loaded click's does on Paddy's page
+        capture._keep("http", "https://apisms.paddypower.com/smspp/event-page/v5?tab=1",
+                      '{"attachments": {"events": {"1": {}}, "markets": {}}}')
+        return True
+    monkeypatch.setattr(runner_mod.browser, "wait_for_feed", loaded)
     monkeypatch.setattr(runner_mod.browser, "read_down", lambda page: None)
     return clicked
 

@@ -750,7 +750,10 @@ Each match tab's status says what its market-tab clicks did (`loaded`,
 `clicked, nothing new`, `not found`, ...). `clicked, nothing new` is no new
 market list: Paddy's page fetches a tab's market list on the first click on
 it only; on a later click it still polls that tab's prices, which the tab
-keeps (`capture.py`, `clicked`; 14 Dec 2026). A tab that is not found saves the
+keeps (`capture.py`, `clicked`; 14 Dec 2026, seen on one game). `clicked, no
+market list kept` is a job market tab whose market list the tab does not
+hold: its prices come but name nothing until a fresh page's first click on
+it brings one. A tab that is not found saves the
 page once per run to `data/samples/<run>/<target>-market-tab-not-found/`.
 
 Samples: each tab keeps its first distinct payloads on disk

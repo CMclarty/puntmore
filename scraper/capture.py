@@ -13,19 +13,30 @@ response and websocket frame goes to:
            life of the tab, labelled "first": it names markets (the saves)
            that no click brings in again while their prices are still polled.
            One payload, at most PIN_BYTES; a later match never replaces it.
-  clicked  for each mark label (a market tab clicked: "tab:Shots"), the newest
-           payload matching `keep_first` (its market list: the event-page
-           that names the tab's markets) and the CLICKED_POLLS newest matching
-           `price_poll` (the page's price poll), of those that arrived within
-           PIN_WINDOW_S of that label's mark; kept for the life of the tab,
-           each replaced only by a newer one of its kind under the same label
-           (14 Dec 2026). Paddy's page fetches a tab's market list on the
-           first click on it only and polls only the tab on screen, so Shots'
-           markets are named by one payload and priced only by the polls
-           while Shots is on screen; at Paddy's ~1 MB every 5 s the ring held
-           them about a minute and the pins not much longer. A payload keeps
-           the time it arrived, so a price read from it is as old as it is.
-           Nothing is kept for a tab no mark was made on (a watch page).
+  clicked  for each mark label (a market tab clicked: "tab:Shots"), its
+           market list (a payload matching `keep_first`: the event-page that
+           names the tab's markets) and, for each market set, the newest
+           payload matching `price_poll` (the page's price poll; a set is the
+           marketIds a poll names), of those that arrived within PIN_WINDOW_S
+           of that label's mark; kept for the life of the tab (14 Dec 2026).
+           A market list is replaced only by one whose events include the
+           held one's and that names at least as many markets (a stray or
+           partial one never takes the names away); a poll only by a newer
+           one of the same set (so a cycle's other calls never push the
+           Shots poll out). The polls are at most CLICKED_BYTES a tab: the
+           oldest poll of the label holding the most goes first, a label's
+           only poll only when every label is down to one. A market list is
+           never dropped for that cap (Paddy sends it once): lists are
+           bounded on their own, one a label, each at most PIN_BYTES; at
+           most CLICKED_POLLS sets a label and CLICKED_LABELS labels.
+           Paddy's page fetches a tab's market list on the first click on it
+           only and polls only the tab on screen, so Shots' markets are named
+           by one payload and priced only by the polls while Shots is on
+           screen; at Paddy's ~1 MB every 5 s the ring held them about a
+           minute and the pins not much longer (seen on one game, Hull v
+           Tottenham, 14 Dec 2026). A payload keeps the time it arrived, so
+           a price read from it is as old as it is. Nothing is kept for a tab
+           no mark was made on (a watch page).
   disk     data/samples/<run>/<tab>/, so parsers can be written from real
            payloads. Each TAB has its own budget (bytes and files) inside the
            run's ceiling, so the first busy tab cannot starve the rest: every
@@ -87,7 +98,9 @@ _MAX_FILE = 2 * 1024 * 1024
 PIN_WINDOW_S = 20         # how long after mark() a payload is pinned
 RING_BYTES = 12 * 1024 * 1024   # the ring and the pins are capped by size as well
 PIN_BYTES = 6 * 1024 * 1024     # as count: Paddy's price polls are ~300 KB each
-CLICKED_POLLS = 2               # price polls `clicked` keeps per mark label
+CLICKED_POLLS = 4               # market sets `clicked` keeps a poll of, per mark label
+CLICKED_BYTES = PIN_BYTES       # the polls `clicked` holds on one tab (its market lists apart)
+_MARKET_ID = re.compile(r'"marketId"\s*:\s*"([^"]*)"')
 CLICKED_LABELS = 8              # mark labels `clicked` keeps (a job's market tabs, Popular)
 
 
@@ -257,6 +270,16 @@ class _Network:
             self.cap._body(*got)
 
 
+def _list_shape(text: str):
+    """(the event ids, the market ids) a market list names, in Paddy's
+    event-page shape; None when it is not that (capture.py `clicked`)."""
+    try:
+        att = json.loads(text).get("attachments")
+        return frozenset(att["events"]), frozenset(att["markets"])
+    except (ValueError, AttributeError, KeyError, TypeError):
+        return None
+
+
 class DiskBudget:
     """The run's ceiling on sample bytes, shared by every tab, plus what each
     tab may use of it."""
@@ -353,15 +376,27 @@ class Capture:
     @property
     def clicked(self) -> list[tuple]:
         """What the clicks on each market tab brought and the tab keeps
-        (above): its market list and its newest price polls, oldest first."""
+        (above): its market list and its price polls, oldest first."""
+        return sorted(self._held_rows(), key=lambda r: r[0])
+
+    def _held_rows(self) -> list[tuple]:
         rows = []
         for held in self._clicked.values():
-            rows.extend(([held["names"]] if held["names"] else []) + list(held["polls"]))
-        return sorted(rows, key=lambda r: r[0])
+            rows.extend(([held["names"]] if held["names"] else []) + list(held["polls"].values()))
+        return rows
+
+    def has_market_list(self, label: str) -> bool | None:
+        """Whether a market list is kept for that mark label (runner.py says
+        a click round that leaves a market tab without one); None when the
+        site keeps none (no `keep_first`)."""
+        if not self._keep_first:
+            return None
+        held = self._clicked.get(label)
+        return bool(held and held["names"])
 
     def _hold(self, row):
         """Keep a marked payload in `clicked` when it is a market list or a
-        price poll, and no larger than PIN_BYTES."""
+        price poll, and no larger than PIN_BYTES (above)."""
         _ts, _kind, url, text, label = row
         if len(text) > PIN_BYTES:
             return
@@ -370,14 +405,44 @@ class Capture:
         if not (names or poll):
             return
         held = self._clicked.pop(label, None) or {
-            "names": None, "polls": collections.deque(maxlen=CLICKED_POLLS)}
+            "names": None, "shape": None, "polls": collections.OrderedDict()}
         self._clicked[label] = held                 # the newest label last
         while len(self._clicked) > CLICKED_LABELS:
             self._clicked.pop(next(iter(self._clicked)))
         if names:
-            held["names"] = row
+            shape = _list_shape(text)
+            old = held["shape"]
+            if held["names"] is None or (shape is not None and (
+                    old is None or (shape[0] >= old[0] and len(shape[1]) >= len(old[1])))):
+                held["names"], held["shape"] = row, shape
         else:
-            held["polls"].append(row)
+            key = frozenset(_MARKET_ID.findall(text))
+            held["polls"].pop(key, None)
+            held["polls"][key] = row                # the newest set last
+            while len(held["polls"]) > CLICKED_POLLS:
+                held["polls"].popitem(last=False)
+        self._trim_clicked()
+
+    def _trim_clicked(self):
+        """Hold at most CLICKED_BYTES of polls. Market lists sit outside the
+        cap and are never dropped for it (Paddy sends a tab's list once; one
+        a label, each at most PIN_BYTES, at most CLICKED_LABELS labels). A
+        poll goes by usefulness: the oldest poll of the label holding the
+        most polls (then the most bytes), so a label's only poll goes only
+        when every label is down to one, and then the largest."""
+        def poll_bytes(held):
+            return sum(len(r[3]) for r in held["polls"].values())
+        total = sum(poll_bytes(h) for h in self._clicked.values())
+        while total > CLICKED_BYTES:
+            having = [h for h in self._clicked.values() if h["polls"]]
+            if not having:
+                return
+            held = max(having, key=lambda h: (len(h["polls"]), poll_bytes(h)))
+            if len(held["polls"]) > 1:
+                key = min(held["polls"], key=lambda k: held["polls"][k][0])
+            else:
+                key = next(iter(held["polls"]))
+            total -= len(held["polls"].pop(key)[3])
 
     def since(self, ts: float) -> list[tuple]:
         """What arrived at or after `ts` (from the ring)."""
