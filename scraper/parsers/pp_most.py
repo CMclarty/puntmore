@@ -23,7 +23,10 @@ Fouls tabs clicked; trimmed into tests/fixtures/pp_most/):
 
 Names and kickoff come from the event-page; the newest price for each
 selection wins, whichever payload it came in. trueOdds is the fractional
-price Paddy pays (8/15 = 1.5333), not the rounded display (1.53).
+price Paddy pays (8/15 = 1.5333), not the rounded display (1.53). Every
+per-team and WOP row carries `fresh_at` (14 Dec 2026): when the payload its
+price came in arrived (ISO 8601, UTC), which Render ages the price from, so a
+price resent each minute is never newer on Render than when it was read.
 
 Goalkeeper saves (`keeper_saves`), written from the 26 Nov 2026 capture
 (Betis v Rayo Vallecano, `ask` read: first load, nothing clicked; trimmed
@@ -83,18 +86,30 @@ City v Chelsea; the arrival event-page trimmed into tests/fixtures/pp_most/9-*):
   Builder for 3..6; the Popular tab, where the saves and fouls are, lists none
   and the arrival event-page carries none. So, unlike the saves and fouls,
   they come in only with a click on the Shots tab: a clicked page whose job's
-  `market_tabs` has "Shots" (runner.py; the round still ends on Popular). The
-  click's event-page is pinned (capture.py `mark`) and read here like any
-  other; a watch page, never clicked, never gives a team SOT row. Back on
-  Popular the page polls Popular's markets, so a SOT price is sent only while
-  fresh (PRICE_FRESH_S) from the click that brought it, and the next click
-  (`click.every_s`) brings it again.
+  `market_tabs` has "Shots" (runner.py; the round still ends on Popular); a
+  watch page, never clicked, never gives a team SOT row.
+- From the 14 Dec 2026 samples (Hull v Tottenham; fixtures/pp_most/12-* to
+  16-*): Paddy's page fetches the Shots event-page on the FIRST click on Shots
+  only; it names the SOT markets (N = 3..15). While Shots is on screen the
+  page polls their prices (getMarketPrices, about every 5 s, N = 3..13; 14
+  and 15 are never polled), on the first click and on every later one (a
+  poll 2 s after the click; the round's status says "Shots clicked, nothing
+  new", no new market list). Back on Popular it polls Popular's markets alone.
+  At Paddy's ~1 MB every 5 s the ring and the pins had let the Shots
+  event-page go within two minutes, so nothing named the SOT markets after
+  that and every later Shots poll was dropped: SOT rows went out for about
+  a minute after a page was opened and then never again (until 14 Dec 2026).
+  Now the capture keeps, per market tab clicked, its newest event-page and
+  its newest price polls for the tab's life (capture.py `clicked`), read
+  here like any other payload. So each round's Shots poll prices the SOT
+  afresh, and between rounds the last poll's price is sent with its own time
+  (`fresh_at`) until it is PRICE_FRESH_S old; a round that brings no poll
+  refreshes nothing, and the price goes at its own age.
 - Two runners named by team alone (as the fouls), the price at runners[].
-  winRunnerOdds.trueOdds.decimalOdds.decimalOdds: from the 2 Dec 2026 Shots
-  payload (Tottenham v Fulham), which was rotated out of the samples before a
-  fixture was cut from it. Owed: a fixture cut from a real Shots payload.
+  winRunnerOdds.trueOdds.decimalOdds.decimalOdds on the event-page and
+  runnerDetails[] on a poll: as the fouls', seen on the 14 Dec 2026 payloads.
 - One row per team per N, {home, away, kickoff, market: "team_sot", side,
-  team, n, price}, by the saves' rule (exact team name, the only runner on its
+  team, n, price, fresh_at}, by the saves' rule (exact team name, the only runner on its
   side). Only that whole type: not TEAM_TO_HAVE_<N>_OR_MORE_SHOTS (a team's
   shots), MATCH_SHOTS / MATCH_SHOTS_ON_TARGET, HOME_ / AWAY_TEAM_SHOTS_ON_
   TARGET_IN_EACH_HALF or any player's market.
@@ -134,6 +149,7 @@ carried no WOP market, which is no row):
 import json
 import re
 import time
+from datetime import datetime, timezone
 
 PRICE_FRESH_S = 15 * 60
 MARKETS = {"CORNERS_MATCH_BET": "most_corners",
@@ -175,8 +191,11 @@ def _payloads(capture):
     """Every kept payload, oldest first: the ring plus the pins (the
     event-page a click brought in may have rolled out of the ring) plus the
     tab's first event-page (capture.py `first`: the arrival, which alone
-    names the saves)."""
+    names the saves) plus what each market tab's clicks brought, kept for
+    the tab's life (capture.py `clicked`: the Shots event-page, which alone
+    names the team SOT, and the newest Shots price polls)."""
     seen = {(r[0], r[2]): r[3] for r in getattr(capture, "first", ())}
+    seen.update({(r[0], r[2]): r[3] for r in getattr(capture, "clicked", ())})
     seen.update({(r[0], r[2]): r[3] for r in capture.pinned})
     seen.update({(r[0], r[2]): r[3] for r in capture.recent})
     return [(ts, url, text) for (ts, url), text in sorted(seen.items(), key=lambda kv: kv[0][0])]
@@ -295,7 +314,7 @@ def _wop_rows(wops, prices, now) -> list[dict]:
     """One row per team per WOP read, from the event's open WOP markets: a
     fresh price above 1 for an active runner. The same WOP in two markets is
     one row when their prices agree and none when they differ."""
-    seen: dict[tuple, tuple[dict, set]] = {}       # (event, side, wop) -> (row, prices)
+    seen: dict[tuple, tuple[dict, set, list]] = {}  # (event, side, wop) -> (row, prices, times)
     for mid, m, home, away, kickoff in wops:
         for sel, name in m["runners"].items():
             got = wop_of(name, home, away)
@@ -303,11 +322,18 @@ def _wop_rows(wops, prices, now) -> list[dict]:
             if not got or price is None or now - price[0] > PRICE_FRESH_S or price[1] <= 1:
                 continue
             side, team, wop = got
-            row, found = seen.setdefault((m["event"], side, wop), (
+            row, found, times = seen.setdefault((m["event"], side, wop), (
                 {"home": home, "away": away, "kickoff": kickoff, "market": WOP, "side": side,
-                 "team": team, "wop": wop}, set()))
+                 "team": team, "wop": wop}, set(), []))
             found.add(round(price[1], 4))
-    return [{**row, "price": found.pop()} for row, found in seen.values() if len(found) == 1]
+            times.append(price[0])
+    return [{**row, "price": found.pop(), "fresh_at": _iso(min(times))}
+            for row, found, times in seen.values() if len(found) == 1]
+
+
+def _iso(ts: float) -> str:
+    """A price's time (when the payload carrying it arrived), ISO 8601 UTC."""
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _runners(m, key) -> list[dict]:
@@ -340,5 +366,6 @@ def _team_rows(m, mid, prices, home, away, kickoff, now) -> list[dict]:
         if seen is None or now - seen[0] > PRICE_FRESH_S:
             continue
         rows.append({"home": home, "away": away, "kickoff": kickoff, "market": m["market"],
-                     "side": side, "team": team, "n": m["n"], "price": round(seen[1], 4)})
+                     "side": side, "team": team, "n": m["n"], "price": round(seen[1], 4),
+                     "fresh_at": _iso(seen[0])})
     return rows

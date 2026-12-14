@@ -151,6 +151,73 @@ def test_without_a_pattern_or_over_the_pin_cap_nothing_is_kept_first(tmp_path):
     assert not cap.first
 
 
+POLL = PP                                                  # Paddy's price poll
+OTHER = "https://www.paddypower.com/other"
+
+
+def _clicking(tmp_path, name="a"):
+    from scraper.sites import SITES
+    site = SITES["paddypower"]
+    return Capture(_Page(), tmp_path / name, DiskBudget(10), keep_first=site.keep_first,
+                   price_poll=site.price_poll)
+
+
+def test_a_clicked_tab_keeps_its_market_list_and_newest_polls_for_life(tmp_path):
+    """14 Dec 2026: Paddy's page fetches a tab's market list (the event-page)
+    on the first click on it only, and polls its prices only while it is on
+    screen. What each tab's clicks brought is kept, label by label, after the
+    ring and the pins have let it go: the newest market list and the
+    CLICKED_POLLS newest polls, each with the time it arrived."""
+    from scraper import capture as cap_mod
+    cap = _clicking(tmp_path)
+    cap._keep("http", EP, "arrival" * 50)                 # no mark: not kept here
+    assert cap.clicked == []
+    cap.mark("tab:Shots")
+    cap._keep("http", EP + "&tab=shots", "shots-list" * 40)
+    for i in range(3):
+        cap._keep("http", POLL, f"shots-poll-{i}" * 30)
+    cap._keep("http", OTHER, "something else" * 30)       # neither kind: not kept
+    cap.mark("tab:Popular")
+    cap._keep("http", POLL, "popular-poll" * 30)
+    cap._mark = (cap._mark[0] - cap_mod.PIN_WINDOW_S - 1, "tab:Popular")
+    for i in range(cap.recent.maxlen + 1):                  # the ring rolls past them all
+        cap._keep("http", PP, "q" * (300 + i))
+    held = [(r[4], r[3][:12]) for r in cap.clicked]
+    assert held == [("tab:Shots", "shots-listsh"), ("tab:Shots", "shots-poll-1"),
+                    ("tab:Shots", "shots-poll-2"), ("tab:Popular", "popular-poll")]
+    assert cap_mod.CLICKED_POLLS == 2
+    # a later click on Shots brings polls only: the market list stays
+    cap.mark("tab:Shots")
+    cap._keep("http", POLL, "shots-poll-9" * 30)
+    shots = [r[3][:12] for r in cap.clicked if r[4] == "tab:Shots"]
+    assert shots == ["shots-listsh", "shots-poll-2", "shots-poll-9"]
+    cap.attach(_Page())                                     # a fresh page for the same tab
+    assert len(cap.clicked) == 4
+
+
+def test_clicked_keeps_nothing_past_its_window_or_over_the_pin_cap(tmp_path):
+    from scraper import capture as cap_mod
+    cap = _clicking(tmp_path)
+    cap.mark("tab:Shots")
+    cap._keep("http", POLL, "x" * (cap_mod.PIN_BYTES + 1))
+    cap._mark = (cap._mark[0] - cap_mod.PIN_WINDOW_S - 1, "tab:Shots")
+    cap._keep("http", POLL, "late" * 100)
+    assert cap.clicked == []
+    for i in range(cap_mod.CLICKED_LABELS + 3):             # labels are bounded too
+        cap.mark(f"tab:T{i}")
+        cap._keep("http", POLL, "p" * 300)
+    labels = [r[4] for r in cap.clicked]
+    assert len(labels) == cap_mod.CLICKED_LABELS and labels[-1] == f"tab:T{cap_mod.CLICKED_LABELS + 2}"
+
+
+def test_without_the_patterns_a_click_keeps_nothing_for_life(tmp_path):
+    cap = Capture(_Page(), tmp_path / "a", DiskBudget(10))
+    cap.mark("tab:Shots")
+    cap._keep("http", POLL, "p" * 300)
+    cap._keep("http", EP, "e" * 300)
+    assert cap.clicked == [] and len(cap.pinned) == 2
+
+
 # --- the CDP session (capture._Network) -----------------------------------------------
 # The tests above hand `_on_response` Playwright-shaped responses (a stand-in page
 # with no CDP session takes Playwright's response event, as capture.attach falls

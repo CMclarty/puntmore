@@ -29,8 +29,14 @@ board. A fair row may say when the fair was made (`made`, the post's
 its hourly refreshes); then `received` is that time, never later than the
 post, so a fair is priced at most FAIR_MAX_AGE_S after the refresh that made
 it however often it is re-sent. A row without it is aged from its post, as
-before (`bb_saves`, an older Scraper). The stores' own TTLs only bound
-memory.
+before (`bb_saves`, an older Scraper). A Paddy price row says when the
+Scraper read it (`fresh_at`, 14 Dec 2026): the time of the newest payload of
+Paddy's page that carried it. Then `received` is that time, never later than
+the post, so a price resent each minute is as old as its read, not as its
+post: a team's shots on target are read only when the sweep clicks Shots
+(cards/sot.py), and were shown as new for up to 15 minutes after their read
+went stale. A row without it is aged from its post (an older Scraper). The
+stores' own TTLs only bound memory.
 
 THE JOIN (`saves_value`). Each Paddy price is joined to a sweep fixture as
 most.py joins its Scraper rows (`team_similarity` at MIN_TEAM_SIMILARITY on
@@ -80,9 +86,9 @@ from .value import CardValueRow, _market_label
 # freshness limits below. 36h outlives any game a price was read for.
 FAIR_TTL = 36 * 3600
 PADDY_TTL = 36 * 3600
-# Priced only while this fresh (seconds since the post that last carried it).
-# The Scraper resends Paddy's prices every minute and refuses its own older
-# than 15 minutes; Bookie Bashing's reader takes many minutes to get round
+# Priced only while this fresh (seconds since the Scraper read a Paddy price,
+# or since the post that last carried a row that does not say). The Scraper
+# resends Paddy's prices every minute and refuses its own older than 15 minutes; Bookie Bashing's reader takes many minutes to get round
 # every game in its 72-hour window.
 PADDY_MAX_AGE_S = 15 * 60
 FAIR_MAX_AGE_S = 2 * 3600
@@ -140,7 +146,8 @@ class PaddyLine:
     team: str        # the team as Paddy names it ("" if not sent)
     n: int           # "n or more"
     price: float     # Paddy's decimal odds
-    received: datetime = field(default_factory=_utcnow)   # the last post carrying it
+    received: datetime = field(default_factory=_utcnow)   # the last post carrying it, or `made`
+    made: datetime | None = None     # when the Scraper read the price, as the post says (FRESHNESS)
 
 
 PaddyKeeper = PaddyLine
@@ -196,9 +203,12 @@ def store(entries: list[FairLine], now: datetime | None = None, *,
 
 def store_paddy(entries: list[PaddyLine], now: datetime | None = None, *,
                 market: PerTeamMarket | None = None) -> None:
+    """Stamp each price `received`: when the Scraper read it, when the row
+    says so (never later than the post), else the post's time; and keep it
+    in the market's prices (the saves' unless told)."""
     now = now or _utcnow()
     for e in entries:
-        e.received = now
+        e.received = now if e.made is None else min(now, e.made)
     (market or MARKET).prices.set_many(
         ((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e) for e in entries)
 

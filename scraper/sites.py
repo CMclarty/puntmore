@@ -52,6 +52,10 @@ _PP_MARKET_LIST = r"/smspp/(event-page|pub)/v\d+"
 # capture); a tab keeps it (capture.py, `first`) so pp_most can still name
 # them once the ring has rolled past it.
 _PP_EVENT_PAGE = r"/smspp/event-page/v\d+"
+# The page's price poll (about every 5 s, the markets of the tab on screen
+# only). A clicked tab's newest poll is kept for the tab's life (capture.py
+# `clicked`): Shots' prices come only while Shots is on screen (14 Dec 2026).
+_PP_PRICE_POLL = r"/fixedodds/readonly/v\d+/getMarketPrices"
 # Paddy prices its betslip at every page load; the response lists what is in it
 # ("betCombinations"). Seen on 12 Nov 2026 with a selection nobody chose in it.
 _PP_BETSLIP = r"/transactional/v\d+/implyBets"
@@ -67,6 +71,7 @@ class Site:
                                 # False: back off and retry on its own
     market_list: str | None = None   # URL regex: a market tab's markets arrived
     keep_first: str | None = None    # URL regex: the payload a tab keeps for its life (capture.py)
+    price_poll: str | None = None    # URL regex: the page's price poll (capture.py `clicked`)
     betslip: str | None = None       # URL regex: the page pricing its betslip (never meant to hold anything)
     betslip_not: str | None = None   # URL regex: the same call when it is NOT the betslip
     # CSS: shown on the site's page only to a logged-out visitor, for a site
@@ -82,6 +87,7 @@ class Site:
 SITES = {
     "paddypower": Site(needs_login=False, block_means_cooloff=True,
                        market_list=_PP_MARKET_LIST, keep_first=_PP_EVENT_PAGE,
+                       price_poll=_PP_PRICE_POLL,
                        betslip=_PP_BETSLIP,
                        betslip_not=_PP_BETSLIP_NOT),
     # Its menu's "Login" item (the pop-up's opener, login.py) is drawn only for a

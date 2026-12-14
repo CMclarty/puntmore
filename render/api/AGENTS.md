@@ -917,6 +917,10 @@ Pinnacle's fair reference, joined on the same fixture id.
   than `PADDY_MAX_AGE_S` (15 min; the Scraper refuses its own older) or a fair
   older than `FAIR_MAX_AGE_S` (2 h; the fair reader takes many minutes to get
   round a 72-hour window), so a price that stops being sent leaves the board.
+  A Paddy keeper, fouls, SOT or WOP row may carry `fresh_at`, when the Scraper
+  read the price (14 Dec 2026); `received` is then that time, never later than
+  the post, so a price resent each minute is aged from its read, and an
+  unreadable one refuses the row. A row without it is aged from its post.
   The stores' 36 h TTLs only bound memory; each holds 20,000 entries (72 hours
   of games at 16 lines, with room), evictions counted. **The most rows do not
   have this yet**: a most price not resent stays priceable for 36 h.

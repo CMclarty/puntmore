@@ -332,3 +332,54 @@ def test_a_bad_sot_row_is_named_and_never_costs_the_good_rows(client):
         ["sot", " n"], ["sot", " n"], ["sot", " price"], ["sot", " side"]]
     assert reasons[4:] == ["kickoff unreadable", "sot: team Tottenham is not the away side"]
     assert len(sot.PADDY_STORE) == 1 and len(saves.PADDY_STORE) == 1
+
+
+# --- Paddy's price aged from when it was read (14 Dec 2026) -------------------------
+# The Paddy sweep re-reads a team's SOT prices only when it clicks Shots (about
+# every 8 to 14 minutes) and resends the last read each minute in between. Each
+# row says when its price was read (`fresh_at`); Render ages it from that, not
+# from the post, so a price is never shown as newer than it is.
+
+def _iso(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_a_paddy_sot_price_is_aged_from_when_it_was_read(client):
+    now = datetime.now(timezone.utc)
+    read = now - timedelta(seconds=600)
+    r = client.post("/paddy/most-prices", headers=H,
+                    json={"prices": [_team_sot(fresh_at=_iso(read))]})
+    assert r.json() == {"stored": 1, "rejected": []}
+    (held,) = sot.PADDY_STORE.values()
+    assert abs((held.received - read).total_seconds()) < 1 and held.made is not None
+    status = sot.status(now)
+    assert 599 <= status["paddy_age_s"]["oldest"] <= 601
+    # resent unchanged a minute later: still as old as the read, not a minute
+    client.post("/paddy/most-prices", headers=H, json={"prices": [_team_sot(fresh_at=_iso(read))]})
+    (held,) = sot.PADDY_STORE.values()
+    assert abs((held.received - read).total_seconds()) < 1
+
+
+def test_a_paddy_price_read_past_the_max_age_is_never_priced(client):
+    now = datetime.now(timezone.utc)
+    read = now - timedelta(seconds=saves.PADDY_MAX_AGE_S + 30)
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(n=10, price=1.5, fresh_at=_iso(read))]})
+    sot.store([_fair()], now)
+    assert sot.sot_value([_event()], 0.0, now=now) == []
+    assert sot.sot_value([_event()], 0.0, now=now,
+                         prices=[_paddy(n=10, price=1.5, received=now)]) != []
+
+
+def test_a_paddy_row_with_no_fresh_at_is_aged_from_its_post_and_a_bad_one_refused(client):
+    r = client.post("/paddy/most-prices", headers=H, json={"prices": [
+        _team_sot(), _team_sot(n=6, fresh_at="yesterday"), _keeper(fresh_at="later"),
+        _team_sot(n=7, fresh_at=_iso(datetime.now(timezone.utc) + timedelta(hours=1)))]})
+    out = r.json()
+    assert out["stored"] == 2
+    assert [x["reason"] for x in out["rejected"]] == ["sot: fresh_at unreadable",
+                                                      "saves: fresh_at unreadable"]
+    now = datetime.now(timezone.utc)
+    by_n = {p.n: p for p in sot.PADDY_STORE.values()}
+    assert by_n[5].made is None and (now - by_n[5].received).total_seconds() < 5
+    assert by_n[7].received <= now                  # a time ahead of the post is the post's

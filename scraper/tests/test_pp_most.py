@@ -111,7 +111,8 @@ def test_both_keepers_saves_are_read_at_every_n():
     assert set(got) == {(side, n) for n in SAVES for side in ("home", "away")}
     assert got[("home", 3)] == {
         "home": "Betis", "away": "Rayo Vallecano", "kickoff": "2026-11-28T13:00:00.000Z",
-        "market": "keeper_saves", "side": "home", "team": "Betis", "n": 3, "price": 1.5714}
+        "market": "keeper_saves", "side": "home", "team": "Betis", "n": 3, "price": 1.5714,
+        "fresh_at": _iso(S0 + 2)}
     for n, (home, away) in SAVES.items():
         assert got[("home", n)]["price"] == home and got[("home", n)]["team"] == "Betis"
         assert got[("away", n)]["price"] == away
@@ -325,7 +326,8 @@ def test_both_teams_fouls_are_read_at_every_n_the_page_carries():
     assert set(got) == {(side, n) for n in FOULS for side in ("home", "away")}
     assert got[("home", 10)] == {
         "home": "Liverpool", "away": "Sunderland", "kickoff": "2026-12-02T19:30:00.000Z",
-        "market": "team_fouls", "side": "home", "team": "Liverpool", "n": 10, "price": 1.125}
+        "market": "team_fouls", "side": "home", "team": "Liverpool", "n": 10, "price": 1.125,
+        "fresh_at": _iso(F0 + 30)}
     for n, (home, away) in FOULS.items():
         assert (got[("home", n)]["price"], got[("away", n)]["price"]) == (home, away)
         assert got[("home", n)]["team"] == "Liverpool" and got[("away", n)]["team"] == "Sunderland"
@@ -522,7 +524,8 @@ def test_a_shots_click_on_a_clicked_page_gives_each_teams_sot_rows():
     fouls = {(r["side"], r["n"]): r for r in rows if r["market"] == "team_fouls"}
     # the fouls' shape, `market` apart; the price the Shots payload carried
     for side in ("home", "away"):
-        assert got[(side, 5)] == {**fouls[(side, 10)], "market": "team_sot", "n": 5}
+        assert got[(side, 5)] == {**fouls[(side, 10)], "market": "team_sot", "n": 5,
+                                  "fresh_at": _iso(M0 + 600)}
     assert got[("home", 5)]["team"] == "Man City" and got[("away", 6)]["team"] == "Chelsea"
 
 
@@ -598,7 +601,8 @@ def test_the_three_wops_for_both_teams_come_off_the_arrival_event_page():
     assert set(got) == {(side, w) for w in WOPS for side in ("home", "away")}
     assert got[("home", "1g5c")] == {
         "home": "Liverpool", "away": "Leeds", "kickoff": "2026-12-12T15:00:00.000Z",
-        "market": "wop", "side": "home", "team": "Liverpool", "wop": "1g5c", "price": 1.5714}
+        "market": "wop", "side": "home", "team": "Liverpool", "wop": "1g5c", "price": 1.5714,
+        "fresh_at": _iso(W0)}
     for w, (home, away) in WOPS.items():
         assert (got[("home", w)]["price"], got[("away", w)]["price"]) == (home, away)
         assert got[("home", w)]["team"] == "Liverpool" and got[("away", w)]["team"] == "Leeds"
@@ -728,3 +732,179 @@ def test_the_wop_fixtures_hold_payloads_only():
 def test_the_other_captures_give_no_wop_rows():
     for payloads, now in ((_saves_payloads(), S0 + 60), (_fouls_payloads(), F0 + 60), (_payloads(), T0 + 60)):
         assert _wops(pp_most(None, _Cap(payloads), now=now)) == {}
+
+
+# Team shots on target across click rounds (14 Dec 2026). The fault: on Render
+# the SOT rows showed for about 15 minutes after a page was opened, then went.
+# From the sweep's samples of 14 Dec 2026 (Hull v Tottenham, pp-epl-most,
+# `market_tabs` ["Shots"]), response bodies only:
+#   12-*  the event-page the first click on Shots brought (07:01:51): it alone
+#         names TEAM_TO_HAVE_<N>_OR_MORE_SHOTS_ON_TARGET, N = 3..15;
+#   13-*  the price poll 1 s after it (N = 3..13; 14 and 15 are never polled);
+#   14-*  the price poll 2 s after a LATER click on Shots (07:30:15), a round the
+#         job's status called "Shots clicked, nothing new": Paddy's page did not
+#         fetch the Shots event-page again, but it did poll the Shots prices,
+#         and they had moved (Hull 5+ 3.0 -> 2.875, Tottenham 8+ 3.75 -> 4.0);
+#   15-*, 16-*  the arrival event-page's team fouls and a Popular poll of them.
+# The page polls only the tab on screen, about every 5 s (on Popular two
+# calls, ~0.2 MB and ~0.8 MB). The payloads are padded to their real sizes, so
+# the capture's real caps (RING_BYTES, PIN_BYTES) act on them as they did live:
+# within two minutes of the first round the Shots event-page had left the ring
+# and the pins, nothing named the SOT markets any more, and every later Shots
+# poll was read as prices of unknown markets.
+
+H0 = 1_797_231_709.0                     # the first click on Shots, 14 Dec 2026 07:01:49 (UK)
+HULL_SHOTS_EP = (FIX / "12-event-page-shots-sot.json").read_text()
+HULL_SHOTS_POLL = (FIX / "13-prices-shots-sot.json").read_text()
+HULL_SHOTS_POLL_LATER = (FIX / "14-prices-shots-sot-later.json").read_text()
+HULL_ARRIVAL = (FIX / "15-event-page-arrival-fouls.json").read_text()
+HULL_POPULAR_POLL = (FIX / "16-prices-popular-fouls.json").read_text()
+POLL_EVERY_S = 5
+
+
+def _sized(text, size):
+    """A payload padded with JSON whitespace to its real size: it parses the same."""
+    return text + " " * max(0, size - len(text))
+
+
+class _Clock:
+    def __init__(self, t):
+        self.t = t
+
+    def time(self):
+        return self.t
+
+
+def _hull_page(tmp_path, monkeypatch):
+    from scraper import capture as cap_mod
+    from scraper.sites import SITES
+
+    class _Page:
+        def on(self, *_):
+            pass
+
+    clock = _Clock(H0 - 10)
+    monkeypatch.setattr(cap_mod, "time", clock)
+    site = SITES["paddypower"]
+    cap = cap_mod.Capture(_Page(), tmp_path, cap_mod.DiskBudget(10), keep_first=site.keep_first,
+                          price_poll=site.price_poll)
+    cap._keep("http", EP, _sized(HULL_ARRIVAL, 392_000))           # the page's arrival
+    return cap, clock
+
+
+def _on_popular(cap, clock, seconds):
+    """The page on Popular: its two price polls every POLL_EVERY_S."""
+    end = clock.t + seconds
+    while clock.t < end:
+        clock.t += POLL_EVERY_S
+        cap._keep("http", PRICES, _sized("[]", 210_000))
+        cap._keep("http", PRICES, _sized(HULL_POPULAR_POLL, 770_000))
+
+
+def _click_round(cap, clock, shots_payloads, first=False):
+    """One click round as the live page answered it: Shots clicked, what it
+    brought 2 s later, Shots on screen ~15 s (a poll each POLL_EVERY_S), then
+    Popular clicked (on a page's first round its event-page comes again, as
+    at 07:02:04) and left there."""
+    cap.mark("tab:Shots")
+    clock.t += 2
+    for url, text in shots_payloads:
+        cap._keep("http", url, text)
+    for _ in range(2):
+        clock.t += POLL_EVERY_S
+        cap._keep("http", PRICES, shots_payloads[-1][1])
+    clock.t += 3
+    cap.mark("tab:Popular")
+    if first:
+        cap._keep("http", EP + "&tab=popular", _sized(HULL_ARRIVAL, 389_714))
+
+
+def _sot_at(rows):
+    return {(r["team"], r["n"]): r["price"] for r in rows if r["market"] == "team_sot"}
+
+
+def test_sot_rows_outlive_the_ring_and_the_pins_after_the_first_round(tmp_path, monkeypatch):
+    """14 Dec 2026, the fault: 64 rows handed at 07:02:14 (26 of them team
+    SOT), 38 at 07:03:45, none of them SOT, while the prices were a minute
+    old. The Shots event-page is the only payload naming the SOT markets;
+    the tab keeps it, so its markets stay named for the page's life."""
+    cap, clock = _hull_page(tmp_path, monkeypatch)
+    _click_round(cap, clock, [(EP + "&tab=shots", _sized(HULL_SHOTS_EP, 343_000)),
+                              (PRICES, _sized(HULL_SHOTS_POLL, 566_000))], first=True)
+    _on_popular(cap, clock, 120)
+    assert not any("TEAM_TO_HAVE_" in r[3] for r in cap.recent)
+    assert not any("TEAM_TO_HAVE_" in r[3] for r in cap.pinned)     # the live caps had let it go
+    rows = pp_most(None, cap, now=clock.t)
+    got = _sot_at(rows)
+    assert set(got) == {(t, n) for t in ("Hull", "Tottenham") for n in range(3, 16)}
+    assert got[("Hull", 5)] == 3.0 and got[("Tottenham", 8)] == 3.75
+    assert {r["n"] for r in rows if r["market"] == "team_fouls"} == set(range(9, 17))
+
+
+def test_a_later_shots_click_brings_fresh_sot_prices_without_an_event_page(tmp_path, monkeypatch):
+    """A later round's "Shots clicked, nothing new": no event-page, but the
+    page polls the Shots prices while Shots is on screen. Those are read,
+    named from the first round's event-page, with their own time."""
+    cap, clock = _hull_page(tmp_path, monkeypatch)
+    _click_round(cap, clock, [(EP + "&tab=shots", _sized(HULL_SHOTS_EP, 343_000)),
+                              (PRICES, _sized(HULL_SHOTS_POLL, 566_000))], first=True)
+    shots_ep_at = clock.t - 13
+    _on_popular(cap, clock, 700)
+    _click_round(cap, clock, [(PRICES, _sized(HULL_SHOTS_POLL_LATER, 571_000))])
+    later_poll = clock.t - 3
+    _on_popular(cap, clock, 120)
+    rows = pp_most(None, cap, now=clock.t)
+    got = _sot_at(rows)
+    assert got[("Hull", 5)] == 2.875 and got[("Tottenham", 8)] == 4.0      # Paddy moved them
+    assert got[("Hull", 3)] == 1.3
+    sot = [r for r in rows if r["market"] == "team_sot" and r["n"] <= 13]
+    assert len(sot) == 22
+    assert {r["fresh_at"] for r in sot} == {_iso(later_poll)}
+    # 14+ and 15+ are on the event-page only, never polled: they go once that
+    # price is PRICE_FRESH_S old, never re-sent as new
+    late = pp_most(None, cap, now=shots_ep_at + PRICE_FRESH_S + 1)
+    assert {r["n"] for r in late if r["market"] == "team_sot"} == set(range(3, 14))
+
+
+def test_a_sot_price_no_click_refreshes_goes_at_its_own_age(tmp_path, monkeypatch):
+    """A round whose Shots click brings no poll leaves the last price as it
+    was: sent with the time it was read, and not at all once PRICE_FRESH_S
+    old. A remembered price is never sent as a new one."""
+    cap, clock = _hull_page(tmp_path, monkeypatch)
+    _click_round(cap, clock, [(EP + "&tab=shots", _sized(HULL_SHOTS_EP, 343_000)),
+                              (PRICES, _sized(HULL_SHOTS_POLL, 566_000))], first=True)
+    last_poll = clock.t - 3
+    _on_popular(cap, clock, 600)
+    cap.mark("tab:Shots")                       # clicked, and nothing came
+    clock.t += 15
+    cap.mark("tab:Popular")
+    _on_popular(cap, clock, 120)
+    rows = [r for r in pp_most(None, cap, now=clock.t) if r["market"] == "team_sot"]
+    assert rows and {r["fresh_at"] for r in rows if r["n"] <= 13} == {_iso(last_poll)}
+    assert [r for r in pp_most(None, cap, now=last_poll + PRICE_FRESH_S + 1)
+            if r["market"] == "team_sot"] == []
+    fouls = [r for r in pp_most(None, cap, now=last_poll + PRICE_FRESH_S + 1)
+             if r["market"] == "team_fouls"]
+    assert len(fouls) == 16                     # Popular's own prices are polled all along
+
+
+def test_every_per_team_and_wop_row_says_when_its_price_was_read():
+    """`fresh_at` (ISO 8601, UTC): the time of the newest payload carrying
+    the price, which Render ages it from."""
+    rows = pp_most(None, _Cap(_saves_payloads()), now=S0 + 60)
+    assert rows and all(r["fresh_at"] == _iso(S0 + 2) for r in _saves(rows).values())
+    rows = pp_most(None, _Cap(_wop_payloads()), now=W0 + 60)
+    assert {r["fresh_at"] for r in _wops(rows).values()} == {_iso(W0 + 30)}
+
+
+def test_the_hull_fixtures_hold_payloads_only():
+    """Cut from the response bodies: no request url, header or cookie."""
+    for n in range(12, 17):
+        (path,) = FIX.glob(f"{n}-*.json")
+        text = path.read_text()
+        assert "http" not in text and "cookie" not in text.lower()
+
+
+def _iso(ts):
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

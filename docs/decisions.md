@@ -835,6 +835,36 @@ The older product decisions, settled while the coupon tracker was built.
   fair is aged from the data; a total not moved off the line before's taken only once it has
   held 3 s; a ladder ending at a fair over 50 or two lines in a row unpriced; rows held and
   sent each minute until their fair is 6600 s old.
+- **Team SOT prices are re-read every click round, and a Paddy price is aged from its read**
+  (14 Dec 2026). A fault, not a new decision of Callum's: on Render the team SOT rows showed
+  for about 15 minutes after a match page was opened and then went (Hull v Tottenham, 14 Dec
+  2026: every SOT price 1161 s old, the fouls 42 s). The Scraper's samples showed why. Paddy's
+  page fetches the Shots market list (the event-page naming the SOT markets) on the first click
+  on Shots only; on every click on Shots, the later ones included, it polls the Shots prices
+  within 2 s (getMarketPrices, about every 5 s while Shots is on screen; the prices had moved
+  by the 07:30 round), and back on Popular it polls Popular's markets alone. At about 1 MB
+  every 5 s the capture's ring and pins let the Shots market list go within two minutes (64
+  rows handed at 07:02:14, 38 and no SOT at 07:03:45), so every later Shots poll was read as
+  prices of unknown markets, and Render, which aged a price from its post, kept the last ones
+  15 minutes more. "Shots clicked, nothing new" meant no new market list, not no new prices.
+  Now a match page keeps, for each market tab clicked, its newest market list and its two
+  newest price polls for the page's life (`scraper/capture.py`, `clicked`), so each round's
+  Shots poll re-reads the SOT; every Paddy saves, fouls, SOT and WOP row carries `fresh_at`,
+  when the payload its price came in arrived, and Render ages Paddy's price from it, never
+  from a later post, so a price resent each minute is never shown newer than its read; and a
+  click round is read in the same tick. The clicks, their pace, the behaviour settings and
+  `targets.toml` are unchanged. With `click.every_s` at its default (600 s times 0.8 to 1.4,
+  8 to 14 minutes between rounds; up to 841 s seen on 14 Dec 2026) a SOT price is 0 to about
+  14 minutes old on Render, inside the 15; a round later than that lets it go until the next
+  one, at its true age. 14+ and 15+, on the market list but never polled, go 15 minutes after
+  a page's first round. The fixture from a real Shots payload owed since 10 Dec 2026 is cut
+  (`scraper/tests/fixtures/pp_most/12-*` to `16-*`). The builder's calls, not Callum's:
+  keeping each tab's payloads rather than changing the round (ending a round on Shots, or
+  alternating, would leave the saves, fouls and WOPs unpolled for up to 14 minutes, and the
+  page already polls Shots during the 15 to 20 s the round stays there); two polls and eight
+  tabs kept per page; `fresh_at` on every Paddy per-team and WOP row, not on SOT alone (the
+  others are polled every 5 s, so it changes little for them); an unreadable `fresh_at`
+  refusing its row; the round read in the same tick.
 
 ### Design
 
