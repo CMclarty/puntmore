@@ -19,8 +19,9 @@ seen on 2 Dec 2026), one row per team and N, posted in the same batches to
 
 THE FAIR. Bookie Bashing's for that team and N, posted to
 /api/paddy/fouls-fair, one row per team's "N or more" with `line` = N - 0.5
-exactly as the saves fairs (routers/saves_ingest.py). On 2 Dec 2026 no reader
-posts there yet: the Betbuilder Coupon's fouls presets come next.
+exactly as the saves fairs (routers/saves_ingest.py), or with `market` "fouls"
+to /api/paddy/team-fair: since 14 Dec 2026 the Scraper's `bb_team_stats`
+reads them off Bookie Bashing's bet builder and posts there.
 
 A row's market key is `team_fouls_<side>` (the feed's `market` is "fouls",
 its `basis` "fouls") and its pick "Liverpool 10+ fouls", the team as the

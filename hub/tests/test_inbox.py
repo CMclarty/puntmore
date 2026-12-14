@@ -223,6 +223,19 @@ def test_sot_fair_rows_go_to_the_sot_route(pcfg, store):
     assert render.sent[0][2] == {"prices": [SOT_FAIR_ROW]}
 
 
+TEAM_FAIR_ROWS = [{**FOULS_FAIR_ROW, "market": "fouls"}, {**SOT_FAIR_ROW, "market": "sot"}]
+
+
+def test_team_fair_rows_go_to_the_team_fair_route_unchanged(pcfg, store):
+    """The bb-team-stats job's fouls and shots-on-target fairs in one drop, each
+    row with its `market`: posted as they are, Render routes each row."""
+    _price_drop(pcfg, time.time(), route="/api/paddy/team-fair", rows=TEAM_FAIR_ROWS)
+    render = _Render(200)
+    inbox.ingest(store, pcfg, notify=False, opener=render)
+    assert render.sent[0][0].endswith("/api/paddy/team-fair")
+    assert render.sent[0][2] == {"prices": TEAM_FAIR_ROWS}
+
+
 def test_bb_2up_rows_go_to_the_2up_route(pcfg, store):
     row = {"bookmaker": "bet365", "event": "Real Madrid v PSV", "home": "Real Madrid", "away": "PSV",
            "selection": "PSV", "side": "away", "book_odds": 13.0, "lay": 15.0, "rating": 108.86,

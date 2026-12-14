@@ -521,9 +521,10 @@ names and no other; older names appear only in `docs/retired.md`.
   page's workers' and cross-site iframes' requests; that every job still reads is to be
   checked live, as are the driver's memory and Chrome's over a full run.
 - **Corners and cards are no longer clicked** (2 Dec 2026). Callum: "We don't need corners and
-  cards anymore". The Paddy sweep no longer clicks Corners or Cards: the live job's
-  `market_tabs` is empty (`[]`), so its match pages stay on Paddy's first tab, Popular, where the
-  saves and team fouls are. The code that reads Paddy's "most corners / most cards" three-ways
+  cards anymore". The Paddy sweep no longer clicks Corners or Cards. The live job's
+  `market_tabs` was empty (`[]`) from then, so its match pages stayed on Paddy's first tab,
+  Popular, where the saves and team fouls are; since 10 Dec 2026 it is `["Shots"]` (team shots
+  on target, below), so its clicked pages click Shots and its watch pages stay on Popular. The code that reads Paddy's "most corners / most cards" three-ways
   (`pp_most`'s most rows, Render's `cards/most.py` and its fair-only rows) and the clicked-page
   machinery for them are still in the tree; their removal is owed, in a pull request of its own.
 - **Never guess a tip.** Parsers are written from real pages only; a parser
@@ -777,16 +778,15 @@ The older product decisions, settled while the coupon tracker was built.
   the capture), and only a clicked page whose job's `market_tabs` has "Shots" sends them; a watch
   page never does. One row per team and N, `team_sot`, by the fouls' rules, posted with the saves
   and fouls to `/api/paddy/most-prices`. The fair is Bookie Bashing's for that team and N, to
-  `POST /api/paddy/sot-fair` (`ingest`), the fouls fairs' body and rules; no reader posts there
-  yet. Render prices them as a third `PerTeamMarket` (`cards/sot.py`) on stores of their own; the
+  `POST /api/paddy/sot-fair` (`ingest`), the fouls fairs' body and rules (the reader came on
+  14 Dec 2026, below). Render prices them as a third `PerTeamMarket` (`cards/sot.py`) on stores of their own; the
   feed's `market` is `sot`, the pick "Tottenham 5+ shots on target", the diagnostics a `sot`
   block; the Paddy page shows them where and as it shows the fouls rows. A team's plain shots
   (TEAM_TO_HAVE_<N>_OR_MORE_SHOTS), the match's shots and the each-half markets are not read.
   The builder's calls, not Callum's: the fouls' limits and alert rule for SOT (as the fouls took
   the saves'); `n` 1 to 30; the names (`team_sot`, `team_sot_<side>`, `sot`, `/api/paddy/sot-fair`);
-  the pill's label "Shots on target" and a goal frame with a ball for its glyph. Not yet done:
-  the live job clicks only "Popular" (`targets.toml`, unchanged here), so no SOT row is sent until
-  "Shots" is added to its `market_tabs`; and the parser's test runs the rule on a real fouls
+  the pill's label "Shots on target" and a goal frame with a ball for its glyph. The live job's
+  `market_tabs` has been `["Shots"]` since 10 Dec 2026. Not yet done: the parser's test runs the rule on a real fouls
   market relabelled, since the 2 Dec 2026 Shots payload it was to be cut from had been rotated out
   of the samples: a fixture from a real Shots payload is owed.
 - **WOPs, the saves' path** (12 Dec 2026, Callum). A WOP ("What Odds Paddy") is a prebuilt bet
@@ -811,6 +811,30 @@ The older product decisions, settled while the coupon tracker was built.
   of it, matched whole (any case), with the event's own team names, as Paddy wrote every team on
   the nine games of 11 Dec 2026; a market taken as a WOP market only by both its name and its
   type; the same WOP in two markets one row when the prices agree and none when they differ.
+- **Team fouls and team SOT fairs come from the bet builder** (14 Dec 2026). Callum's
+  instruction is "Go live with team sot and team Fouls" (10 Dec 2026, above); how they go live
+  is the builder's choice made to carry it out, not Callum's own design. Bookie Bashing's fair
+  for a team's "N or more fouls" and "N or more shots on target" is read off its bet builder
+  (`/tools/betbuilder/`), one team and line at a time, not off the Betbuilder Coupon: the
+  coupon does not generalise these presets. Nothing is created in Callum's Bookie Bashing
+  account: no preset, coupon, saved bet or tracker entry; the reader presses only "Update
+  Data" and types only in the line box. The parser is `bb_team_stats` (BB Player/Team Stats,
+  then BB xFouls or BB xSOT, English Premier League, Player the team, Over, Period Match); the
+  Scraper job `bb-team-stats` that runs it is added and enabled after the deploy. It posts
+  both markets to one route, `POST /api/paddy/team-fair` (`ingest`), each row carrying
+  `market` (`fouls` | `sot`) and stored by that market's rules; `/api/paddy/fouls-fair` and
+  `/api/paddy/sot-fair` stay. A price is kept only when the bet text names the game, the team,
+  "Over <line>" and the stat, and Total Odds has settled; a game whose Player list does not
+  name the team gives no row (no match total, no summed players). The builder's calls, not
+  Callum's: the bet builder as the source; one route with `market` rather than two jobs;
+  English Premier League games inside the job's window only; fouls N = 9..16 and SOT N = 3..15
+  (Paddy's listed lines); one team and stat a call, nearest kick-off first, each read again
+  after an hour, so about 45 ladders an hour and, past that, the furthest games lapse; "Update
+  Data" pressed only when there is a read due and the page's data is an hour old, watched a
+  minute for landing, a failed pull held 10 minutes; `fresh_at` the time of that pull, so a
+  fair is aged from the data; a total not moved off the line before's taken only once it has
+  held 3 s; a ladder ending at a fair over 50 or two lines in a row unpriced; rows held and
+  sent each minute until their fair is 6600 s old.
 
 ### Design
 

@@ -14,16 +14,21 @@ addition to the saves bets, same process but for team fouls"), the saves
 fairs' route for the other market: one row is one team's "N or more fouls"
 (`side` home | away, the team committing them; `line` N - 0.5, the saves'
 convention), with the same `fresh_at` ageing and the same refusals, into
-cards/fouls.py's own store. A row with no side is refused ("no side"). On
-2 Dec 2026 nothing posts here yet: Bookie Bashing's Betbuilder Coupon gains
-the fouls presets next.
+cards/fouls.py's own store. A row with no side is refused ("no side").
 
 POST /api/paddy/sot-fair — fair team shots-on-target prices (10 Dec 2026;
 Callum, 2 Dec 2026: "Add team shots and team shots on targets to the paddy
 tracker as before"), the fouls fairs' route and rules for the third market:
 one row is one team's "N or more shots on target" (`side` home | away, the
-team having them; `line` N - 0.5), into cards/sot.py's own store. On 10 Dec
-2026 nothing posts here yet.
+team having them; `line` N - 0.5), into cards/sot.py's own store.
+
+POST /api/paddy/team-fair: both of those in one post (14 Dec 2026): the
+Scraper's `bb_team_stats` job reads team fouls and team shots on target off
+Bookie Bashing's bet builder, and a job has one `post`. Each row is the fouls
+or SOT fair row plus `market` ("fouls" | "sot"), checked and stored by that
+market's own route's rules into its own store; a row that fails, an unknown
+or missing `market` included, is named in `rejected` (its reason starting
+with the market) and the rest are stored. /fouls-fair and /sot-fair stay.
 
 POST /api/paddy/most-prices — Paddy Power's own prices off the Paddy page,
 from the Paddy sweep's parser: "most corners / most cards" three-ways and, in
@@ -175,6 +180,79 @@ def post_sot_fair(batch: SotBatchIn):
     kept, rejected = _fair_rows(batch.prices, "no side: a team's line is needed")
     sot.store(kept)
     return {"stored": len(kept), "rejected": rejected}
+
+
+class TeamFairIn(FairSavesIn):
+    """One team's fair "N or more" fouls or shots on target, for
+    /paddy/team-fair: a fouls or SOT fair row and its `market`."""
+    market: Literal["fouls", "sot"]
+
+
+# /paddy/team-fair's markets: each to its own store, by the route's own rules.
+_TEAM_FAIR_STORES = {"fouls": fouls.store, "sot": sot.store}
+
+
+class TeamFairBatchIn(BaseModel):
+    """Rows validated one by one: a row that fails (or names no known
+    `market`, or is not an object) is taken out and reported, never costing
+    the post its other rows; the list itself over MAX_BATCH_ROWS is a 422."""
+    prices: list[TeamFairIn] = Field(max_length=MAX_BATCH_ROWS)
+    _rejected: list[dict] = PrivateAttr(default_factory=list)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _rows_one_by_one(cls, data, handler):
+        rejected = []
+        rows = data.get("prices") if isinstance(data, dict) else None
+        if isinstance(rows, list) and len(rows) <= MAX_BATCH_ROWS:
+            kept = []
+            for raw in rows:
+                if not isinstance(raw, dict):
+                    rejected.append({"match": "?", "reason": "not a row"})
+                    continue
+                market = raw.get("market")
+                if not isinstance(market, str) or market not in _TEAM_FAIR_STORES:
+                    rejected.append({"match": _row_match(raw), "reason": f"unknown market {str(market)[:40]}"})
+                    continue
+                try:
+                    TeamFairIn.model_validate(raw)
+                except ValidationError as exc:
+                    err = exc.errors()[0]
+                    where = ".".join(str(x) for x in err["loc"]) or "row"
+                    rejected.append({"match": _row_match(raw), "reason": f"{market}: {where}: {err['msg']}"})
+                    continue
+                kept.append(raw)
+            data = {**data, "prices": kept}
+        batch = handler(data)
+        batch._rejected = rejected
+        return batch
+
+
+@router.post("/team-fair", response_model=IngestOut, dependencies=[Depends(require_ingest_key)])
+def post_team_fair(batch: TeamFairBatchIn):
+    """Bookie Bashing's fairs for one team's "N or more" fouls and shots on
+    target in one post (14 Dec 2026): the Scraper's `bb_team_stats` job reads
+    both off the bet builder and a job has one `post`. Each row is a
+    /fouls-fair or /sot-fair row with `"market": "fouls" | "sot"`, and goes
+    to that market's store by that route's rules (`_fair_rows`).
+
+    Payload: {"prices": [{"market", "home", "away", "kickoff" (ISO 8601, UTC
+    if no offset), "team", "side": "home" | "away", "line": N - 0.5, "over":
+    the fair decimal, "under" (optional), "fresh_at" (optional, ISO 8601:
+    when the fair was made; the fair is aged from it)}]}. Refused row by row,
+    the rest stored: a row that is not an object, with no known market, past
+    the schema's bounds, with no side, a team that is not its side, an
+    unreadable kickoff or fresh_at, or no fair pair. Only a list over
+    MAX_BATCH_ROWS is a 422."""
+    rejected = list(batch._rejected)
+    stored = 0
+    for market, store_market in _TEAM_FAIR_STORES.items():
+        kept, refused = _fair_rows([p for p in batch.prices if p.market == market],
+                                   "no side: a team's line is needed")
+        store_market(kept)
+        stored += len(kept)
+        rejected.extend({**r, "reason": f"{market}: {r['reason']}"} for r in refused)
+    return {"stored": stored, "rejected": rejected}
 
 
 class PaddyMostIn(BaseModel):

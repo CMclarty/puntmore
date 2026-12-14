@@ -114,6 +114,22 @@ def test_bb_saves_rows_take_the_same_path_unchanged(tmp_path):
     assert env["body"]["route"] == "/api/paddy/saves-fair" and env["body"]["rows"] == rows
 
 
+def test_bb_team_stats_rows_take_the_same_path_to_the_team_fair_route(tmp_path):
+    """The bb-team-stats job's rows, fouls and shots on target in one list, each
+    with its `market`, unchanged: Render routes each row by it."""
+    t = config._target({"name": "bb-team-stats", "site": "bookiebashing",
+                        "url": "https://www.bookiebashing.net/tools/betbuilder/", "mode": "keep",
+                        "parser": "bb_team_stats", "post": "/api/paddy/team-fair"})
+    rows = [{"market": "fouls", "home": "Hull", "away": "Tottenham", "kickoff": "2026-12-14T20:00:00Z",
+             "team": "Tottenham", "side": "away", "line": 9.5, "over": 1.43, "fresh_at": "2026-12-14T13:50:00Z"},
+            {"market": "sot", "home": "Hull", "away": "Tottenham", "kickoff": "2026-12-14T20:00:00Z",
+             "team": "Hull", "side": "home", "line": 3.5, "over": 1.95, "fresh_at": "2026-12-14T13:50:00Z"}]
+    assert deliver_prices(tmp_path, t, rows, time.time())
+    env = _only(tmp_path / "hub" / "prices")
+    SCHEMA.validate(env)
+    assert env["body"]["route"] == "/api/paddy/team-fair" and env["body"]["rows"] == rows
+
+
 def test_bb_2up_rows_take_the_same_path_to_their_own_route(tmp_path):
     t = config._target({"name": "bb-2up", "site": "bookiebashing",
                         "url": "https://www.bookiebashing.net/trackers/early-payout-tracker/#/",
@@ -181,6 +197,7 @@ def test_a_post_with_no_hub_route_is_refused_when_targets_load():
     assert _price_target("/api/paddy/saves-fair").post == "/api/paddy/saves-fair"
     assert _price_target("/api/paddy/fouls-fair").post == "/api/paddy/fouls-fair"
     assert _price_target("/api/paddy/sot-fair").post == "/api/paddy/sot-fair"
+    assert _price_target("/api/paddy/team-fair").post == "/api/paddy/team-fair"
     assert _price_target("hub:tips").post == "hub:tips"
 
 

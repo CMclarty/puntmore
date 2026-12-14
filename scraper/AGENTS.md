@@ -72,8 +72,9 @@ prices are `scraper_prices` files that the Hub posts to Render.
   report; nearest kick-off first when a budget is short), and `within_h`:
   the hours ahead a job reads games, its own `within_h` or `games.within_h`.
 - `sinks.py` - where rows go, by `post`: `/api/...` targets
-  (`PRICE_ROUTES`; `/api/paddy/fouls-fair` since 2 Dec 2026 and
-  `/api/paddy/sot-fair` since 10 Dec 2026, which no parser posts to yet): `scraper_prices` drop files the Hub posts to that route; `hub:<chan>`:
+  (`PRICE_ROUTES`; `/api/paddy/fouls-fair` since 2 Dec 2026,
+  `/api/paddy/sot-fair` since 10 Dec 2026, and `/api/paddy/team-fair`
+  since 14 Dec 2026, both in one post, `bb_team_stats`' route): `scraper_prices` drop files the Hub posts to that route; `hub:<chan>`:
   tips (each row with its `tip_id`); events. All are drop files for the
   Hub; the Scraper sends Render nothing.
 - `status.py` - the heartbeat, `data/status.json`, the per-site budget summary,
@@ -130,6 +131,24 @@ prices are `scraper_prices` files that the Hub posts to Render.
   running the parser is refused. `bb_saves` stays as the fallback until it
   has run live; the switch is a `targets` edit that also clears the job's
   `every_min`, after the `bb-coupon-look` job is removed (`README.md`).
+  `bb_team_stats` (14 Dec 2026, the register) reads Bookie Bashing's fairs
+  for team fouls (N = 9..16) and team shots on target (N = 3..15) off the
+  bet builder, for `/api/paddy/team-fair`, each row with its `market`: one
+  team, stat and line at a time (BB xFouls or BB xSOT, English Premier
+  League, Player = the team by name, Over, Period Match), a price kept only
+  when the bet text names that game, team, "Over <line>" and stat and Total
+  Odds has settled; a game whose Player list names no team gives no row and
+  a status note (never "match", never players summed). Its first aim is the
+  load: one team and stat a call, nearest kick-off first, each read again
+  after an hour, "Update Data" pressed only when a read is due and the
+  page's data is an hour old; about 45 ladders an hour, past which the
+  furthest games lapse and the status says how many are left unread. Rows are held in `data/bb_team_stats.json`
+  and sent each minute with `fresh_at` (the pull) until 6600 s old. It
+  presses only "Update Data" and the line box, both through `browser.click`,
+  and types only in the line box; a second page running it is refused.
+  `bring_up` (shared by `bb_saves`, `bb_builder` and it) presses "Update
+  Data" through `browser.click` since 14 Dec 2026. `bb-look` stays disabled
+  while it runs (`README.md`).
   `dom.py`
   is a small DOM over a page's HTML (the standard library's html.parser),
   so such a parser's tests need no browser. A parser may return
@@ -331,7 +350,10 @@ prices are `scraper_prices` files that the Hub posts to Render.
   `bb-coupon-look` job's saved pages of 1 Dec 2026; its docstring lists what
   was seen and what is still to be checked live, how a second competition is
   added among them) and is the reader to use once that check is done, with
-  `bb_saves` the fallback; `pp_most` reads Paddy's most-corners /
+  `bb_saves` the fallback; `bb_team_stats` reads the team fouls and team
+  SOT fairs off the bet builder (written from the `bb-look` job's saved
+  pages of 14 Dec 2026; its docstring lists what was seen and what is still
+  to be checked live); `pp_most` reads Paddy's most-corners /
   most-cards three-ways (written from the 29 Oct 2026 capture) and, off the
   same pages with no further load or click, Paddy's goalkeeper saves
   (`keeper_saves`, one row per keeper per N saves, full match only; written
