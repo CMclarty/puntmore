@@ -411,3 +411,25 @@ def test_in_one_post_the_newer_read_of_a_line_stands():
     sot.store_paddy([a, b], now)
     (held,) = sot.PADDY_STORE.values()
     assert held.price == 1.2
+
+
+def test_after_a_scraper_clock_step_back_a_new_read_takes_a_stale_held_price(client):
+    """The Scraper's clock stepped back: each new read looks older than the
+    held one. Once the held price is past PADDY_MAX_AGE_S by Render's own
+    clock it no longer holds the line, and the new read is stored."""
+    now = datetime.now(timezone.utc)
+    held_at = now - timedelta(seconds=saves.PADDY_MAX_AGE_S + 10)
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.30, fresh_at=_iso(held_at))]})
+    stepped = held_at - timedelta(seconds=60)
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.40, fresh_at=_iso(stepped))]})
+    (held,) = sot.PADDY_STORE.values()
+    assert held.price == 1.40
+    # while the held price is fresh, an older read still never replaces it
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.25, fresh_at=_iso(now - timedelta(seconds=5)))]})
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_team_sot(price=1.50, fresh_at=_iso(now - timedelta(seconds=300)))]})
+    (held,) = sot.PADDY_STORE.values()
+    assert held.price == 1.25

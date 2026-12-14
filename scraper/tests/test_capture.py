@@ -246,38 +246,68 @@ def test_a_market_list_is_replaced_only_by_one_as_full_for_the_same_event(tmp_pa
     assert cap.has_market_list("tab:Shots") and not cap.has_market_list("tab:Corners")
 
 
-def test_clicked_is_capped_in_bytes_oldest_first_never_a_labels_market_list(tmp_path):
-    """Memory: everything `clicked` holds on a tab is at most CLICKED_BYTES
-    (PIN_BYTES). The oldest goes first, but never the market list of a label
-    whose polls are still held: without it the polls name nothing."""
+def _bytes(rows):
+    return sum(len(r[3]) for r in rows)
+
+
+def test_a_market_list_is_never_evicted_and_a_labels_only_poll_outlives_anothers_extra_polls(tmp_path):
+    """The re-review's reproduction: a Shots list and poll of 300 KB each,
+    then four Popular polls of distinct market sets at 1.6 MB each, over 6
+    MiB of polls. Paddy sends the Shots list once: it is never dropped for
+    the cap (lists sit outside it, one a label, each at most PIN_BYTES), and
+    the polls go by usefulness: the older polls of the label holding the
+    most, never a label's only poll while another label holds more."""
     from scraper import capture as cap_mod
-    assert cap_mod.CLICKED_BYTES == cap_mod.PIN_BYTES
+    kb = 1024
+    cap = _clicking(tmp_path)
+    cap.mark("tab:Shots")
+    cap._keep("http", EP + "&tab=shots", _list(1, SHOTS, pad=300 * kb))
+    cap._keep("http", POLL, _poll(SHOTS, pad=300 * kb))
+    cap.mark("tab:Popular")
+    for i in range(4):
+        cap._keep("http", POLL, _poll([f"928.{i}.{n}" for n in range(5)], pad=1600 * kb))
+    held = cap.clicked
+    polls = [r for r in held if r[2] == POLL]
+    assert _bytes(polls) <= cap_mod.CLICKED_BYTES
+    shots = [r for r in held if r[4] == "tab:Shots"]
+    assert [r[2] for r in shots] == [EP + "&tab=shots", POLL]          # the list and its poll
+    popular = [json.loads(r[3])[0]["marketId"] for r in polls if r[4] == "tab:Popular"]
+    assert popular == ["928.1.0", "928.2.0", "928.3.0"]                # Popular's oldest went
+
+
+def test_with_one_poll_a_label_the_largest_goes_and_never_a_list(tmp_path):
+    """Every label down to its one poll and still over the cap: the largest
+    poll goes. A market list never does, whatever the polls do."""
+    from scraper import capture as cap_mod
     mb = 1024 * 1024
     cap = _clicking(tmp_path)
     cap.mark("tab:Shots")
-    cap._keep("http", EP + "&tab=shots", _list(1, SHOTS, pad=mb))
-    cap._keep("http", POLL, _poll(SHOTS, pad=mb))
-    for i in range(8):                                   # big polls of other sets, newer
-        cap.mark(f"tab:T{i}")
-        cap._keep("http", POLL, _poll([f"9{i}.{n}" for n in range(5)], pad=mb))
-        held = cap.clicked
-        assert sum(len(r[3]) for r in held) <= cap_mod.CLICKED_BYTES
-    held = cap.clicked
-    # the Shots poll, the oldest poll, went before any newer one; then its
-    # list, once nothing under its label needed it
-    assert not [r for r in held if r[4] == "tab:Shots"]
-    assert [r[4] for r in held] == [f"tab:T{i}" for i in range(3, 8)]
-    # a label whose poll is kept keeps its list, even when the list is oldest
-    cap = _clicking(tmp_path, "b")
-    cap.mark("tab:Shots")
     cap._keep("http", EP + "&tab=shots", _list(1, SHOTS, pad=2 * mb))
-    cap._keep("http", POLL, _poll(POP_A, pad=mb))
-    cap._keep("http", POLL, _poll(POP_B, pad=mb))
-    cap._keep("http", POLL, _poll(SHOTS, pad=2 * mb))
+    cap._keep("http", POLL, _poll(SHOTS, pad=mb))
+    for i, size in enumerate((3, 4)):
+        cap.mark(f"tab:T{i}")
+        cap._keep("http", POLL, _poll([f"9{i}.1"], pad=size * mb))
     held = cap.clicked
-    assert sum(len(r[3]) for r in held) <= cap_mod.CLICKED_BYTES
-    assert [r[2] for r in held][0] == EP + "&tab=shots"
-    assert json.loads(held[-1][3])[0]["marketId"] == SHOTS[0]
+    assert _bytes([r for r in held if r[2] == POLL]) <= cap_mod.CLICKED_BYTES
+    assert [(r[4], r[2]) for r in held] == [("tab:Shots", EP + "&tab=shots"), ("tab:Shots", POLL),
+                                            ("tab:T0", POLL)]
+
+
+def test_a_market_list_takes_a_list_for_more_events_but_never_one_missing_the_held(tmp_path):
+    """The same-event rule is a superset: a new list whose events include
+    the held list's (and as many markets) replaces it; one missing a held
+    event does not."""
+    cap = _clicking(tmp_path)
+    cap.mark("tab:Shots")
+    cap._keep("http", EP, _list(1, SHOTS))
+    both = json.loads(_list(1, SHOTS + ["927.99"]))
+    both["attachments"]["events"]["2"] = {"name": "C v D"}
+    cap._keep("http", EP, json.dumps(both))
+    (names,) = [r for r in cap.clicked if r[2] == EP]
+    assert set(json.loads(names[3])["attachments"]["events"]) == {"1", "2"}
+    cap._keep("http", EP, _list(2, SHOTS + ["927.99", "927.98"]))      # event 1 missing
+    (names,) = [r for r in cap.clicked if r[2] == EP]
+    assert set(json.loads(names[3])["attachments"]["events"]) == {"1", "2"}
 
 
 def test_clicked_keeps_nothing_past_its_window_or_over_the_pin_cap(tmp_path):

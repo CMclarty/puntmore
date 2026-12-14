@@ -231,13 +231,16 @@ prices are `scraper_prices` files that the Hub posts to Render.
   event-page, the only payload naming the saves and the team fouls; one
   payload, at most `PIN_BYTES`), and, for each market tab clicked (each
   `mark()` label), its market list (a payload matching `keep_first`, replaced
-  only by one for the same event naming at least as many markets) and the
+  only by one whose events include the held one's, naming at least as many
+  markets) and the
   newest poll of each market set matching the site's `price_poll` (Paddy's
   getMarketPrices; up to `CLICKED_POLLS` sets), of those arriving in that
   label's pin window, each with the time it arrived, for the tab's life
   (`clicked`, 14 Dec 2026; at most `CLICKED_LABELS` labels and
-  `CLICKED_BYTES`, 6 MB, a tab, the oldest dropped first but never a label's
-  market list while one of its polls is kept; a click round that leaves a
+  `CLICKED_BYTES`, 6 MB, of polls a tab, the oldest poll of the label holding
+  the most dropped first and a label's only poll only when every label is down
+  to one; a market list is never dropped for that cap, Paddy sending it once,
+  and is bounded on its own, one a label of at most `PIN_BYTES`; a click round that leaves a
   job's market tab with no market list says "clicked, no market list kept"): Paddy fetches a tab's market list on the
   first click on it only and polls only the tab on screen, and at its ~1 MB
   every 5 s the ring and the pins let the Shots market list go within two

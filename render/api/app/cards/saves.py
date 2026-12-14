@@ -33,7 +33,9 @@ before (`bb_saves`, an older Scraper). A Paddy price row says when the
 Scraper read it (`fresh_at`, 14 Dec 2026): the time of the newest payload of
 Paddy's page that carried it. Then `received` is that time, never later than
 the post, and a price read earlier than the one held for the same line never
-replaces it (`newer_reads`), so a price resent each minute is as old as its
+replaces it while that one is fresh (`newer_reads`; one already past
+PADDY_MAX_AGE_S by Render's clock gives way, so a step back of the Scraper's
+clock cannot lock a line), so a price resent each minute is as old as its
 read, not as its post: a team's shots on target are read only when the sweep clicks Shots
 (cards/sot.py), and were shown as new for up to 15 minutes after their read
 went stale. A row without it is aged from its post (an older Scraper). The
@@ -212,13 +214,16 @@ def store_paddy(entries: list[PaddyLine], now: datetime | None = None, *,
         e.received = now if e.made is None else min(now, e.made)
     (market or MARKET).prices.set_many(newer_reads(
         (market or MARKET).prices,
-        (((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e) for e in entries)))
+        (((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e) for e in entries), now))
 
 
-def newer_reads(store: TTLCache, items) -> list[tuple]:
+def newer_reads(store: TTLCache, items, now: datetime) -> list[tuple]:
     """The (key, entry) pairs to store: for each key the entry read last
-    (`received`), never one older than the entry already held (a drop file
-    sent late must not take a fresher price's place; 14 Dec 2026)."""
+    (`received`), never one older than a held entry that is still fresh (a
+    drop file sent late must not take a fresher price's place; 14 Dec 2026).
+    A held entry already past PADDY_MAX_AGE_S by Render's clock holds
+    nothing: after a step back of the Scraper's clock every new read looks
+    older than it, and would otherwise be refused until it expired."""
     best: dict = {}
     for k, e in items:
         if k not in best or e.received >= best[k].received:
@@ -226,7 +231,8 @@ def newer_reads(store: TTLCache, items) -> list[tuple]:
     out = []
     for k, e in best.items():
         held = store.peek(k)
-        if held is not MISS and held.received > e.received:
+        if (held is not MISS and held.received > e.received
+                and _age_s(held, now) <= PADDY_MAX_AGE_S):
             continue
         out.append((k, e))
     return out

@@ -908,3 +908,30 @@ def test_the_hull_fixtures_hold_payloads_only():
 def _iso(ts):
     from datetime import datetime, timezone
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_sot_rows_survive_the_cap_filled_by_large_popular_polls(tmp_path, monkeypatch):
+    """Re-review of 14 Dec 2026: the byte cap on what a tab keeps must never
+    cost the Shots list (Paddy sends it once) nor the Shots poll while
+    Popular holds older polls of its own. Popular's polls of several market
+    sets (the real fouls poll and parts of it), 1.6 MB each, fill the cap;
+    the SOT rows still come."""
+    from scraper import capture as cap_mod
+    cap, clock = _hull_page(tmp_path, monkeypatch)
+    cap.mark("tab:Shots")
+    clock.t += 2
+    cap._keep("http", EP + "&tab=shots", _sized(HULL_SHOTS_EP, 300_000))
+    cap._keep("http", PRICES, _sized(HULL_SHOTS_POLL, 300_000))
+    shots_poll = clock.t
+    clock.t += 13
+    cap.mark("tab:Popular")
+    popular = json.loads(HULL_POPULAR_POLL)
+    for k in range(len(popular), len(popular) - 5, -1):     # five market sets
+        clock.t += 1
+        cap._keep("http", PRICES, _sized(json.dumps(popular[:k]), 1_600_000))
+    held = cap.clicked
+    assert sum(len(r[3]) for r in held if r[2] == PRICES) <= cap_mod.CLICKED_BYTES
+    assert [r[0] for r in held if r[4] == "tab:Shots"] == [shots_poll, shots_poll]
+    _on_popular(cap, clock, 120)                       # the ring and the pins roll on
+    rows = [r for r in pp_most(None, cap, now=clock.t) if r["market"] == "team_sot"]
+    assert len(rows) == 26 and {r["fresh_at"] for r in rows} == {_iso(shots_poll)}

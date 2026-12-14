@@ -868,14 +868,17 @@ The older product decisions, settled while the coupon tracker was built.
   tabs kept per page; `fresh_at` on every Paddy per-team and WOP row, not on SOT alone (the
   others are polled every 5 s, so it changes little for them); an unreadable `fresh_at`
   refusing its row; the round read in the same tick. Hardened the same day after review, also
-  the builder's calls: what a page keeps is at most 6 MB (`PIN_BYTES`), the oldest dropped
-  first but never a tab's market list while a poll of that tab is kept; the newest poll of
-  each market set is kept (up to four sets a tab), not the newest two, so a cycle's other calls
-  cannot push the Shots poll out; a market list is replaced only by one for the same event
-  naming at least as many markets; a click round that leaves a job's market tab with no
-  market list held says "clicked, no market list kept" in the job's status and log; and
-  Render keeps, for each line, the price read last, so a post sent late never replaces a
-  fresher price.
+  the builder's calls: the polls a page keeps are at most 6 MB (`PIN_BYTES`), the oldest
+  poll of the tab holding the most going first, and a tab's only poll only when every tab is
+  down to one; a market list is never dropped for that cap (Paddy sends it once), bounded on
+  its own, one a tab of at most 6 MB; the newest poll of each market set is kept (up to four
+  sets a tab), not the newest two, so a cycle's other calls cannot push the Shots poll out; a
+  market list is replaced only by one whose events include the held one's and that names at
+  least as many markets; a click round that leaves a job's market tab with no market list
+  held says "clicked, no market list kept" in the job's status and log; and Render keeps,
+  for each line, the price read last, so a post sent late never replaces a fresher price,
+  unless the held price is already past 15 minutes by Render's clock (a step back of the
+  Scraper's clock would otherwise lock the line).
 
 ### Design
 
