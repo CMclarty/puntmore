@@ -13,6 +13,19 @@ response and websocket frame goes to:
            life of the tab, labelled "first": it names markets (the saves)
            that no click brings in again while their prices are still polled.
            One payload, at most PIN_BYTES; a later match never replaces it.
+  clicked  for each mark label (a market tab clicked: "tab:Shots"), the newest
+           payload matching `keep_first` (its market list: the event-page
+           that names the tab's markets) and the CLICKED_POLLS newest matching
+           `price_poll` (the page's price poll), of those that arrived within
+           PIN_WINDOW_S of that label's mark; kept for the life of the tab,
+           each replaced only by a newer one of its kind under the same label
+           (14 Dec 2026). Paddy's page fetches a tab's market list on the
+           first click on it only and polls only the tab on screen, so Shots'
+           markets are named by one payload and priced only by the polls
+           while Shots is on screen; at Paddy's ~1 MB every 5 s the ring held
+           them about a minute and the pins not much longer. A payload keeps
+           the time it arrived, so a price read from it is as old as it is.
+           Nothing is kept for a tab no mark was made on (a watch page).
   disk     data/samples/<run>/<tab>/, so parsers can be written from real
            payloads. Each TAB has its own budget (bytes and files) inside the
            run's ceiling, so the first busy tab cannot starve the rest: every
@@ -74,6 +87,8 @@ _MAX_FILE = 2 * 1024 * 1024
 PIN_WINDOW_S = 20         # how long after mark() a payload is pinned
 RING_BYTES = 12 * 1024 * 1024   # the ring and the pins are capped by size as well
 PIN_BYTES = 6 * 1024 * 1024     # as count: Paddy's price polls are ~300 KB each
+CLICKED_POLLS = 2               # price polls `clicked` keeps per mark label
+CLICKED_LABELS = 8              # mark labels `clicked` keeps (a job's market tabs, Popular)
 
 
 def _signs_in(req) -> bool:
@@ -260,13 +275,16 @@ class DiskBudget:
 
 class Capture:
     def __init__(self, page, outdir: pathlib.Path, budget: DiskBudget, ring: int = 200,
-                 keep_first: str | None = None):
+                 keep_first: str | None = None, price_poll: str | None = None):
         self.outdir = outdir
         self.budget = budget
         self.recent = collections.deque(maxlen=ring)    # (ts, kind, url, text)
         self.pinned = collections.deque(maxlen=80)      # (ts, kind, url, text, label)
         self.first: list = []                           # [(ts, kind, url, text, "first")], 0 or 1
         self._keep_first = re.compile(keep_first) if keep_first else None
+        # label -> {"names": row | None, "polls": deque of rows}; rows as `pinned`'s
+        self._clicked: dict[str, dict] = {}
+        self._price_poll = re.compile(price_poll) if price_poll else None
         self.last_activity = time.time()
         self.status = None                              # last main-document status
         self.documents = 0                              # main-document responses seen
@@ -332,6 +350,35 @@ class Capture:
         with (self.outdir / "index.jsonl").open("a") as f:
             f.write(json.dumps({"mark": label, "ts": self._mark[0]}) + "\n")
 
+    @property
+    def clicked(self) -> list[tuple]:
+        """What the clicks on each market tab brought and the tab keeps
+        (above): its market list and its newest price polls, oldest first."""
+        rows = []
+        for held in self._clicked.values():
+            rows.extend(([held["names"]] if held["names"] else []) + list(held["polls"]))
+        return sorted(rows, key=lambda r: r[0])
+
+    def _hold(self, row):
+        """Keep a marked payload in `clicked` when it is a market list or a
+        price poll, and no larger than PIN_BYTES."""
+        _ts, _kind, url, text, label = row
+        if len(text) > PIN_BYTES:
+            return
+        names = bool(self._keep_first and self._keep_first.search(url or ""))
+        poll = bool(self._price_poll and self._price_poll.search(url or ""))
+        if not (names or poll):
+            return
+        held = self._clicked.pop(label, None) or {
+            "names": None, "polls": collections.deque(maxlen=CLICKED_POLLS)}
+        self._clicked[label] = held                 # the newest label last
+        while len(self._clicked) > CLICKED_LABELS:
+            self._clicked.pop(next(iter(self._clicked)))
+        if names:
+            held["names"] = row
+        else:
+            held["polls"].append(row)
+
     def since(self, ts: float) -> list[tuple]:
         """What arrived at or after `ts` (from the ring)."""
         return [r for r in self.recent if r[0] >= ts]
@@ -350,6 +397,7 @@ class Capture:
         self._push(self.recent, (now, kind, url, text), RING_BYTES)
         if self._mark[1] and now - self._mark[0] <= PIN_WINDOW_S:
             self._push(self.pinned, (now, kind, url, text, self._mark[1]), PIN_BYTES)
+            self._hold((now, kind, url, text, self._mark[1]))
         if (self._keep_first and not self.first and len(text) <= PIN_BYTES
                 and self._keep_first.search(url or "")):
             self.first.append((now, kind, url, text, "first"))

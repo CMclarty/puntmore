@@ -1,0 +1,1872 @@
+{
+ "attachments": {
+  "events": {
+   "36393101": {
+    "eventId": 36393101,
+    "competitionId": 10932509,
+    "eventTypeId": 1,
+    "name": "Hull v Tottenham",
+    "openDate": "2026-12-14T20:00:00.000Z",
+    "countryCode": "GB",
+    "onTvChannels": [
+     "Sky Sports Premier League"
+    ],
+    "videoAvailable": false
+   }
+  },
+  "markets": {
+   "927.421442570": {
+    "marketId": "927.421442570",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Match Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "MATCH_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 17,
+    "numberOfActiveRunners": 17,
+    "numberOfWinners": 1,
+    "sortPriority": -2817,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 26831463,
+      "handicap": 0,
+      "runnerName": "4 Or More Shots On Target",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.005
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 200
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.001
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 1000
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831451,
+      "handicap": 0,
+      "runnerName": "5 Or More Shots On Target",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.02
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 50
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.0125
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 80
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831468,
+      "handicap": 0,
+      "runnerName": "6 Or More Shots On Target",
+      "sortPriority": 3,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.055555555555556
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 18
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.05
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 20
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831462,
+      "handicap": 0,
+      "runnerName": "7 Or More Shots On Target",
+      "sortPriority": 4,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.142857142857143
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 7
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.125
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 8
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831449,
+      "handicap": 0,
+      "runnerName": "8 Or More Shots On Target",
+      "sortPriority": 5,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.3
+        },
+        "fractionalOdds": {
+         "numerator": 3,
+         "denominator": 10
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 26831450,
+      "handicap": 0,
+      "runnerName": "9 Or More Shots On Target",
+      "sortPriority": 6,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.571428571428571
+        },
+        "fractionalOdds": {
+         "numerator": 4,
+         "denominator": 7
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.533333333333333
+         },
+         "fractionalOdds": {
+          "numerator": 8,
+          "denominator": 15
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831467,
+      "handicap": 0,
+      "runnerName": "10 Or More Shots On Target",
+      "sortPriority": 7,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 2
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.909090909090909
+         },
+         "fractionalOdds": {
+          "numerator": 10,
+          "denominator": 11
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831453,
+      "handicap": 0,
+      "runnerName": "11 Or More Shots On Target",
+      "sortPriority": 8,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 2.75
+        },
+        "fractionalOdds": {
+         "numerator": 7,
+         "denominator": 4
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 2.7
+         },
+         "fractionalOdds": {
+          "numerator": 17,
+          "denominator": 10
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831459,
+      "handicap": 0,
+      "runnerName": "12 Or More Shots On Target",
+      "sortPriority": 9,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 3.75
+        },
+        "fractionalOdds": {
+         "numerator": 11,
+         "denominator": 4
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 3.6
+         },
+         "fractionalOdds": {
+          "numerator": 13,
+          "denominator": 5
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831466,
+      "handicap": 0,
+      "runnerName": "13 Or More Shots On Target",
+      "sortPriority": 10,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 5
+        },
+        "fractionalOdds": {
+         "numerator": 4,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 26831452,
+      "handicap": 0,
+      "runnerName": "14 Or More Shots On Target",
+      "sortPriority": 11,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 7
+        },
+        "fractionalOdds": {
+         "numerator": 6,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 7.5
+         },
+         "fractionalOdds": {
+          "numerator": 13,
+          "denominator": 2
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831458,
+      "handicap": 0,
+      "runnerName": "15 Or More Shots On Target",
+      "sortPriority": 12,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 11
+        },
+        "fractionalOdds": {
+         "numerator": 10,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 10
+         },
+         "fractionalOdds": {
+          "numerator": 9,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831464,
+      "handicap": 0,
+      "runnerName": "16 Or More Shots On Target",
+      "sortPriority": 13,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 17
+        },
+        "fractionalOdds": {
+         "numerator": 16,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 18
+         },
+         "fractionalOdds": {
+          "numerator": 17,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831455,
+      "handicap": 0,
+      "runnerName": "17 Or More Shots On Target",
+      "sortPriority": 14,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 26
+        },
+        "fractionalOdds": {
+         "numerator": 25,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 31
+         },
+         "fractionalOdds": {
+          "numerator": 30,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 26831454,
+      "handicap": 0,
+      "runnerName": "18 Or More Shots On Target",
+      "sortPriority": 15,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 34
+        },
+        "fractionalOdds": {
+         "numerator": 33,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 26831465,
+      "handicap": 0,
+      "runnerName": "19 Or More Shots On Target",
+      "sortPriority": 16,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 34
+        },
+        "fractionalOdds": {
+         "numerator": 33,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 26831461,
+      "handicap": 0,
+      "runnerName": "20 Or More Shots On Target",
+      "sortPriority": 17,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 34
+        },
+        "fractionalOdds": {
+         "numerator": 33,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442565": {
+    "marketId": "927.421442565",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 10 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_10_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2823,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 71
+        },
+        "fractionalOdds": {
+         "numerator": 70,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 81
+         },
+         "fractionalOdds": {
+          "numerator": 80,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 10
+        },
+        "fractionalOdds": {
+         "numerator": 9,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 9.5
+         },
+         "fractionalOdds": {
+          "numerator": 17,
+          "denominator": 2
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442606": {
+    "marketId": "927.421442606",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 11 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_11_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2822,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 151
+        },
+        "fractionalOdds": {
+         "numerator": 150,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 17
+        },
+        "fractionalOdds": {
+         "numerator": 16,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 15
+         },
+         "fractionalOdds": {
+          "numerator": 14,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442569": {
+    "marketId": "927.421442569",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 9 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_9_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2824,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 31
+        },
+        "fractionalOdds": {
+         "numerator": 30,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 34
+         },
+         "fractionalOdds": {
+          "numerator": 33,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 6
+        },
+        "fractionalOdds": {
+         "numerator": 5,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 5.5
+         },
+         "fractionalOdds": {
+          "numerator": 9,
+          "denominator": 2
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442578": {
+    "marketId": "927.421442578",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 7 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_7_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2826,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 8
+        },
+        "fractionalOdds": {
+         "numerator": 7,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 8.5
+         },
+         "fractionalOdds": {
+          "numerator": 15,
+          "denominator": 2
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 2.6
+        },
+        "fractionalOdds": {
+         "numerator": 8,
+         "denominator": 5
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 2.5
+         },
+         "fractionalOdds": {
+          "numerator": 6,
+          "denominator": 4
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442615": {
+    "marketId": "927.421442615",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 6 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_6_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2827,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 4.5
+        },
+        "fractionalOdds": {
+         "numerator": 7,
+         "denominator": 2
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 5
+         },
+         "fractionalOdds": {
+          "numerator": 4,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.8
+        },
+        "fractionalOdds": {
+         "numerator": 4,
+         "denominator": 5
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.727272727272727
+         },
+         "fractionalOdds": {
+          "numerator": 8,
+          "denominator": 11
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442612": {
+    "marketId": "927.421442612",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 13 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_13_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2820,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 151
+        },
+        "fractionalOdds": {
+         "numerator": 150,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 76
+        },
+        "fractionalOdds": {
+         "numerator": 75,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 67
+         },
+         "fractionalOdds": {
+          "numerator": 66,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442544": {
+    "marketId": "927.421442544",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Home Team Shots On Target In Each Half",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "HOME_TEAM_SHOTS_ON_TARGET_IN_EACH_HALF",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 4,
+    "numberOfActiveRunners": 4,
+    "numberOfWinners": 1,
+    "sortPriority": 0,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 82939233,
+      "handicap": 0,
+      "runnerName": "Hull 1+ Shots On Target in Each Half",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.363636363636364
+        },
+        "fractionalOdds": {
+         "numerator": 4,
+         "denominator": 11
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.4
+         },
+         "fractionalOdds": {
+          "numerator": 2,
+          "denominator": 5
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 64812099,
+      "handicap": 0,
+      "runnerName": "Hull 2+ Shots On Target in Each Half",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 3.25
+        },
+        "fractionalOdds": {
+         "numerator": 9,
+         "denominator": 4
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 3.5
+         },
+         "fractionalOdds": {
+          "numerator": 5,
+          "denominator": 2
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 64812085,
+      "handicap": 0,
+      "runnerName": "Hull 3+ Shots On Target in Each Half",
+      "sortPriority": 3,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 9.5
+        },
+        "fractionalOdds": {
+         "numerator": 17,
+         "denominator": 2
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 10
+         },
+         "fractionalOdds": {
+          "numerator": 9,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 82939238,
+      "handicap": 0,
+      "runnerName": "Hull 4+ Shots On Target in Each Half",
+      "sortPriority": 4,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 41
+        },
+        "fractionalOdds": {
+         "numerator": 40,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 34
+         },
+         "fractionalOdds": {
+          "numerator": 33,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442621": {
+    "marketId": "927.421442621",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 15 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_15_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2818,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 151
+        },
+        "fractionalOdds": {
+         "numerator": 150,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 151
+        },
+        "fractionalOdds": {
+         "numerator": 150,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442545": {
+    "marketId": "927.421442545",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 8 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_8_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2825,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 15
+        },
+        "fractionalOdds": {
+         "numerator": 14,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 17
+         },
+         "fractionalOdds": {
+          "numerator": 16,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 3.75
+        },
+        "fractionalOdds": {
+         "numerator": 11,
+         "denominator": 4
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 3.6
+         },
+         "fractionalOdds": {
+          "numerator": 13,
+          "denominator": 5
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442622": {
+    "marketId": "927.421442622",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 3 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_3_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2830,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.333333333333333
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 3
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.363636363636364
+         },
+         "fractionalOdds": {
+          "numerator": 4,
+          "denominator": 11
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.03030303030303
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 33
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.025
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 40
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442548": {
+    "marketId": "927.421442548",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 5 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_5_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2828,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 3
+        },
+        "fractionalOdds": {
+         "numerator": 2,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 3.1
+         },
+         "fractionalOdds": {
+          "numerator": 21,
+          "denominator": 10
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.363636363636364
+        },
+        "fractionalOdds": {
+         "numerator": 4,
+         "denominator": 11
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.333333333333333
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 3
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442549": {
+    "marketId": "927.421442549",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 12 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_12_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2821,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 151
+        },
+        "fractionalOdds": {
+         "numerator": 150,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 34
+        },
+        "fractionalOdds": {
+         "numerator": 33,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 31
+         },
+         "fractionalOdds": {
+          "numerator": 30,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442599": {
+    "marketId": "927.421442599",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 14 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_14_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2819,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 151
+        },
+        "fractionalOdds": {
+         "numerator": 150,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": []
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 151
+        },
+        "fractionalOdds": {
+         "numerator": 150,
+         "denominator": 1
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 126
+         },
+         "fractionalOdds": {
+          "numerator": 125,
+          "denominator": 1
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442554": {
+    "marketId": "927.421442554",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 10 Or More Shots",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_10_OR_MORE_SHOTS",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 1,
+    "numberOfWinners": 1,
+    "sortPriority": -2795,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.4
+        },
+        "fractionalOdds": {
+         "numerator": 2,
+         "denominator": 5
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.363636363636364
+         },
+         "fractionalOdds": {
+          "numerator": 4,
+          "denominator": 11
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "SUSPENDED",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.01
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 100
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.001
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 1000
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   },
+   "927.421442594": {
+    "marketId": "927.421442594",
+    "eventTypeId": 1,
+    "competitionId": 10932509,
+    "eventId": 36393101,
+    "marketName": "Team To Have 4 Or More Shots On Target",
+    "marketTime": "2026-12-14T20:00:00.000Z",
+    "marketType": "TEAM_TO_HAVE_4_OR_MORE_SHOTS_ON_TARGET",
+    "bspMarket": false,
+    "sgmMarket": true,
+    "inPlay": false,
+    "numberOfRunners": 2,
+    "numberOfActiveRunners": 2,
+    "numberOfWinners": 1,
+    "sortPriority": -2829,
+    "bettingType": "ODDS",
+    "marketStatus": "OPEN",
+    "runners": [
+     {
+      "selectionId": 70385,
+      "handicap": 0,
+      "runnerName": "Hull",
+      "sortPriority": 1,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.833333333333333
+        },
+        "fractionalOdds": {
+         "numerator": 5,
+         "denominator": 6
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.909090909090909
+         },
+         "fractionalOdds": {
+          "numerator": 10,
+          "denominator": 11
+         }
+        }
+       }
+      ]
+     },
+     {
+      "selectionId": 48224,
+      "handicap": 0,
+      "runnerName": "Tottenham",
+      "sortPriority": 2,
+      "result": {},
+      "runnerStatus": "ACTIVE",
+      "winRunnerOdds": {
+       "trueOdds": {
+        "decimalOdds": {
+         "decimalOdds": 1.125
+        },
+        "fractionalOdds": {
+         "numerator": 1,
+         "denominator": 8
+        }
+       }
+      },
+      "previousWinRunnerOdds": [
+       {
+        "trueOdds": {
+         "decimalOdds": {
+          "decimalOdds": 1.111111111111111
+         },
+         "fractionalOdds": {
+          "numerator": 1,
+          "denominator": 9
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "canTurnInPlay": true,
+    "hasCashout": true,
+    "eachwayAvailable": false,
+    "legTypes": [
+     "SIMPLE_SELECTION"
+    ]
+   }
+  }
+ }
+}

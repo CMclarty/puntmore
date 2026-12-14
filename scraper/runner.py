@@ -512,7 +512,8 @@ class Runner:
             if tab is None:
                 page = self.ctx.new_page()
                 cap = Capture(page, self.run_dir / _safe(key), self.budget,
-                              keep_first=SITES[site].keep_first if site in SITES else None)
+                              keep_first=SITES[site].keep_first if site in SITES else None,
+                              price_poll=SITES[site].price_poll if site in SITES else None)
                 tab = Tab(target, url, page, cap, now)
                 self.tabs[key] = tab
                 self._say_capture(target, url, cap)
@@ -1413,7 +1414,11 @@ class Runner:
         markets in, then reads down them. What happened to each is kept on
         the tab for the status report: loaded | clicked, nothing new |
         not offered | not clicked (budget) | click failed. A click that
-        navigates counts as a load."""
+        navigates counts as a load. "clicked, nothing new" is no new market
+        list: Paddy's page fetches a tab's market list on the first click on
+        it only, and on a later click only polls that tab's prices (seen 14 Dec
+        2026: a Shots poll 2 s after each such click), which the capture keeps
+        (`clicked`) and the parser reads."""
         feed = re.compile(SITES[t.site].market_list or r"$^")
         page, cap = tab.page, tab.capture
         # Chrome only draws the tab in front, and a tab behind another answers
@@ -1465,6 +1470,10 @@ class Runner:
             except Exception:
                 pass
         tab.next_clicks = schedule.next_clicks_at(now)
+        # Read in this tick's read pass, not up to PARSE_EVERY_S later: the
+        # prices a click on Shots brought are the only fresh team SOT prices
+        # until the next round (14 Dec 2026), so they go to the Hub at once.
+        tab.next_parse = 0.0
         said = ", ".join(f"{n} {o}" for n, o in tab.market_tabs.items())
         if said and said != tab.tabs_said:
             self._say(t.name, f"{tab.url}: market tabs: {said}")

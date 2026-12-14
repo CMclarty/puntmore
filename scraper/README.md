@@ -130,8 +130,9 @@ the 29 Oct 2026 capture), its goalkeeper saves, `keeper_saves` (from the
 More Fouls", one row per team and N, off the same arrival event-page; from
 the sweep's samples of 2 Dec 2026), and its team shots on target, `team_sot`
 ("Team To Have N Or More Shots On Target", one row per team and N, off the
-event-page a click on the Shots tab brings, so only on a page whose job
-clicks "Shots"; from the sweep's samples of 9 Dec 2026), and three of its WOPs
+event-page a click on the Shots tab brings and the price polls while Shots
+is on screen, so only on a page whose job clicks "Shots"; from the sweep's
+samples of 9 and 14 Dec 2026), and three of its WOPs
 per team, `wop` (`1g5c`, `2g6c`, `1g5c2k`, off the arrival event-page's
 `#WhatOddsPaddy - ...` markets and the page's price polls; from the sweep's
 samples of 11 Dec 2026); see its docstring.
@@ -746,7 +747,10 @@ session itself lives in the Chrome profile in the data directory; never share
 
 ## Each tab's state
 Each match tab's status says what its market-tab clicks did (`loaded`,
-`clicked, nothing new`, `not found`, ...). A tab that is not found saves the
+`clicked, nothing new`, `not found`, ...). `clicked, nothing new` is no new
+market list: Paddy's page fetches a tab's market list on the first click on
+it only; on a later click it still polls that tab's prices, which the tab
+keeps (`capture.py`, `clicked`; 14 Dec 2026). A tab that is not found saves the
 page once per run to `data/samples/<run>/<target>-market-tab-not-found/`.
 
 Samples: each tab keeps its first distinct payloads on disk

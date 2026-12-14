@@ -35,7 +35,8 @@ from the Paddy sweep's parser: "most corners / most cards" three-ways and, in
 the same batches, each goalkeeper's "N or more saves" (`keeper_saves`) and
 each team's "N or more fouls" (`team_fouls`) and "N or more shots on target"
 (`team_sot`), and each team's three WOPs (`wop`, 12 Dec 2026), held for a
-fair that has no route yet (cards/wop.py).
+fair that has no route yet (cards/wop.py). Those rows may carry `fresh_at`,
+when the Scraper read the price (14 Dec 2026): aged from it, as a fair is.
 
 Key-guarded rather than session-guarded, like /state: the caller is the Hub
 on Callum's PC, not a browser. They write to bounded, expiring in-memory stores
@@ -280,6 +281,7 @@ class PaddyKeeperIn(BaseModel):
     n: int = Field(ge=1, le=15)
     # A keeper's 10+ was seen at 126: the fair's bound, not the most rows'.
     price: float = Field(gt=1, le=1000)
+    fresh_at: str | None = Field(default=None, max_length=40)    # when the Scraper read it; ISO 8601
 
 
 # Paddy's "Team To Commit N Or More Fouls" (cards/fouls.py), one row per team
@@ -294,6 +296,7 @@ class PaddyFoulsIn(BaseModel):
     # "n or more fouls": 8..16 seen on 2 Dec 2026; room either side.
     n: int = Field(ge=1, le=30)
     price: float = Field(gt=1, le=1000)
+    fresh_at: str | None = Field(default=None, max_length=40)    # when the Scraper read it; ISO 8601
 
 
 # Paddy's "Team To Have N Or More Shots On Target" (cards/sot.py), one row per
@@ -315,6 +318,7 @@ class PaddyWopIn(BaseModel):
     team: str | None = Field(default=None, max_length=80)     # the team, as Paddy names it
     wop: Literal["1g5c", "2g6c", "1g5c2k"]                   # cards/wop.py's WOPS
     price: float = Field(gt=1, le=1000)
+    fresh_at: str | None = Field(default=None, max_length=40)    # when the Scraper read it; ISO 8601
 
 
 # The per-team rows: validated one by one, a failure named with this prefix.
@@ -417,7 +421,10 @@ def post_most_prices(batch: MostBatchIn):
       cards/wop.py (no fair route yet, so no row comes of it).
     All but the WOPs are matched to the sweep's fixtures by team names and kickoff day.
     Most rows are kept 36 h; a keeper price is priced only while under 15
-    minutes old (cards/saves.py), so the Scraper resends them. Rejected row by
+    minutes old (cards/saves.py), so the Scraper resends them. A keeper,
+    fouls, SOT or WOP row may carry "fresh_at" (ISO 8601, UTC if no offset):
+    when the Scraper read the price; it is then aged from that, never from a
+    later post (14 Dec 2026), and one that cannot be read refuses the row. Rejected row by
     row, the rest stored: an unreadable kickoff; a keeper row that fails
     validation or whose team is not its side (a fouls, SOT or WOP row likewise); a row
     with any other `market`.
@@ -429,19 +436,18 @@ def post_most_prices(batch: MostBatchIn):
     for p in batch.prices:
         when = _parse_time(p.kickoff)
         problem = "kickoff unreadable" if when is None else None
-        if p.market == "wop":
+        if p.market == "wop" or p.market in _PER_TEAM_ROWS:
+            what = "wop" if p.market == "wop" else _PER_TEAM_ROWS[p.market][1]
+            made = _parse_time(p.fresh_at) if p.fresh_at is not None else None
             team = _team_problem(p.team, p.side, p.home, p.away)
-            problem = (f"wop: {team}" if team else None) or problem
-            if problem is None:
+            problem = (f"{what}: {team}" if team else None) or problem or (
+                f"{what}: fresh_at unreadable" if p.fresh_at is not None and made is None else None)
+            if problem is None and p.market == "wop":
                 team_kept["wop"].append(wop.PaddyWop(p.home, p.away, when, p.side, p.team or "",
-                                                     p.wop, p.price))
-        elif p.market in _PER_TEAM_ROWS:
-            what = _PER_TEAM_ROWS[p.market][1]
-            team = _team_problem(p.team, p.side, p.home, p.away)
-            problem = (f"{what}: {team}" if team else None) or problem
-            if problem is None:
+                                                     p.wop, p.price, made=made))
+            elif problem is None:
                 team_kept[what].append(
-                    PaddyKeeper(p.home, p.away, when, p.side, p.team or "", p.n, p.price))
+                    PaddyKeeper(p.home, p.away, when, p.side, p.team or "", p.n, p.price, made=made))
         elif problem is None:
             most_kept.append(PaddyMost(p.home, p.away, when, p.market,
                                        p.home_price, p.tie_price, p.away_price))

@@ -229,7 +229,16 @@ prices are `scraper_prices` files that the Hub posts to Render.
   the ring and the pins a `mark()` makes, a tab keeps for its life the first
   payload matching its site's `keep_first` (`sites.py`: Paddy's arrival
   event-page, the only payload naming the saves and the team fouls; one
-  payload, at most `PIN_BYTES`). It hears a page's HTTP through a CDP session of that page's
+  payload, at most `PIN_BYTES`), and, for each market tab clicked (each
+  `mark()` label), the newest payload matching `keep_first` (the tab's market
+  list) and the `CLICKED_POLLS` (2) newest matching the site's `price_poll`
+  (Paddy's getMarketPrices), of those arriving in that label's pin window,
+  each with the time it arrived, for the tab's life (`clicked`, 14 Dec 2026;
+  at most `CLICKED_LABELS` labels): Paddy fetches a tab's market list on the
+  first click on it only and polls only the tab on screen, and at its ~1 MB
+  every 5 s the ring and the pins let the Shots market list go within two
+  minutes, so the team SOT went unread after a page's first round. A watch
+  page, never marked, keeps nothing there. It hears a page's HTTP through a CDP session of that page's
   own (`_Network`: `Network` events, each body read once it has arrived with
   `Network.getResponseBody`, Chrome's buffer for it 16 MB a page), never
   `page.on("response")` with `resp.text()`: Playwright's driver keeps the
@@ -366,8 +375,12 @@ prices are `scraper_prices` files that the Hub posts to Render.
   2 Dec 2026: "Add team shots and team shots on targets to the paddy tracker
   as before"; written from the 9 Dec 2026 samples, whose arrival payload
   carries none: Paddy lists them on the Shots tab alone, so they come only
-  from a clicked page whose job's `market_tabs` has "Shots", the click's
-  event-page pinned and read, and never from a watch page; a team's plain
+  from a clicked page whose job's `market_tabs` has "Shots", the first
+  click's event-page naming them and each click's price poll pricing them
+  (both kept for the tab's life, `capture.py` `clicked`; 14 Dec 2026), and
+  never from a watch page; a click round is read in the same tick (the
+  runner sets the tab's `next_parse` to 0), so a round's SOT prices reach
+  the Hub at once; a team's plain
   shots, the match's and each half's are not read); and three of its WOPs per
   team (`wop`: `1g5c`, `2g6c`, `1g5c2k`, each matched whole by Paddy's own
   wording with the event's own team names, off the five `#WhatOddsPaddy - ...`
@@ -377,7 +390,10 @@ prices are `scraper_prices` files that the Hub posts to Render.
   on the page's first tab:
   the sweep's Corners and Cards clicks are not known to keep them refreshed,
   so they are sent only while fresh, like every pp_most price, named from
-  the arrival event-page the tab keeps (`capture.py`); a watch page
+  the arrival event-page the tab keeps (`capture.py`); every saves, fouls,
+  SOT and WOP row carries `fresh_at`, when the payload its price came in
+  arrived, which Render ages Paddy's price from (14 Dec 2026), so a price
+  resent each minute is never newer on Render than its read; a watch page
   (`matches.watch_tabs`, no market tab clicked, so it stays on that tab) gives the
   saves, fouls and WOP rows alone, and its missing corners and cards rows delete nothing,
   fail nothing and raise no alert; `pp_listing`

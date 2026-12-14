@@ -148,3 +148,16 @@ def test_the_wop_stores_are_bounded():
     wop.store_paddy([wop.PaddyWop(f"H{i}", "A", ko, "home", f"H{i}", "1g5c", 2.0)
                      for i in range(wop.PADDY_MAXSIZE + 3)])
     assert len(wop.PADDY_STORE) == wop.PADDY_MAXSIZE and wop.status()["evicted"]["paddy"] == 3
+
+
+def test_a_wop_price_is_aged_from_when_it_was_read(client):
+    """14 Dec 2026: a row's `fresh_at` (when the Scraper read the price) is
+    its age, as for the saves, fouls and SOT prices."""
+    read = datetime.now(timezone.utc) - timedelta(seconds=300)
+    r = client.post("/paddy/most-prices", headers=H,
+                    json={"prices": [_wop(fresh_at=read.strftime("%Y-%m-%dT%H:%M:%SZ"))]})
+    assert r.json()["stored"] == 1
+    (held,) = wop.PADDY_STORE.values()
+    assert abs((held.received - read).total_seconds()) < 1
+    r = client.post("/paddy/most-prices", headers=H, json={"prices": [_wop(fresh_at="soon")]})
+    assert [x["reason"] for x in r.json()["rejected"]] == ["wop: fresh_at unreadable"]

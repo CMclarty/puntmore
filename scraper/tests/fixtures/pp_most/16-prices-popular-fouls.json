@@ -1,0 +1,746 @@
+[
+ {
+  "marketId": "927.421446802",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.1
+      },
+      "fractionalOdds": {
+       "numerator": 1,
+       "denominator": 10
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.1
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 1,
+      "denominator": 10
+     }
+    },
+    "previousWinRunnerOdds": [
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 1.111111111111111
+       },
+       "fractionalOdds": {
+        "numerator": 1,
+        "denominator": 9
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 1.11
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 1,
+       "denominator": 9
+      }
+     },
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 1.1
+       },
+       "fractionalOdds": {
+        "numerator": 1,
+        "denominator": 10
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 1.1
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 1,
+       "denominator": 10
+      }
+     },
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 1.111111111111111
+       },
+       "fractionalOdds": {
+        "numerator": 1,
+        "denominator": 9
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 1.11
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 1,
+       "denominator": 9
+      }
+     }
+    ],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.1
+      },
+      "fractionalOdds": {
+       "numerator": 1,
+       "denominator": 10
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.1
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 1,
+      "denominator": 10
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ },
+ {
+  "marketId": "927.421446818",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.222222222222222
+      },
+      "fractionalOdds": {
+       "numerator": 2,
+       "denominator": 9
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.22
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 2,
+      "denominator": 9
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.222222222222222
+      },
+      "fractionalOdds": {
+       "numerator": 2,
+       "denominator": 9
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.22
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 2,
+      "denominator": 9
+     }
+    },
+    "previousWinRunnerOdds": [
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 1.2
+       },
+       "fractionalOdds": {
+        "numerator": 1,
+        "denominator": 5
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 1.2
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 1,
+       "denominator": 5
+      }
+     },
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 1.222222222222222
+       },
+       "fractionalOdds": {
+        "numerator": 2,
+        "denominator": 9
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 1.22
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 2,
+       "denominator": 9
+      }
+     },
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 1.2
+       },
+       "fractionalOdds": {
+        "numerator": 1,
+        "denominator": 5
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 1.2
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 1,
+       "denominator": 5
+      }
+     }
+    ],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ },
+ {
+  "marketId": "927.421446817",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.4
+      },
+      "fractionalOdds": {
+       "numerator": 2,
+       "denominator": 5
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.4
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 2,
+      "denominator": 5
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.4
+      },
+      "fractionalOdds": {
+       "numerator": 2,
+       "denominator": 5
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.4
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 2,
+      "denominator": 5
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ },
+ {
+  "marketId": "927.421446783",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.666666666666667
+      },
+      "fractionalOdds": {
+       "numerator": 4,
+       "denominator": 6
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.67
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 4,
+      "denominator": 6
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 1.666666666666667
+      },
+      "fractionalOdds": {
+       "numerator": 4,
+       "denominator": 6
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 1.67
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 4,
+      "denominator": 6
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ },
+ {
+  "marketId": "927.421446785",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 2.1
+      },
+      "fractionalOdds": {
+       "numerator": 11,
+       "denominator": 10
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 2.1
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 11,
+      "denominator": 10
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 2.1
+      },
+      "fractionalOdds": {
+       "numerator": 11,
+       "denominator": 10
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 2.1
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 11,
+      "denominator": 10
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ },
+ {
+  "marketId": "927.421446819",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 2.75
+      },
+      "fractionalOdds": {
+       "numerator": 7,
+       "denominator": 4
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 2.75
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 7,
+      "denominator": 4
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 2.7
+      },
+      "fractionalOdds": {
+       "numerator": 17,
+       "denominator": 10
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 2.7
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 17,
+      "denominator": 10
+     }
+    },
+    "previousWinRunnerOdds": [
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 2.75
+       },
+       "fractionalOdds": {
+        "numerator": 7,
+        "denominator": 4
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 2.75
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 7,
+       "denominator": 4
+      }
+     }
+    ],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ },
+ {
+  "marketId": "927.421446822",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 3.6
+      },
+      "fractionalOdds": {
+       "numerator": 13,
+       "denominator": 5
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 3.6
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 13,
+      "denominator": 5
+     }
+    },
+    "previousWinRunnerOdds": [
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 3.75
+       },
+       "fractionalOdds": {
+        "numerator": 11,
+        "denominator": 4
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 3.75
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 11,
+       "denominator": 4
+      }
+     },
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 3.6
+       },
+       "fractionalOdds": {
+        "numerator": 13,
+        "denominator": 5
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 3.6
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 13,
+       "denominator": 5
+      }
+     },
+     {
+      "trueOdds": {
+       "decimalOdds": {
+        "decimalOdds": 3.75
+       },
+       "fractionalOdds": {
+        "numerator": 11,
+        "denominator": 4
+       }
+      },
+      "decimalDisplayOdds": {
+       "decimalOdds": 3.75
+      },
+      "fractionalDisplayOdds": {
+       "numerator": 11,
+       "denominator": 4
+      }
+     }
+    ],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 3.6
+      },
+      "fractionalOdds": {
+       "numerator": 13,
+       "denominator": 5
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 3.6
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 13,
+      "denominator": 5
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ },
+ {
+  "marketId": "927.421446816",
+  "turnInPlayEnabled": true,
+  "inplay": false,
+  "bspMarket": false,
+  "livePriceAvailable": true,
+  "guaranteedPriceAvailable": false,
+  "runnerDetails": [
+   {
+    "selectionId": 70385,
+    "runnerOrder": 10,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 5.0
+      },
+      "fractionalOdds": {
+       "numerator": 4,
+       "denominator": 1
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 5.0
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 4,
+      "denominator": 1
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   },
+   {
+    "selectionId": 48224,
+    "runnerOrder": 20,
+    "winRunnerOdds": {
+     "trueOdds": {
+      "decimalOdds": {
+       "decimalOdds": 5.0
+      },
+      "fractionalOdds": {
+       "numerator": 4,
+       "denominator": 1
+      }
+     },
+     "decimalDisplayOdds": {
+      "decimalOdds": 5.0
+     },
+     "fractionalDisplayOdds": {
+      "numerator": 4,
+      "denominator": 1
+     }
+    },
+    "previousWinRunnerOdds": [],
+    "handicap": 0.0,
+    "runnerStatus": "ACTIVE"
+   }
+  ],
+  "eachwayAvailable": false,
+  "legTypes": [
+   "SIMPLE_SELECTION"
+  ],
+  "hasBPE": false,
+  "hasSGM": true,
+  "betDelay": 3,
+  "rule4Deductions": [],
+  "marketStatus": "OPEN",
+  "bettingType": "FIXED_ODDS"
+ }
+]

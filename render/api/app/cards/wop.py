@@ -15,9 +15,10 @@ per team and WOP, posted in the same batches as the saves to
     1g5c2k  <Team> 1+ goals, <Team> 5+ corners & the other team 2+ cards
 
 Held in memory like the per-team markets' prices (cards/saves.py): the newest
-post for each (home, away, kick-off day, side, wop) wins, stamped `received`,
-and a price older than PADDY_MAX_AGE_S (the saves', 15 min; the Scraper resends
-every minute) is stale. The store's TTL only bounds memory.
+post for each (home, away, kick-off day, side, wop) wins, stamped `received`
+(when the Scraper read it, the row's `fresh_at`, as the saves' prices are;
+else the post), and a price older than PADDY_MAX_AGE_S (the saves', 15 min;
+the Scraper resends every minute) is stale. The store's TTL only bounds memory.
 
 NOT YET (slice 2): the fair, from a Bookie Bashing Betbuilder Coupon posted to
 a `/api/paddy/wop-fair` route into FAIR_STORE under the same key (`key`), the
@@ -48,7 +49,8 @@ class PaddyWop:
     team: str        # the team as Paddy names it ("" if not sent)
     wop: str         # one of WOPS
     price: float     # Paddy's decimal odds
-    received: datetime = field(default_factory=saves._utcnow)   # the last post carrying it
+    received: datetime = field(default_factory=saves._utcnow)   # the last post carrying it, or `made`
+    made: datetime | None = None     # when the Scraper read the price (cards/saves.py, FRESHNESS)
 
 
 PADDY_STORE = TTLCache(ttl=saves.PADDY_TTL, maxsize=PADDY_MAXSIZE)
@@ -67,7 +69,7 @@ def key(e) -> tuple[str, str, date, str, str]:
 def store_paddy(entries: list[PaddyWop], now: datetime | None = None) -> None:
     now = now or saves._utcnow()
     for e in entries:
-        e.received = now
+        e.received = now if e.made is None else min(now, e.made)
     PADDY_STORE.set_many((key(e), e) for e in entries)
 
 
