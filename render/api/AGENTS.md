@@ -971,8 +971,7 @@ Pinnacle's fair reference, joined on the same fixture id.
   row like a keeper row, reasons `fouls: ...`). The fairs come to
   `POST /paddy/fouls-fair` (`ingest`), the saves fairs' row and rules
   (`line` N − 0.5, `over`, optional `under` and `fresh_at`), a row with no
-  `side` refused ("no side: a team's line is needed"); on 2 Dec 2026 nothing
-  posts there yet (the Betbuilder Coupon's fouls presets come next). Market
+  `side` refused ("no side: a team's line is needed"). Market
   key `team_fouls_home | _away`, the feed's `market` `fouls`, `basis`
   `fouls`, pick "Liverpool 10+ fouls" (`feed.describe`; `market_name` checks
   `team_fouls_` before the team corners / cards lines). `/paddy/diagnostics`
@@ -991,6 +990,18 @@ Pinnacle's fair reference, joined on the same fixture id.
   `/paddy/diagnostics` → `sot`; one alert per team per game. A team's plain
   shots are not taken (no row kind for them). The limits and names are the
   builder's call, as for fouls.
+- **The fouls and SOT fairs arrive together** (`POST /paddy/team-fair`,
+  `ingest`; the register, 14 Dec 2026). The Scraper's `bb_team_stats` reads
+  both off Bookie Bashing's bet builder in one job, and a job has one `post`,
+  so each row carries `market` (`fouls` | `sot`) and is checked by that
+  market's fair row (`TeamFairIn`, the `FairSavesIn` bounds), the team-vs-side
+  check and "no side" refusal of its own route, into that market's store
+  (`_TEAM_FAIR_STORES`). Every row is judged alone: a row that fails, an
+  unknown or missing `market` included, is named in `rejected` with its
+  market first (`fouls: ...`, `sot: ...`) and the rest stored; only a list
+  over `MAX_BATCH_ROWS` is a 422. `/paddy/fouls-fair` and `/paddy/sot-fair`
+  stay, unchanged. Its `fresh_at` is when Bookie Bashing's data was pulled
+  ("Update Data"), so a fair is aged from the data, not from the read.
 - **WOPs: Paddy's side only so far** (`cards/wop.py`; the register, 12 Dec 2026,
   Callum: the saves' path, "I like that approach"). Paddy's rows `market:
   "wop"` ride in the same `/paddy/most-prices` posts (`PaddyWopIn`: `side`,

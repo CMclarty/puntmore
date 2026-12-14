@@ -79,6 +79,42 @@ check: `bb_saves`' own code, `bring_up`) and returns no rows; it never applies
 the 48-hour window and never rests. A job with it exists so the builder can be
 looked at with `look` (below). It is the start of the general preset-driven
 bet-builder job (`docs/superpowers/specs/2026-11-12-wop-check-design.md`).
+`bb_team_stats` reads Bookie Bashing's fairs for team fouls and team shots on
+target off the same Bet Builder (the register, 14 Dec 2026), for the job
+`bb-team-stats`, posting both to `/api/paddy/team-fair`, each row with its
+`market` (`fouls` | `sot`). One team, one stat and one line at a time: BB
+Player/Team Stats, BB xFouls or BB xSOT, English Premier League, the game,
+Player the team (the builder lists the two teams by name among the players),
+Over, Period Match, then each line typed (fouls N = 9..16, shots on target
+N = 3..15) and "Total Odds" read once the bet text names that game, team,
+line and stat. A game whose Player list names no team gives no rows, is said
+in the job's status and is tried again an hour later; never the match, never
+players summed. Load on Bookie Bashing first: a call reads at most one team
+and stat (about 5 to 10 seconds of the loop, carried to the next call past
+20 s), nearest kick-off first; each is read again once its data is an hour
+old; "Update Data" (the only request, about 60 MB) is pressed only when a
+read is due and the page's data is an hour old, a failed pull held 10
+minutes. For 6 games that is 1 pull and 24 team-and-stat reads an hour. The
+rows read are held in `data/bb_team_stats.json` and sent each minute, each
+with `fresh_at` (the pull), until 6600 s old. It presses only "Update Data"
+and the line box and types only there: it never writes to Callum's account.
+Its docstring lists what was seen on the real page and what is still to be
+checked live. The job (mode keep; no `every_min`, since a reload costs a
+pull and the parser keeps the page active, so `stale_min` reloads only a
+page failing for 30 minutes):
+
+```sh
+python -m scraper targets add --name bb-team-stats --site bookiebashing \
+    --url https://www.bookiebashing.net/tools/betbuilder/ --parser bb_team_stats \
+    --post /api/paddy/team-fair --mode keep --stale-min 20
+python -m scraper targets disable bb-look     # keep the look job off while it runs
+python -m scraper targets log bb-team-stats -n 20
+```
+
+`bb-look` stays disabled while `bb-team-stats` runs: its `bb_builder` presses
+"Update Data" on its own page every `bb.update_every_s`, another pull of the
+builder's data, which is the load this job is built to keep down. Enable it
+only for a `look`, then disable it again.
 `pp_most` reads Paddy's most-corners / most-cards three-ways (written from
 the 29 Oct 2026 capture), its goalkeeper saves, `keeper_saves` (from the
 26 Nov 2026 capture), and its team fouls, `team_fouls` ("Team To Commit N Or

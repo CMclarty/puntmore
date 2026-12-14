@@ -71,6 +71,18 @@ every_min = 10
 parser = "bb_saves"
 post = "/api/paddy/saves-fair"
 
+# Bookie Bashing's fairs for team fouls and team shots on target, off its bet
+# builder, one team and line at a time (parsers/bb_team_stats.py; the
+# register, 14 Dec 2026). Both go to one route, each row with its market. No
+# every_min: a reload costs a pull of the builder's data, and the parser keeps
+# the page active.
+[[target]]
+name = "bb-team-stats"
+site = "bookiebashing"
+url = "https://www.bookiebashing.net/tools/betbuilder/"
+parser = "bb_team_stats"
+post = "/api/paddy/team-fair"
+
 # Bookie Bashing's Early Payout Tracker for 2-Up: a page kept open that
 # fetches its ratings about once a minute. parsers/bb_2up.py reads every
 # selection kicking off within games.within_h from the newest of them, clicks

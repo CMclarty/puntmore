@@ -119,7 +119,7 @@ import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from .. import behaviour
+from .. import behaviour, browser
 from ..rest import Rest, when
 
 LONDON = ZoneInfo("Europe/London")
@@ -263,25 +263,27 @@ def _type_line(page, line: float):
     page.keyboard.press("Tab")
 
 
-def bring_up(page, state: dict, now: float) -> bool:
+def bring_up(page, state: dict, now: float, every_s: float | None = None) -> bool:
     """The builder up: "Update Data" until "Standard View" shows, again every
-    bb.update_every_s (state["updated"]: when it last was), and a page that
-    is not the builder at all said at once. True when the data was pulled on
-    this call. Shared by every Bookie Bashing builder job (bb_saves,
-    bb_builder)."""
+    `every_s` (bb.update_every_s when None; state["updated"]: when it last
+    was), and a page that is not the builder at all said at once. True when
+    the data was pulled on this call. Shared by every Bookie Bashing builder
+    job (bb_saves, bb_builder, bb_team_stats). "Update Data" is pressed the
+    way every click is, through browser.click."""
     standard = page.get_by_text("Standard View", exact=True).first
     if page.get_by_text("Update Data", exact=True).count() == 0:
         # Not the builder at all: logged out, Bookie Bashing sends the tool's
         # url to its "How it works" page. Said at once, not after a timeout.
         raise BuilderNotReady("not the bet builder page - logged out of Bookie Bashing?")
-    if standard.is_visible() and now - state.get("updated", 0) < behaviour.get("bb.update_every_s"):
+    every = behaviour.get("bb.update_every_s") if every_s is None else every_s
+    if standard.is_visible() and now - state.get("updated", 0) < every:
         return False
     # One click does not always bring it up (a data pull that failed shows
     # as a red count by the title); a second usually does.
     tries = behaviour.get("bb.update_tries")
     for attempt in range(tries):
-        page.get_by_text("Update Data", exact=True).first.click()
         try:
+            browser.click(page, page.get_by_text("Update Data", exact=True).first)
             standard.wait_for(timeout=READY_TIMEOUT_MS)
             break
         except Exception:

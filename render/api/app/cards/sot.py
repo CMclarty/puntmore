@@ -23,7 +23,8 @@ them. A team's plain shots are not read.
 
 THE FAIR. Bookie Bashing's for that team and N, posted to /api/paddy/sot-fair,
 one row per team's "N or more" with `line` = N - 0.5 exactly as the saves and
-fouls fairs (routers/saves_ingest.py). On 10 Dec 2026 no reader posts there yet.
+fouls fairs (routers/saves_ingest.py), or with `market` "sot" to
+/api/paddy/team-fair, where the Scraper's `bb_team_stats` posts them (14 Dec 2026).
 
 A row's market key is `team_sot_<side>` (the feed's `market` is "sot", its
 `basis` "sot") and its pick "Tottenham 5+ shots on target", the team as the
