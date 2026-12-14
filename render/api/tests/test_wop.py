@@ -161,3 +161,14 @@ def test_a_wop_price_is_aged_from_when_it_was_read(client):
     assert abs((held.received - read).total_seconds()) < 1
     r = client.post("/paddy/most-prices", headers=H, json={"prices": [_wop(fresh_at="soon")]})
     assert [x["reason"] for x in r.json()["rejected"]] == ["wop: fresh_at unreadable"]
+
+
+def test_an_older_wop_read_never_overwrites_a_fresher_price(client):
+    fresh = datetime.now(timezone.utc) - timedelta(seconds=20)
+    old = fresh - timedelta(seconds=400)
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_wop(price=3.0, fresh_at=fresh.strftime("%Y-%m-%dT%H:%M:%SZ"))]})
+    client.post("/paddy/most-prices", headers=H,
+                json={"prices": [_wop(price=3.5, fresh_at=old.strftime("%Y-%m-%dT%H:%M:%SZ"))]})
+    (held,) = wop.PADDY_STORE.values()
+    assert held.price == 3.0

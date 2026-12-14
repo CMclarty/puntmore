@@ -64,22 +64,53 @@ def test_a_click_round_ends_on_the_home_tab(monkeypatch):
         assert [c for c in page.calls if c.startswith("find")] == ["find Shots", "find Popular"]
 
 
-def test_a_click_round_is_read_in_the_same_tick(monkeypatch):
-    """14 Dec 2026: the Shots prices a round brings are the only fresh team
-    SOT prices until the next round, so the page is read in this tick's read
-    pass, not up to PARSE_EVERY_S later."""
-    page = Page()
-    monkeypatch.setattr(browser, "dismiss_consent", lambda p: None)
-    monkeypatch.setattr(browser, "find_tab", lambda p, name: None)
-    monkeypatch.setattr(browser, "visible_tabs", lambda p: [])
+
+def _round_runner(said):
     r = Runner.__new__(Runner)
     r.spent, r._inner = {}, []
-    r.guard = types.SimpleNamespace(can_load=lambda *a, **k: (True, None))
-    r._say = lambda *a: None
+    r.guard = types.SimpleNamespace(can_load=lambda *a, **k: (True, None),
+                                    record_load=lambda *a, **k: None)
+    r._say = lambda name, msg: said.append(msg)
     r._snapshot_once = lambda *a: None
+    return r
+
+
+def test_a_shots_click_with_no_market_list_kept_is_said_not_nothing_new(monkeypatch, tmp_path):
+    """A click on Shots whose market list the tab does not hold (it missed
+    the pin window, or never came) leaves its prices naming nothing: the
+    round says so in the job's status and once in its log, and says
+    "nothing new" again once a market list is held (14 Dec 2026)."""
+    from scraper.capture import Capture, DiskBudget
+    from scraper.sites import SITES
+
+    class _CapPage(Page):
+        def on(self, *_):
+            pass
+
+    page = _CapPage()
+    site = SITES["paddypower"]
+    cap = Capture(page, tmp_path, DiskBudget(10), keep_first=site.keep_first, price_poll=site.price_poll)
+    brings = {"list": False}
+
+    def click(p, loc):
+        if loc == "Shots" and brings["list"]:
+            cap._keep("http", "https://apisms.paddypower.com/smspp/event-page/v5?tab=shots",
+                      '{"attachments": {"events": {"1": {}}, "markets": {"927.1": {}}}}')
+    monkeypatch.setattr(browser, "dismiss_consent", lambda p: None)
+    monkeypatch.setattr(browser, "find_tab", lambda p, name: (name, name))
+    monkeypatch.setattr(browser, "click", click)
+    monkeypatch.setattr(browser, "wait_for_feed", lambda *a, **k: False)
+    monkeypatch.setattr(browser, "read_down", lambda p: None)
+    said = []
+    r = _round_runner(said)
     t = types.SimpleNamespace(site="paddypower", name="pp", no_budget=False,
                               matches=types.SimpleNamespace(market_tabs=["Shots"]))
-    tab = types.SimpleNamespace(page=page, capture=None, url=page.url, market_tabs={},
-                                tabs_said=None, next_clicks=0, next_parse=1000.0 + runner.PARSE_EVERY_S)
+    tab = types.SimpleNamespace(page=page, capture=cap, url=page.url, market_tabs={},
+                                tabs_said=None, next_clicks=0, next_parse=0.0)
+    for _ in range(2):
+        r._open_market_tabs(t, tab, 1000.0)
+        assert tab.market_tabs == {"Shots": runner.NO_MARKET_LIST, "Popular": "clicked, nothing new"}
+    assert said == [f"{page.url}: market tabs: Shots {runner.NO_MARKET_LIST}, Popular clicked, nothing new"]
+    brings["list"] = True
     r._open_market_tabs(t, tab, 1000.0)
-    assert tab.next_parse == 0.0
+    assert tab.market_tabs == {"Shots": "clicked, nothing new", "Popular": "clicked, nothing new"}

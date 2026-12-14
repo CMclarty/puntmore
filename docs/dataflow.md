@@ -159,15 +159,20 @@ dogsreader resume`), then `GET /api/dogs-live/state` on Render (`received_at` an
      on target (10 Dec 2026) likewise: `market` `team_sot` in the same posts (from a clicked page
      whose job clicks "Shots" only), fairs to `/api/paddy/team-fair` with `market` `sot` (or
      alone to `/api/paddy/sot-fair`), a bet `market` `sot`, pick
-     "Tottenham 5+ shots on target", diagnostics → `sot` (`cards/sot.py`). Paddy re-prices a
-     team's SOT only in the poll that follows a click on Shots, so a SOT price is re-read once
+     "Tottenham 5+ shots on target", diagnostics → `sot` (`cards/sot.py`). On the one game
+     looked at (Hull v Tottenham, 14 Dec 2026; not proven as Paddy's rule) Paddy re-priced a
+     team's SOT only in the polls that follow a click on Shots, so a SOT price is re-read once
      a click round (`click.every_s`, 600 s by default, times 0.8 to 1.4) and is between 0 and
-     about 14 minutes old on Render; `sot` → `paddy_age_s` is that age (Paddy's rows carry
+     about 14 minutes old on Render. The loop clicks one page's round at a time: with several
+     clicked pages a round can run late, and that page's SOT rows then drop until its next
+     round; `sot` → `paddy_age_s` is that age (Paddy's rows carry
      `fresh_at` since 14 Dec 2026). Every SOT price past 15 minutes (`stale_paddy` equal to
      `paddy_prices_held`) means no round's poll has arrived: the job's status ("Shots clicked,
      nothing new" is normal after a page's first round: no new market list, the prices still
-     come) and `latest/<job>.json` (`team_sot` rows) say whether the Scraper read one. 14+ and
-     15+ are on Paddy's market list but never polled, so they go 15 minutes after a page's
+     come; "Shots clicked, no market list kept" means the tab holds no Shots market list, so its
+     Shots prices name nothing until a fresh page's first click brings one) and
+     `latest/<job>.json` (`team_sot` rows) say whether the Scraper read one. 14+ and 15+ were
+     on Paddy's market list but never polled on that game, so they go 15 minutes after a page's
      first round. WOPs (12 Dec
      2026): `market` `wop` in the same posts (a watch page sends them too), one per team and
      WOP, held in memory on Render (`cards/wop.py`); no fair and no bet yet, so

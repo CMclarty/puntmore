@@ -838,8 +838,9 @@ The older product decisions, settled while the coupon tracker was built.
 - **Team SOT prices are re-read every click round, and a Paddy price is aged from its read**
   (14 Dec 2026). A fault, not a new decision of Callum's: on Render the team SOT rows showed
   for about 15 minutes after a match page was opened and then went (Hull v Tottenham, 14 Dec
-  2026: every SOT price 1161 s old, the fouls 42 s). The Scraper's samples showed why. Paddy's
-  page fetches the Shots market list (the event-page naming the SOT markets) on the first click
+  2026: every SOT price 1161 s old, the fouls 42 s). The Scraper's samples showed why, on that
+  one game (three page loads); what follows about Paddy's page was seen there, not proven as
+  Paddy's rule. Paddy's page fetches the Shots market list (the event-page naming the SOT markets) on the first click
   on Shots only; on every click on Shots, the later ones included, it polls the Shots prices
   within 2 s (getMarketPrices, about every 5 s while Shots is on screen; the prices had moved
   by the 07:30 round), and back on Popular it polls Popular's markets alone. At about 1 MB
@@ -856,15 +857,25 @@ The older product decisions, settled while the coupon tracker was built.
   `targets.toml` are unchanged. With `click.every_s` at its default (600 s times 0.8 to 1.4,
   8 to 14 minutes between rounds; up to 841 s seen on 14 Dec 2026) a SOT price is 0 to about
   14 minutes old on Render, inside the 15; a round later than that lets it go until the next
-  one, at its true age. 14+ and 15+, on the market list but never polled, go 15 minutes after
-  a page's first round. The fixture from a real Shots payload owed since 10 Dec 2026 is cut
+  one, at its true age. The loop clicks one page's round at a time, so with several clicked
+  pages (and watch pages to load) a round can run late, and that page's SOT rows then drop
+  until its next round. 14+ and 15+, on the market list but never polled on that game, go
+  15 minutes after a page's first round. The fixture from a real Shots payload owed since 10 Dec 2026 is cut
   (`scraper/tests/fixtures/pp_most/12-*` to `16-*`). The builder's calls, not Callum's:
   keeping each tab's payloads rather than changing the round (ending a round on Shots, or
   alternating, would leave the saves, fouls and WOPs unpolled for up to 14 minutes, and the
   page already polls Shots during the 15 to 20 s the round stays there); two polls and eight
   tabs kept per page; `fresh_at` on every Paddy per-team and WOP row, not on SOT alone (the
   others are polled every 5 s, so it changes little for them); an unreadable `fresh_at`
-  refusing its row; the round read in the same tick.
+  refusing its row; the round read in the same tick. Hardened the same day after review, also
+  the builder's calls: what a page keeps is at most 6 MB (`PIN_BYTES`), the oldest dropped
+  first but never a tab's market list while a poll of that tab is kept; the newest poll of
+  each market set is kept (up to four sets a tab), not the newest two, so a cycle's other calls
+  cannot push the Shots poll out; a market list is replaced only by one for the same event
+  naming at least as many markets; a click round that leaves a job's market tab with no
+  market list held says "clicked, no market list kept" in the job's status and log; and
+  Render keeps, for each line, the price read last, so a post sent late never replaces a
+  fresher price.
 
 ### Design
 

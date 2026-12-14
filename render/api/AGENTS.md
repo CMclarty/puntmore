@@ -920,7 +920,9 @@ Pinnacle's fair reference, joined on the same fixture id.
   A Paddy keeper, fouls, SOT or WOP row may carry `fresh_at`, when the Scraper
   read the price (14 Dec 2026); `received` is then that time, never later than
   the post, so a price resent each minute is aged from its read, and an
-  unreadable one refuses the row. A row without it is aged from its post.
+  unreadable one refuses the row. A row without it is aged from its post. A
+  read older than the price held for the same line never replaces it
+  (`saves.newer_reads`).
   The stores' 36 h TTLs only bound memory; each holds 20,000 entries (72 hours
   of games at 16 lines, with room), evictions counted. **The most rows do not
   have this yet**: a most price not resent stays priceable for 36 h.

@@ -128,6 +128,9 @@ OPENER_SAY_S = 600
 # click round that finds none of the job's other market tabs gives the page's
 # clicked slot up (_give_up_clicks).
 HOME_TAB = "Popular"
+# A click round's state for a job market tab whose market list the tab does
+# not hold (capture.py `clicked`): its prices come but name nothing.
+NO_MARKET_LIST = "clicked, no market list kept"
 
 
 class Tab:
@@ -1413,7 +1416,8 @@ class Runner:
         mouse, then waits for the page's own network to bring the tab's
         markets in, then reads down them. What happened to each is kept on
         the tab for the status report: loaded | clicked, nothing new |
-        not offered | not clicked (budget) | click failed. A click that
+        clicked, no market list kept | not offered | not clicked (budget) |
+        click failed. A click that
         navigates counts as a load. "clicked, nothing new" is no new market
         list: Paddy's page fetches a tab's market list on the first click on
         it only, and on a later click only polls that tab's prices (seen 14 Dec
@@ -1469,6 +1473,13 @@ class Runner:
                 browser.read_down(page)
             except Exception:
                 pass
+            # A job market tab whose market list the tab does not hold (its
+            # first click's answer missed the pin window, or never came): its
+            # prices cannot be named, so the round says so rather than
+            # "nothing new" (14 Dec 2026). In the status, and once in the
+            # log, as every change of these states is.
+            if name != HOME_TAB and cap.has_market_list(f"tab:{label}") is False:
+                tab.market_tabs[name] = NO_MARKET_LIST
         tab.next_clicks = schedule.next_clicks_at(now)
         # Read in this tick's read pass, not up to PARSE_EVERY_S later: the
         # prices a click on Shots brought are the only fresh team SOT prices

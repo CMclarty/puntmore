@@ -32,8 +32,9 @@ it however often it is re-sent. A row without it is aged from its post, as
 before (`bb_saves`, an older Scraper). A Paddy price row says when the
 Scraper read it (`fresh_at`, 14 Dec 2026): the time of the newest payload of
 Paddy's page that carried it. Then `received` is that time, never later than
-the post, so a price resent each minute is as old as its read, not as its
-post: a team's shots on target are read only when the sweep clicks Shots
+the post, and a price read earlier than the one held for the same line never
+replaces it (`newer_reads`), so a price resent each minute is as old as its
+read, not as its post: a team's shots on target are read only when the sweep clicks Shots
 (cards/sot.py), and were shown as new for up to 15 minutes after their read
 went stale. A row without it is aged from its post (an older Scraper). The
 stores' own TTLs only bound memory.
@@ -79,7 +80,7 @@ from datetime import datetime, timezone
 
 from ..config import settings
 from ..normalise import team_similarity
-from ..ttl_cache import TTLCache
+from ..ttl_cache import MISS, TTLCache
 from .value import CardValueRow, _market_label
 
 # The stores' TTLs bound memory only: what is PRICED is decided by the
@@ -209,8 +210,26 @@ def store_paddy(entries: list[PaddyLine], now: datetime | None = None, *,
     now = now or _utcnow()
     for e in entries:
         e.received = now if e.made is None else min(now, e.made)
-    (market or MARKET).prices.set_many(
-        ((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e) for e in entries)
+    (market or MARKET).prices.set_many(newer_reads(
+        (market or MARKET).prices,
+        (((e.home.lower(), e.away.lower(), e.kickoff.date(), e.side, e.n), e) for e in entries)))
+
+
+def newer_reads(store: TTLCache, items) -> list[tuple]:
+    """The (key, entry) pairs to store: for each key the entry read last
+    (`received`), never one older than the entry already held (a drop file
+    sent late must not take a fresher price's place; 14 Dec 2026)."""
+    best: dict = {}
+    for k, e in items:
+        if k not in best or e.received >= best[k].received:
+            best[k] = e
+    out = []
+    for k, e in best.items():
+        held = store.peek(k)
+        if held is not MISS and held.received > e.received:
+            continue
+        out.append((k, e))
+    return out
 
 
 def _parse_time(raw: str) -> datetime | None:

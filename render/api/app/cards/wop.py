@@ -15,9 +15,9 @@ per team and WOP, posted in the same batches as the saves to
     1g5c2k  <Team> 1+ goals, <Team> 5+ corners & the other team 2+ cards
 
 Held in memory like the per-team markets' prices (cards/saves.py): the newest
-post for each (home, away, kick-off day, side, wop) wins, stamped `received`
+read for each (home, away, kick-off day, side, wop) wins, stamped `received`
 (when the Scraper read it, the row's `fresh_at`, as the saves' prices are;
-else the post), and a price older than PADDY_MAX_AGE_S (the saves', 15 min;
+else the post; an older read never replaces a newer one, `saves.newer_reads`), and a price older than PADDY_MAX_AGE_S (the saves', 15 min;
 the Scraper resends every minute) is stale. The store's TTL only bounds memory.
 
 NOT YET (slice 2): the fair, from a Bookie Bashing Betbuilder Coupon posted to
@@ -70,7 +70,7 @@ def store_paddy(entries: list[PaddyWop], now: datetime | None = None) -> None:
     now = now or saves._utcnow()
     for e in entries:
         e.received = now if e.made is None else min(now, e.made)
-    PADDY_STORE.set_many((key(e), e) for e in entries)
+    PADDY_STORE.set_many(saves.newer_reads(PADDY_STORE, ((key(e), e) for e in entries)))
 
 
 def status(now: datetime | None = None) -> dict:
