@@ -141,7 +141,8 @@ prices are `scraper_prices` files that the Hub posts to Render.
   a status note (never "match", never players summed). Its first aim is the
   load: one team and stat a call, nearest kick-off first, each read again
   after an hour, "Update Data" pressed only when a read is due and the
-  page's data is an hour old. Rows are held in `data/bb_team_stats.json`
+  page's data is an hour old; about 45 ladders an hour, past which the
+  furthest games lapse and the status says how many are left unread. Rows are held in `data/bb_team_stats.json`
   and sent each minute with `fresh_at` (the pull) until 6600 s old. It
   presses only "Update Data" and the line box, both through `browser.click`,
   and types only in the line box; a second page running it is refused.

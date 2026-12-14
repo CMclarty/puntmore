@@ -93,15 +93,24 @@ players summed. Load on Bookie Bashing first: a call reads at most one team
 and stat (about 5 to 10 seconds of the loop, carried to the next call past
 20 s), nearest kick-off first; each is read again once its data is an hour
 old; "Update Data" (the only request, about 60 MB) is pressed only when a
-read is due and the page's data is an hour old, a failed pull held 10
-minutes. For 6 games that is 1 pull and 24 team-and-stat reads an hour. The
+read is due and the page's data is an hour old, watched up to a minute for
+landing (a late landing is never pressed again), a failed pull held 10
+minutes. For 6 games that is 1 pull and 24 team-and-stat reads an hour.
+Capacity is about 45 ladders (team-and-stat reads) an hour: a call a minute,
+less the pulls and the ladders carried over. With more due than that the
+queue, nearest kick-off first, keeps the nearest games fresh and lets the
+furthest lapse (no fair sent for them); the job's status says how many
+ladders are left unread for lack of time, and when more are due than an
+hour reads. A Total Odds that has not moved off the line before's is taken
+only once it has held 3 s under the new line's bet text. The
 rows read are held in `data/bb_team_stats.json` and sent each minute, each
 with `fresh_at` (the pull), until 6600 s old. It presses only "Update Data"
 and the line box and types only there: it never writes to Callum's account.
 Its docstring lists what was seen on the real page and what is still to be
 checked live. The job (mode keep; no `every_min`, since a reload costs a
-pull and the parser keeps the page active, so `stale_min` reloads only a
-page failing for 30 minutes):
+pull). The parser marks the page active on every call that works and, on
+failing calls, for their first 30 minutes; `--stale-min 20` then reloads a
+page that has kept failing, about 50 minutes after it started to fail:
 
 ```sh
 python -m scraper targets add --name bb-team-stats --site bookiebashing \

@@ -13,6 +13,8 @@ import importlib
 import json
 import os
 import pathlib
+import time
+import types
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -30,6 +32,7 @@ NOW = datetime(2026, 12, 14, 13, 50, tzinfo=LONDON)          # the Monday the pa
 HULL_TOT = {"home": "Hull", "away": "Tottenham", "kickoff": "2026-12-14T20:00:00Z",
             "label": "Hull v Tottenham - 20:00 [C] [S]"}
 FOULS, SOT = mod.BY_MARKET["fouls"], mod.BY_MARKET["sot"]
+PULL_WAIT_S = mod.PULL_WAIT_S           # the module's own, before the tests' fast setting
 
 
 def _page(name: str) -> str:
@@ -482,6 +485,105 @@ def test_a_pull_that_does_not_land_is_tried_again_only_after_the_retry(page, _is
     with pytest.raises(saves.BuilderNotReady):
         mod.bb_team_stats(page, _Capture())
     assert page.evaluate("UPDATES") == 2
+
+
+def test_a_pull_is_watched_for_a_minute():
+    """About 60 MB: a pull can land late, and a late landing taken for a
+    failure would be pressed again (a second pull) after PULL_RETRY_S."""
+    assert PULL_WAIT_S >= 60
+
+
+def _fake_time(page, land_after_s=None):
+    """The parser's clock and sleep, run fast: each sleep moves the clock on by
+    its length. With land_after_s, Update Data's pull lands (the counter reset)
+    that long after it was pressed, by this clock."""
+    clock = {"t": time.time(), "pressed": None, "landed": False}
+
+    def sleep(s):
+        clock["t"] += s
+        time.sleep(min(s, 0.01))
+        if land_after_s is None or clock["landed"]:
+            return
+        if clock["pressed"] is None and page.evaluate("UPDATES"):
+            clock["pressed"] = clock["t"]
+        if clock["pressed"] is not None and clock["t"] - clock["pressed"] >= land_after_s:
+            page.evaluate("showAge(2)")
+            clock["landed"] = True
+    return types.SimpleNamespace(time=lambda: clock["t"], sleep=sleep), clock
+
+
+def test_a_pull_that_lands_after_40_seconds_is_taken_and_not_pressed_again(page, _isolated, monkeypatch):
+    clock = _isolated
+    monkeypatch.setattr(mod, "PULL_WAIT_S", PULL_WAIT_S)
+    _knobs(page, no_land=True)                                  # only the fake clock lands it
+    fake, seen = _fake_time(page, land_after_s=40)
+    monkeypatch.setattr(mod, "time", fake)
+    rows = _call(page, clock)
+    assert seen["landed"] and "data pulled" in rows.said and "did not land" not in rows.said
+    assert page.evaluate("UPDATES") == 1
+    rows = _call(page, clock)                                   # the next call reads, and does not pull
+    assert page.evaluate("UPDATES") == 1
+    assert {(r["market"], r["team"]) for r in rows} == {("fouls", "Hull")}
+
+
+def test_a_total_two_seconds_behind_the_bet_text_is_never_taken_for_the_new_line(page, _isolated, monkeypatch):
+    """The bet text names the new line at once; Total Odds still shows the
+    previous line's price for 2 s. Unmoved, it is not taken until it has held
+    SAME_HOLD_S (3 s), so it is never the previous line's price."""
+    clock = _isolated
+    monkeypatch.setattr(mod, "STABLE_S", 1.2)
+    assert mod.SAME_HOLD_S >= 3
+    _knobs(page, late=2000)
+    hull = {}
+    for _ in range(4):
+        hull = _ladder_rows(_call(page, clock), "fouls", "Hull")
+        if hull:
+            break
+    assert sorted(hull) == [n - 0.5 for n in FOULS.at_least]
+    assert hull[9.5] == 1.42 and hull[12.5] == 2.77
+    page.evaluate("stat.value = 'fouls'")                       # the fake's own price for each line
+    own = {n - 0.5: float(page.evaluate(f"price('Hull', {n}).toFixed(2)")) for n in FOULS.at_least}
+    assert hull == own
+
+
+def test_only_the_premier_league_itself_is_chosen_never_premier_league_2():
+    assert mod.is_competition("English Premier League (21/21)")
+    for label in ("English Premier League 2 - Div 1 (9/9)", "English Premier League", "English Championship (12/12)"):
+        assert not mod.is_competition(label)
+
+
+def test_a_page_left_on_premier_league_2_is_moved_to_the_premier_league(page, _isolated):
+    page.evaluate("""() => {
+        const o = new Option('English Premier League 2 - Div 9 (3/3)', 'epl2-test');
+        comp.insertBefore(o, comp.firstChild); comp.value = 'epl2-test'; }""")
+    rows = _call(page, _isolated)
+    chosen = [v for what, v in page.evaluate("SELECTS") if what == "competition"]
+    assert chosen and all(mod.is_competition(v) for v in chosen)
+    assert rows
+
+
+def test_ten_games_slower_than_an_hour_can_read_lapse_the_furthest_never_the_nearest(page, _isolated):
+    """Ten games, 40 ladders, and a call only every 2 minutes (30 an hour):
+    the nearest games are read, and read again each hour; the furthest wait,
+    said in the status with their count."""
+    clock = _isolated
+    _within(147)                     # Hull v Tottenham, 19 Dec's five games, 20 Dec's four to 16:30
+    rows = _call(page, clock, minutes=2)
+    assert "39 ladders left unread for lack of time" in rows.said
+    for _ in range(89):                                         # three hours at a call every 2 minutes
+        rows = _call(page, clock, minutes=2)
+    homes = {r["home"] for r in rows}
+    nearest = ["Hull", "Brentford", "Bournemouth", "Leeds", "Man City", "Liverpool"]
+    assert set(nearest) <= homes                                # held fresh, read every hour
+    assert "Arsenal" not in homes                               # the furthest lapse
+    assert "ladders left unread for lack of time" in rows.said
+
+
+def test_more_ladders_than_an_hour_reads_is_said(page, _isolated):
+    _within(0)                                                  # every game listed: 21, 84 ladders
+    rows = _call(page, _isolated)
+    assert "83 ladders left unread for lack of time" in rows.said
+    assert f"more than an hour reads (about {mod.LADDERS_PER_HOUR})" in rows.said
 
 
 def test_a_builder_not_drawn_is_brought_up_first(chrome, _isolated):

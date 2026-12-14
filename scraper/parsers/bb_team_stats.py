@@ -15,15 +15,18 @@ The page is https://www.bookiebashing.net/tools/betbuilder/, signed in.
 
 SEEN ON THE REAL PAGE, 14 Dec 2026 (the `bb-look` job's saved pages,
 data/dumps/bb-look-20261214-{134858,134945,135026,135058}; cut into
-tests/fixtures/bb_team_stats/, each file's first line naming its dump: the
-tool's own part, its Save Bet panel left out, never the page's head, which
-holds the account's details):
+tests/fixtures/bb_team_stats/, each file's first line the day it was saved:
+the tool's own part, its Save Bet panel and the help link's address left out,
+never the page's head, which holds the account's details;
+fouls_players_only.html is a real page with the two team options taken out
+by hand):
 - The stat chain: "Bookiebashing Lines", "Soccer", "BB Player/Team Stats",
   then one select holding "BB xSOT", "BB xShots", ..., "BB xFouls", "BB
   xFouls Won", ..., "BB xSaves", ... (one select: switching stat is one
   choice in it).
 - Then "Competition" ("English Premier League (21/21)", a "Featured" group
-  then A-Z), "Search", "Game(s)" ("all (21) - 20:00", day groups like "Sat
+  then A-Z; the list also holds "English Premier League 2 - Div 1 (9/9)", so
+  only a label starting "English Premier League (" is taken), "Search", "Game(s)" ("all (21) - 20:00", day groups like "Sat
   (5) - 12:30 19th", then each game: "Hull v Tottenham - 20:00 [C] [S]",
   "Brentford v Newcastle - 12:30 19th"), "Player" and a "Team" select
   (empty). Player lists "match", then the players and the two TEAMS by name,
@@ -59,8 +62,16 @@ ASSUMED, NOT SEEN (check live with `python -m scraper look` and a dump):
   this types the same way, then Shift+Tab back into the box, and clicks it
   again only when the focus is not there);
 - that "Update Data" on a drawn builder resets the counter to a few seconds
-  once the data has landed (the pull is taken as landed only then; a page
-  with no counter at all is taken on "Standard View", as bb_saves takes it);
+  once the data has landed, within PULL_WAIT_S (60 s) of the press (the
+  pull is taken as landed only then; a page with no counter at all is taken
+  on "Standard View", as bb_saves takes it);
+- that Total Odds catches up with the bet text within SAME_HOLD_S (3 s): a
+  total still unmoved after that is taken as this line's price (two lines
+  can price alike), and one slower than READ_WAIT_S (5 s) is no price, the
+  line typed once more;
+- that a call reads about LADDERS_PER_HOUR (45) ladders an hour: an
+  estimate (a call a minute, less the pulls and the ladders carried over),
+  not measured on the live page;
 - that a Period other than Match would change the bet's words (Period is set
   to Match anyway, only when it shows something else);
 - how a game further out writes its day ("19th" seen; parse_game_label also
@@ -70,8 +81,9 @@ A PRICE IS TAKEN ONLY WITH PROOF it is this item's (`fair_shown`): the bet
 text reads exactly "<Home> v <Away> - <Team> (Over <line> <words>)", words
 "fouls" or "shots on target", the game and team as the builder writes them;
 and Total Odds has settled: the same text twice `bb.settle_s` apart with
-that bet text, and either moved off what showed before the line was typed or
-held STABLE_S (two teams can price alike). The fair must be a number above 1
+that bet text, and either moved off what showed before the line was typed or,
+not moved, held SAME_HOLD_S under that bet text (two lines can price alike;
+a slow recompute must not hand this line the line before's price). The fair must be a number above 1
 and at most bb_saves.MAX_FAIR (1000). Otherwise no row. A line with no price
 is typed once more; two lines in a row with none end the ladder, and so does
 a fair past LADDER_STOP_FAIR (each higher line is longer still, and no Paddy
@@ -96,7 +108,12 @@ odds very rarely change". Only "Update Data" makes a request (the builder's
 model, about 60 MB); choosing and typing are worked in the page.
 - An ITEM is one game, one stat, one team: one ladder. A call reads at most
   ONE item (about 5 to 10 seconds of the single loop; a ladder cut short by
-  CALL_BUDGET_S is carried on next call), nearest kick-off first.
+  CALL_BUDGET_S is carried on next call), nearest kick-off first. A call
+  that pulls first watches the pull land for up to PULL_WAIT_S (60 s).
+- CAPACITY: about LADDERS_PER_HOUR (45) ladders an hour. With more due than
+  that, the queue being nearest kick-off first, the nearest games are read
+  again each hour and the furthest lapse (no fair sent), never the nearest;
+  the status says how many ladders are left unread for lack of time.
 - An item is read again only once the pull it was read from is REREAD_S old.
 - The data is pulled only when an item is due (or the game list is REREAD_S
   old) and this page's own pull is REREAD_S old, or the page is fresh: about
@@ -170,20 +187,23 @@ STATS = (
 BY_MARKET = {s.market: s for s in STATS}
 SECTION = "BB Player/Team Stats"
 COMPETITION = "English Premier League"
+COMPETITION_LABEL = COMPETITION + " ("      # "English Premier League (21/21)"; never "... League 2 - Div 1 (9/9)"
 
 REREAD_S = 3600             # an item is read again once the pull it came from is this old; pulls this far apart
 PULL_RETRY_S = 600          # per job: after a pull that did not land
 PULL_PROOF_S = 60           # the counter at most this after a pull: it landed
-PULL_WAIT_S = 20.0          # how long a pull is watched for landing
+PULL_WAIT_S = 60.0          # how long a pull (about 60 MB) is watched for landing; a late one is not pressed again
 NO_TEAMS_RETRY_S = 3600     # a game whose Player list names no team is tried again this much later
 NOT_LISTED_RETRY_S = 3600   # a game, or a stat, the builder does not list: tried again this much later
 LADDER_STOP_FAIR = 50.0     # a fair past this ends the ladder (higher lines only longer)
 AWAY_LINE = 0.5             # typed first when the box already holds the line: never a ladder line
 CALL_BUDGET_S = 20.0        # a call, about; a ladder not done is carried to the next
-LINE_NEEDS_S = 4.0          # budget left to type another line
+LINE_NEEDS_S = 6.0          # budget left to type another line (READ_WAIT_S and the typing)
 STEP_TIMEOUT_MS = 5000      # every Playwright call
-READ_WAIT_S = 3.0           # a typed line's price settling
-STABLE_S = 1.2              # a price the same as before the typing counts once held this long
+READ_WAIT_S = 5.0           # a typed line's price settling
+STABLE_S = 1.2              # a no-price that moved off the total before the typing counts once held this long
+SAME_HOLD_S = 3.0           # a total NOT moved off the one before the typing counts only once held this long
+LADDERS_PER_HOUR = 45       # about what an hour of calls reads (a call a minute, less pulls and carried ladders)
 FAIR_LIMIT_S = 7200         # Render's FAIR_MAX_AGE_S (render/api/app/cards/saves.py)
 FAIR_MARGIN_S = 600         # the fairs handed over stay this far inside it
 FAIL_RELOAD_S = 1800        # a page failing this long is no longer marked active (a stale reload)
@@ -334,6 +354,12 @@ def _shown(page) -> dict:
     return page.evaluate(_SHOWN_JS)
 
 
+def is_competition(label: str) -> bool:
+    """The Premier League's own label, "English Premier League (21/21)": never
+    "English Premier League 2 - Div 1 (9/9)", which the list also holds."""
+    return _norm(label).startswith(COMPETITION_LABEL)
+
+
 def _selected(sel) -> str:
     return _norm(sel.evaluate(_SELECTED_JS))
 
@@ -404,7 +430,7 @@ def _pull(page, state: dict, job: dict, t: float, said: list) -> bool | None:
             state["updated"] = 0
             raise BuilderNotReady("Update Data pressed and the data counter did not reset "
                                   f"({'none shown' if age is None else f'{age}s since data update'})")
-        page.wait_for_timeout(500)
+        time.sleep(0.5)
     job.pop("pull_failed_at", None)
     state["unlisted"] = {}
     said.append(f"data pulled at {_hhmm(t)}")
@@ -420,8 +446,8 @@ def _read_games(page, job: dict, now: datetime, t: float, said: list) -> None:
     comp = _field_select(page, "Competition")
     if comp.count() == 0:
         raise BuilderNotReady("no Competition select on the builder")
-    if not _selected(comp).startswith(COMPETITION):
-        if _select_prefix(comp, COMPETITION) is None:
+    if not is_competition(_selected(comp)):
+        if _select_prefix(comp, COMPETITION_LABEL) is None:
             job["games"], job["games_at"] = [], t
             said.append(f"no {COMPETITION} under Competition")
             return
@@ -528,8 +554,8 @@ def _point(page, state: dict, job: dict, game: dict, stat: Stat, side: str, key:
         return None
     page.wait_for_timeout(300)
     comp = _field_select(page, "Competition")
-    if not _selected(comp).startswith(COMPETITION):
-        if _select_prefix(comp, COMPETITION) is None:
+    if not is_competition(_selected(comp)):
+        if _select_prefix(comp, COMPETITION_LABEL) is None:
             return None
         acts.append(COMPETITION)
         page.wait_for_timeout(400)
@@ -567,8 +593,10 @@ def _point(page, state: dict, job: dict, game: dict, stat: Stat, side: str, key:
 def _settled(page, game: dict, team: str, line: float, stat: Stat, before: str | None) -> float | None:
     """This item's fair once it has settled (the docstring's proof), or None:
     the bet never read as this item, or no price at it (a dash, "Infinity",
-    past MAX_FAIR), within READ_WAIT_S; a no-price held STABLE_S under the
-    right bet text is taken as no price at once."""
+    past MAX_FAIR), within READ_WAIT_S. Under the right bet text a total that
+    moved off `before` is taken once two reads agree (a no-price once held
+    STABLE_S); one that has NOT moved only once held SAME_HOLD_S, so a slow
+    recompute never hands this line the line before's price."""
     settle = behaviour.get("bb.settle_s")
     end = time.time() + READ_WAIT_S
     want = _norm(bet_text(game, team, line, stat))
@@ -580,8 +608,9 @@ def _settled(page, game: dict, team: str, line: float, stat: Stat, before: str |
             last, since = seen, time.time()
         elif seen[0] == want:
             fair = fair_shown(s, game, team, line, stat)
-            held = time.time() - since >= STABLE_S
-            if fair is not None and (seen[1] != _norm(before) or held):
+            moved = seen[1] != _norm(before)
+            held = time.time() - since >= (STABLE_S if moved else SAME_HOLD_S)
+            if fair is not None and (moved or held):
                 return fair
             if fair is None and held:
                 return None
@@ -668,6 +697,20 @@ def held(job: dict, now: datetime, t: float) -> tuple[list[dict], dict]:
         made = _iso(it["fresh_at"])
         rows.extend({**r, "fresh_at": made} for r in it["rows"])
     return rows, info
+
+
+def _waiting_said(job: dict, now: datetime, t: float, unlisted: dict, said: list) -> None:
+    """The ladders due and not read, said plainly: one is read a call, nearest
+    kick-off first, so past about LADDERS_PER_HOUR the furthest games' fairs
+    lapse while the nearest stay fresh."""
+    n = len(due(job, now, t, unlisted))
+    if not n:
+        return
+    line = (f"{n} ladder{'' if n == 1 else 's'} left unread for lack of time "
+            f"(one read a call, nearest kick-off first)")
+    if n > LADDERS_PER_HOUR:
+        line += f"; more than an hour reads (about {LADDERS_PER_HOUR}): the furthest games' fairs lapse"
+    said.append(line)
 
 
 def _held_said(job: dict, t: float, said: list, info: dict, n: int) -> None:
@@ -880,4 +923,5 @@ def bb_team_stats(page, capture) -> Rows:
         _save_job()
     rows, info = held(job, now, t)
     _held_said(job, t, said, info, len(rows))
+    _waiting_said(job, now, t, state.get("unlisted", {}), said)
     return Rows(rows, "; ".join(said) or None)

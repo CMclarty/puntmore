@@ -811,25 +811,30 @@ The older product decisions, settled while the coupon tracker was built.
   of it, matched whole (any case), with the event's own team names, as Paddy wrote every team on
   the nine games of 11 Dec 2026; a market taken as a WOP market only by both its name and its
   type; the same WOP in two markets one row when the prices agree and none when they differ.
-- **Team fouls and team SOT fairs come from the bet builder** (14 Dec 2026, Callum). Bookie
-  Bashing's fair for a team's "N or more fouls" and "N or more shots on target" is read off its
-  bet builder (`/tools/betbuilder/`), one team and line at a time, not off the Betbuilder
-  Coupon: the coupon does not generalise these presets. Nothing is created in Callum's Bookie
-  Bashing account: no preset, coupon, saved bet or tracker entry; the reader presses only
-  "Update Data" and types only in the line box. The Scraper job `bb-team-stats` runs the parser
-  `bb_team_stats` (BB Player/Team Stats, then BB xFouls or BB xSOT, English Premier League,
-  Player the team, Over, Period Match) and posts both markets to one route,
-  `POST /api/paddy/team-fair` (`ingest`), each row carrying `market` (`fouls` | `sot`) and
-  stored by that market's rules; `/api/paddy/fouls-fair` and `/api/paddy/sot-fair` stay. A
-  price is kept only when the bet text names the game, the team, "Over <line>" and the stat,
-  and Total Odds has settled; a game whose Player list does not name the team gives no row (no
-  match total, no summed players). The builder's calls, not Callum's: English Premier League
-  games inside the job's window only; fouls N = 9..16 and SOT N = 3..15 (Paddy's listed lines);
-  one team and stat a call, nearest kick-off first, each read again after an hour; "Update
-  Data" pressed only when there is a read due and the page's data is an hour old, a failed
-  pull held 10 minutes; `fresh_at` the time of that pull, so a fair is aged from the data;
-  a ladder ending at a fair over 50 or two lines in a row unpriced; rows held and sent each
-  minute until their fair is 6600 s old; one route with `market` rather than two jobs.
+- **Team fouls and team SOT fairs come from the bet builder** (14 Dec 2026). Callum's
+  instruction is "Go live with team sot and team Fouls" (10 Dec 2026, above); how they go live
+  is the builder's choice made to carry it out, not Callum's own design. Bookie Bashing's fair
+  for a team's "N or more fouls" and "N or more shots on target" is read off its bet builder
+  (`/tools/betbuilder/`), one team and line at a time, not off the Betbuilder Coupon: the
+  coupon does not generalise these presets. Nothing is created in Callum's Bookie Bashing
+  account: no preset, coupon, saved bet or tracker entry; the reader presses only "Update
+  Data" and types only in the line box. The parser is `bb_team_stats` (BB Player/Team Stats,
+  then BB xFouls or BB xSOT, English Premier League, Player the team, Over, Period Match); the
+  Scraper job `bb-team-stats` that runs it is added and enabled after the deploy. It posts
+  both markets to one route, `POST /api/paddy/team-fair` (`ingest`), each row carrying
+  `market` (`fouls` | `sot`) and stored by that market's rules; `/api/paddy/fouls-fair` and
+  `/api/paddy/sot-fair` stay. A price is kept only when the bet text names the game, the team,
+  "Over <line>" and the stat, and Total Odds has settled; a game whose Player list does not
+  name the team gives no row (no match total, no summed players). The builder's calls, not
+  Callum's: the bet builder as the source; one route with `market` rather than two jobs;
+  English Premier League games inside the job's window only; fouls N = 9..16 and SOT N = 3..15
+  (Paddy's listed lines); one team and stat a call, nearest kick-off first, each read again
+  after an hour, so about 45 ladders an hour and, past that, the furthest games lapse; "Update
+  Data" pressed only when there is a read due and the page's data is an hour old, watched a
+  minute for landing, a failed pull held 10 minutes; `fresh_at` the time of that pull, so a
+  fair is aged from the data; a total not moved off the line before's taken only once it has
+  held 3 s; a ladder ending at a fair over 50 or two lines in a row unpriced; rows held and
+  sent each minute until their fair is 6600 s old.
 
 ### Design
 
