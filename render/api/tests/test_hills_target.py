@@ -66,21 +66,28 @@ def test_scottish_premiership_fixtures_any_day():
     assert got[0]["competition"] == "Scottish Premiership"
 
 
-def test_cup_finals_by_round_name_or_as_the_only_fixture():
-    sat = _next(5)
+def test_domestic_cup_fixtures_any_round_any_day():
+    sat, wed = _next(5), _next(2)
     rows = [
-        _fx("sf1", 19, sat, rnd="Semi-final"), _fx("sf2", 19, sat, rnd="Semi-finals"),
-        _fx("ucl", 7, sat, rnd={"name": "Final"}),
-        _fx("efl", 21, sat),                                   # no round sent, only one
+        _fx("qf", 21, wed, rnd="Quarter-finals"), _fx("r3a", 19, sat),
+        _fx("r3b", 19, sat, home="Leeds"), _fx("fin", 19, sat, rnd="Final"),
         _fx("x", 99, sat),                                     # not a boosted competition
     ]
     got = {f["fixture_id"]: f["competition"] for f in target.eligible(rows)}
-    assert got == {"ucl": "Champions League final", "efl": "EFL Cup final"}
+    assert got == {"qf": "EFL Cup", "r3a": "FA Cup", "r3b": "FA Cup", "fin": "FA Cup final"}
+    assert target.DOMESTIC_CUPS == (target.FA_CUP, target.EFL_CUP)
 
 
-def test_a_cup_with_several_unnamed_rounds_lists_none_of_them():
+def test_champions_league_final_by_round_name_or_as_the_only_fixture():
     sat = _next(5)
-    assert target.eligible([_fx("a", 19, sat), _fx("b", 19, sat, home="Leeds")]) == []
+    named = [_fx("sf", 7, sat, rnd="Semi-final"), _fx("ucl", 7, sat, rnd={"name": "Final"})]
+    assert [f["competition"] for f in target.eligible(named)] == ["Champions League final"]
+    assert [f["fixture_id"] for f in target.eligible([_fx("only", 7, sat)])] == ["only"]
+
+
+def test_champions_league_with_several_unnamed_rounds_lists_none_of_them():
+    sat = _next(5)
+    assert target.eligible([_fx("a", 7, sat), _fx("b", 7, sat, home="Leeds")]) == []
 
 
 # --- the team's target ------------------------------------------------------------

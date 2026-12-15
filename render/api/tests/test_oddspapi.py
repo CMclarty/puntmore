@@ -192,6 +192,25 @@ def test_a_sweep_costs_a_few_requests_however_many_games_and_caches(monkeypatch)
     assert src.last_sweep["catalogue_total_markets"] == 4   # corners x2, cards, goals
 
 
+def test_the_paddy_tool_sweeps_the_domestic_cups_on_top_of_the_shared_list(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "oddspapi_tournament_ids", "17,18,24,8,23,35,34,238,7,679,23755,11,27")
+    monkeypatch.setattr(settings, "oddspapi_tournaments_per_request", 5)
+    assert op.DOMESTIC_CUPS == (19, 21)                # the FA Cup, the EFL Cup
+    fake = _Fake()
+    op.OddsPapiPaddySource(fake, extra_tournaments=op.DOMESTIC_CUPS).get_events()
+    paddy = [c[1]["tournamentIds"] for c in fake.calls
+             if c[0] == "/odds-by-tournaments" and c[1]["bookmakers"] == "paddypower"]
+    # still three requests a book: the cups ride in the last chunk of five
+    assert paddy == ["17,18,24,8,23", "35,34,238,7,679", "23755,11,27,19,21"]
+
+
+def test_the_app_gives_the_paddy_source_the_domestic_cups():
+    import inspect
+    from app import main
+    assert "extra_tournaments=DOMESTIC_CUPS" in inspect.getsource(main)
+
+
 def test_the_daily_request_budget_stops_the_client(monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings, "oddspapi_daily_request_budget", 0)

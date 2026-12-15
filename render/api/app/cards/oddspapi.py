@@ -95,6 +95,11 @@ TOURNAMENT_SPORT_KEYS = {
     27: "soccer_uefa_euro_qualification",
 }
 
+# The FA Cup and the EFL Cup (Sofascore ids). Not in the shared list
+# (`oddspapi_tournament_ids`), which the coupon tracker reads too: the Paddy
+# tool and Hills each sweep them as `extra_tournaments` (Callum, 15 Dec 2026).
+DOMESTIC_CUPS = (19, 21)
+
 # OddsPapi rate-limits each endpoint: back-to-back requests are refused with a
 # 429 saying "wait 0.80 seconds" (live sweep, 28 Sept 2026 — it cost a whole
 # chunk of five competitions, Champions League included). Requests are spaced
@@ -918,8 +923,8 @@ class OddsPapiPaddySource:
         # on the same client re-uses them rather than paying for them twice.
         self.book = book
         self.label = BOOK_LABELS.get(book, book)
-        # Competitions swept for this book on top of the shared list (Hills
-        # adds the domestic cups, whose finals carry its boost).
+        # Competitions swept for this book on top of the shared list (the
+        # Paddy tool and Hills each add the domestic cups).
         self.extra_tournaments = tuple(extra_tournaments)
         self.last_sweep: dict = {}
         # Every fixture the last sweep's boards listed, priced or not, inside

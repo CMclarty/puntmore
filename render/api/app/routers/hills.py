@@ -62,8 +62,9 @@ def put_target(body: TargetIn, request: Request, db: Session = Depends(get_db),
         raise HTTPException(422, f"boost_pct must be one of {list(target.BOOSTS)}")
     fixture = next((f for f in _fixtures(request) if f["fixture_id"] == body.fixture_id), None)
     if fixture is None:
-        raise HTTPException(404, "not a pickable fixture (Premier League weekend or a final, "
-                                 "next 7 days)")
+        raise HTTPException(404, "not a pickable fixture (Premier League weekend, Scottish "
+                                 "Premiership, FA Cup, EFL Cup or the Champions League "
+                                 "final, next 7 days)")
     return {"target": target.as_dict(target.set_target(db, fixture, body.boost_pct, user))}
 
 
