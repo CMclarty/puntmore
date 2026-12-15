@@ -6,18 +6,21 @@ sees it. The picker offers only what the boost runs on (Callum, Oct 2026):
 
   - Premier League fixtures on a weekend round (Fri–Mon, London time);
   - Scottish Premiership fixtures, any day (Callum, 2 Dec 2026);
-  - the FA Cup final, the EFL Cup final and the Champions League final.
+  - FA Cup and EFL Cup fixtures, any round and any day (Callum, 15 Dec 2026);
+  - the Champions League final.
 
 Fixtures come from the Hills sweep's own boards (OddsPapi, 7 days ahead), so
-listing them costs no requests. OddsPapi's round field is unverified: a cup
-fixture counts as a final when its round says so, or — when no round is sent
-— when it is its competition's only fixture in the window.
+listing them costs no requests. OddsPapi's round field is unverified: a
+Champions League fixture counts as the final when its round says so, or — when
+no round is sent — when it is the competition's only fixture in the window. A
+domestic cup fixture is named a final only when its round says so.
 """
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from ..cards.oddspapi import DOMESTIC_CUPS            # (19, 21), pickable in any round
 from ..models import HillsTarget
 from ..time_utils import utcnow
 
@@ -27,9 +30,9 @@ PREMIER_LEAGUE, FA_CUP, EFL_CUP, CHAMPIONS_LEAGUE, SCOTTISH_PREMIERSHIP = 17, 19
 COMPETITIONS = {PREMIER_LEAGUE: "Premier League", FA_CUP: "FA Cup",
                 EFL_CUP: "EFL Cup", CHAMPIONS_LEAGUE: "Champions League",
                 SCOTTISH_PREMIERSHIP: "Scottish Premiership"}
-FINALS_ONLY = (FA_CUP, EFL_CUP, CHAMPIONS_LEAGUE)
+FINALS_ONLY = (CHAMPIONS_LEAGUE,)
 # Swept for Hills on top of the shared list, which has no domestic cups.
-EXTRA_TOURNAMENTS = (FA_CUP, EFL_CUP)
+EXTRA_TOURNAMENTS = DOMESTIC_CUPS
 WEEKEND = {4, 5, 6, 0}                  # Fri, Sat, Sun, Mon
 BOOSTS = (25.0, 50.0)                   # the terms William Hill has run
 _NOT_THE_FINAL = ("semi", "quarter", "1/2", "1/4", "1/8", "round of", "qualif", "play-off")
@@ -54,21 +57,25 @@ def eligible(fixtures: list[dict]) -> list[dict]:
     out = []
     for fx in fixtures:
         tid = fx["tournament_id"]
+        named_final = False
         if tid == PREMIER_LEAGUE:
             if fx["start"].astimezone(LONDON).weekday() not in WEEKEND:
                 continue
         elif tid == SCOTTISH_PREMIERSHIP:
             pass
+        elif tid in DOMESTIC_CUPS:
+            named_final = is_final(fx.get("round")) is True
         elif tid in FINALS_ONLY:
             final = is_final(fx.get("round"))
             if final is False or (final is None and per_cup[tid] != 1):
                 continue
+            named_final = True
         else:
             continue
         out.append({
             "fixture_id": fx["id"], "home": fx["home"], "away": fx["away"],
             "kickoff": fx["start"].strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "competition": COMPETITIONS[tid] + (" final" if tid in FINALS_ONLY else ""),
+            "competition": COMPETITIONS[tid] + (" final" if named_final else ""),
         })
     return out
 

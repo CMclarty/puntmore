@@ -210,6 +210,16 @@ names and no other; older names appear only in `docs/retired.md`.
   only". Its fixtures can be picked as the target on any day, priced on
   odds-api.net ("Scotland Premiership" there). Paddy, 2-Up and the coupon
   tracker are unchanged. (2 Dec 2026, Callum)
+- **Paddy and Hills take the FA Cup and the EFL Cup.** Callum, 15 Dec 2026:
+  "Can we add both cups to the paddy and hills tools please". The Paddy tool
+  sweeps both cups on OddsPapi on top of the shared list, in the same three
+  requests a book. On Hills a fixture of either cup can be picked as the
+  target in any round, on any day (before, only its final could); the
+  Champions League stays final only. 2-Up and the coupon tracker are
+  unchanged. The builder's calls, not Callum's: which two cups "both cups"
+  names; any round and any day on Hills; the Paddy saves, fouls, SOT and WOP
+  prices stay Premier League only, as the Scraper reads them. (15 Dec 2026,
+  Callum)
 - **365 is one tool**: AccaBonus + 2-Up (+ goalscorers when unparked). The
   `accabonus` grant keeps its name because renaming a grant revokes accounts'
   access. (5 Nov 2026, Callum)

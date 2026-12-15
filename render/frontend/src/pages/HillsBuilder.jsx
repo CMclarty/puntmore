@@ -14,8 +14,8 @@ import s from './HillsBuilder.module.css'
  * team's ONE target match (25% on winnings, 50% on some cup finals).
  *
  *   Target    picked from this weekend's Premier League games, the Scottish
- *             Premiership's games (any day) and the cup /
- *             Champions League finals; one for the whole team, so it is shown
+ *             Premiership's, FA Cup's and EFL Cup's games (any day) and the
+ *             Champions League final; one for the whole team, so it is shown
  *             with who set it and anyone can change it.
  *   WH price  a wheel: the builder price the William Hill app quotes.
  *   Fair      a wheel: the fair price for the same builder, from wherever it

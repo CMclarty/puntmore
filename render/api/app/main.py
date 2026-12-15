@@ -122,9 +122,10 @@ async def lifespan(app: FastAPI):
     # doubled the effective daily cap and fetched the same Pinnacle chunks twice.
     oddspapi_client = None
     if settings.oddspapi_api_key:
-        from .cards.oddspapi import OddsPapiClient, OddsPapiPaddySource
+        from .cards.oddspapi import DOMESTIC_CUPS, OddsPapiClient, OddsPapiPaddySource
         oddspapi_client = OddsPapiClient(settings.oddspapi_api_key)
-        app.state.cards_client = OddsPapiPaddySource(oddspapi_client)
+        app.state.cards_client = OddsPapiPaddySource(oddspapi_client,
+                                                     extra_tournaments=DOMESTIC_CUPS)
         logger.info("Cards: Paddy Power side from OddsPapi, fair side from %s",
                     f"OddsPapi {settings.oddspapi_fair_book}"
                     if settings.oddspapi_fair_book else "none (set ODDSPAPI_FAIR_BOOK)")
