@@ -106,6 +106,30 @@ def describe(bet) -> str:
     return f"{bet.side} {bet.line:.1f} {market_name(bet.market_key)}"
 
 
+# Goalkeeper saves and team fouls are Callum's alone (Callum, 17 Dec 2026):
+# served only to the grant "*", which no one else holds (security.is_admin).
+OWNER_MARKETS = ("saves", "fouls")
+
+
+def for_caller(items: list, perms: str) -> list:
+    """A feed (or a board from history) as this caller may see it: without the
+    owner's markets unless the caller is the owner, and without a game that
+    leaves empty."""
+    from ..security import is_admin
+    if is_admin(perms):
+        return items
+    out = []
+    for item in items:
+        bets = [b for b in item.bets if b.market not in OWNER_MARKETS]
+        if len(bets) == len(item.bets):
+            out.append(item)
+        elif bets or item.fairs:
+            out.append(item.model_copy(update={
+                "bets": bets, "best_value": max((b.value for b in bets), default=-1.0)}))
+    out.sort(key=lambda x: -x.best_value)
+    return out
+
+
 def build_feed(client, min_edge: float) -> list[CardFeedItem]:
     """Cards/corners feed grouped by match, sorted by best value. Shared with /state."""
     if client is None:

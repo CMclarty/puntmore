@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  age, BOOK_MARKETS, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, lineLabel, marketLabel, marketsLabel,
+  age, BOOK_MARKETS, paddyMarkets, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, lineLabel, marketLabel, marketsLabel,
   savedMarkets, selKey, snapOdds,
 } from './paddy'
 
@@ -134,4 +134,12 @@ describe('the "N or more" ladder', () => {
     expect(lineLabel(bet('Tottenham 5+ shots on target', 4.5))).toBe('5+')
     expect(lineLabel(bet('Over 9.5 corners', 9.5))).toBe('O9.5')
   })
+})
+
+it("offers saves and team fouls to the owner alone", () => {
+  expect(paddyMarkets(true)).toEqual(BOOK_MARKETS.paddy)
+  expect(paddyMarkets(false)).toEqual(BOOK_MARKETS.paddy.filter(m => m !== 'saves' && m !== 'fouls'))
+  // a filter saved with them keeps only what is still offered
+  expect(filterMarkets({ markets: ['saves', 'fouls', 'sot'], known: BOOK_MARKETS.paddy }, paddyMarkets(false)))
+    .toEqual(['sot'])
 })

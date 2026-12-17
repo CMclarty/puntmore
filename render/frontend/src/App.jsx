@@ -43,7 +43,8 @@ const IS_FOCUSED = FOCUSED_ROOTS.some(r => ENTRY_PATH === r || ENTRY_PATH.starts
 // Each site shows only its own tools (site.js): Callum's personal tools on Me,
 // every public tool on the main domain; with no Me (ME_HOST blank) the main
 // domain shows them all. The grant itself is shared by both.
-const forSite = u => u && { ...u, tools: siteTools(u.tools) }
+// `owner`: the grant holds `admin` ("*", Callum's alone), on either site.
+const forSite = u => u && { ...u, tools: siteTools(u.tools), owner: !!u.tools?.includes('admin') }
 
 export default function App() {
   const [user, setUser] = useState(null)
@@ -149,7 +150,7 @@ export default function App() {
           </Route>
           <Route path="/accabonus" element={<Navigate to="/365" replace />} />
           <Route path="/tennis" element={<Navigate to="/365" replace />} />
-          <Route path="/paddy" element={protectTool(<CardsPage />, 'cards')} />
+          <Route path="/paddy" element={protectTool(<CardsPage owner={user?.owner} />, 'cards')} />
           <Route path="/paddy/acca" element={<Navigate to="/paddy" replace />} />
           {/* Renamed from Cards (Oct 2026): installed shells and bookmarks
               still open /cards. */}

@@ -37,6 +37,10 @@ export function savedMarkets(saved, offered, defaults, known) {
 const MARKETS = ['corners', 'cards', 'goals', 'saves', 'fouls', 'sot', 'team_corners', 'team_cards', 'most_corners',
   'most_cards']
 const PADDY_ONLY = ['fouls', 'sot']
+// Goalkeeper saves and team fouls are Callum's alone (17 Dec 2026): the API
+// serves them to no one else (cards/feed.py), so no one else is offered them.
+const OWNER_ONLY = ['saves', 'fouls']
+export const paddyMarkets = owner => (owner ? MARKETS : MARKETS.filter(m => !OWNER_ONLY.includes(m)))
 // What a filter saved before team fouls was offered: it carries no `known`.
 const MARKETS_BEFORE_FOULS = MARKETS.filter(m => !PADDY_ONLY.includes(m))
 // "Most corners / cards" rows carry a FAIR price only — the vendor feed has no

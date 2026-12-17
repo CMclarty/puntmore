@@ -220,6 +220,15 @@ names and no other; older names appear only in `docs/retired.md`.
   names; any round and any day on Hills; the Paddy saves, fouls, SOT and WOP
   prices stay Premier League only, as the Scraper reads them. (15 Dec 2026,
   Callum)
+- **Paddy's saves and team fouls are Callum's alone.** Callum, 17 Dec 2026:
+  "Remove saves and team fouls from everyone apart from me". The Paddy feed,
+  the kept board (`/paddy/board-at`) and the value feed serve goalkeeper
+  saves and team fouls only to the grant "*", which only Callum holds; the
+  Paddy page offers those two markets to no one else. Team shots on target
+  stay with everyone who has Paddy. The builder's calls, not Callum's: "me"
+  is the grant "*"; an API key without it (the Hub's included) gets neither
+  market; `/state` and `/paddy/diagnostics` are unchanged. (17 Dec 2026,
+  Callum)
 - **365 is one tool**: AccaBonus + 2-Up (+ goalscorers when unparked). The
   `accabonus` grant keeps its name because renaming a grant revokes accounts'
   access. (5 Nov 2026, Callum)
