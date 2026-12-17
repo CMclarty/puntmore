@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { getCardsFeed, getCardsDiagnostics, getHillsFeed, getHillsDiagnostics } from '../api'
 import f from './CardsPage.module.css'
 import MarketIcon from '../components/MarketIcon'
@@ -8,7 +8,7 @@ import { DEFAULTS as ACCA_DEFAULTS, evaluate, legScore, trueProb } from '../acca
 import { boostEval, boostLegScore, HILLS_BOOST } from '../accaBoost'
 import HillsBuilder from './HillsBuilder'
 import {
-  age, BOOK_MARKETS, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, lineLabel, marketLabel, marketsLabel,
+  age, BOOK_MARKETS, paddyMarkets, defaultMarkets, filterMarkets, isDefaultMarkets, kickoff, lineLabel, marketLabel, marketsLabel,
   selKey, snapOdds,
 } from '../paddy'
 
@@ -181,8 +181,9 @@ const BOOKS = {
     markets: BOOK_MARKETS.hills, boost: HILLS_BOOST },
 }
 
-export default function CardsPage({ book = 'paddy' }) {
-  const cfg = BOOKS[book]
+export default function CardsPage({ book = 'paddy', owner = false }) {
+  const cfg = useMemo(() => (book === 'paddy' ? { ...BOOKS.paddy, markets: paddyMarkets(owner) } : BOOKS[book]),
+    [book, owner])
   const [offer, setOffer] = useState(() => {
     try {
       const saved = localStorage.getItem(cfg.offerKey)

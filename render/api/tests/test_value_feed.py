@@ -127,6 +127,16 @@ def test_a_tool_grant_sees_only_its_own_rows():
     assert _get("/value/nope").status_code == 404
 
 
+def test_paddys_saves_and_fouls_reach_the_owner_alone(monkeypatch):
+    monkeypatch.setattr("app.cards.feed.price_events", lambda events, edge, book="paddypower": [
+        _paddy_row(9.5, 0.08), _paddy_row(3.5, 0.3, market_key="keeper_saves_home"),
+        _paddy_row(9.5, 0.2, market_key="team_fouls_home")])
+    markets = lambda perms: sorted(r["market"] for r in _get("/value/paddy", perms=perms).json()["selections"])
+    assert markets("*") == ["corners", "fouls", "saves"]
+    assert markets("value") == ["corners"]
+    assert markets("cards") == ["corners"]
+
+
 def test_kickoff_window_and_bookmaker_filters():
     soon = _get("/value", kickoff_within_hours=12).json()["selections"]
     assert {r["source"] for r in soon} == {"paddy", "coupon"}

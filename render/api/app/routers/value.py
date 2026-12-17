@@ -12,13 +12,15 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..schemas import ValueFeedOut
-from ..security import user_permissions
+from ..cards.feed import OWNER_MARKETS
+from ..security import is_admin, user_permissions
 from ..value import service
 
 router = APIRouter(prefix="/value", tags=["value"])
 
 
-def _feed(request: Request, db: Session, sources, min_edge, kickoff_within_hours, bookmaker):
+def _feed(request: Request, db: Session, sources, min_edge, kickoff_within_hours, bookmaker,
+          perms: str = ""):
     now = datetime.now(timezone.utc)
     rows, errors = service.collect(
         sources, db=db,
@@ -27,6 +29,9 @@ def _feed(request: Request, db: Session, sources, min_edge, kickoff_within_hours
         min_edge=min_edge, kickoff_within_hours=kickoff_within_hours,
         bookmaker=bookmaker, now=now,
     )
+    if not is_admin(perms):
+        # Paddy's saves and team fouls are Callum's alone (cards/feed.py).
+        rows = [r for r in rows if not (r.source == "paddy" and r.market in OWNER_MARKETS)]
     return ValueFeedOut(generated_at=now, sources=[s.name for s in sources],
                         errors=errors, selections=rows)
 
@@ -54,7 +59,7 @@ def get_value(
     if not sources:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     shared = [s for s in sources if not s.private]
-    return _feed(request, db, shared, min_edge, kickoff_within_hours, bookmaker)
+    return _feed(request, db, shared, min_edge, kickoff_within_hours, bookmaker, perms)
 
 
 @router.get("/{source}", response_model=ValueFeedOut)
@@ -74,4 +79,4 @@ def get_value_for(
     allowed = [s for s in service.visible_sources(perms) if s.name == source]
     if not allowed:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
-    return _feed(request, db, allowed, min_edge, kickoff_within_hours, bookmaker)
+    return _feed(request, db, allowed, min_edge, kickoff_within_hours, bookmaker, perms)

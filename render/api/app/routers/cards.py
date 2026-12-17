@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..schemas import CardFeedItem, DiagnosticsOut, OpenModel
+from ..security import user_permissions
 # The feed lives in cards/feed.py; re-exported so existing imports keep working.
 from ..cards.feed import (  # noqa: F401
-    build_feed, describe, diagnose, market_name, price_events,
+    build_feed, describe, diagnose, for_caller, market_name, price_events,
 )
 
 # One set of endpoints, mounted once per priced book: Paddy (/paddy, /cards,
@@ -23,10 +24,11 @@ def _client(request: Request):
 def get_cards_feed(
     request: Request,
     min_edge: float = Query(default=None, ge=-0.50, le=0.50),
+    perms: str = Depends(user_permissions),
 ):
     if min_edge is None:
         min_edge = settings.cards_min_edge
-    return build_feed(_client(request), min_edge)
+    return for_caller(build_feed(_client(request), min_edge), perms)
 
 
 def shadow_report(days: int = Query(default=14, ge=1, le=30)):
@@ -173,14 +175,15 @@ def get_cards_diagnostics(request: Request):
 
 
 def get_board_at(at: datetime = Query(..., description="ISO 8601; UTC unless it says otherwise"),
-                 db: Session = Depends(get_db)):
+                 db: Session = Depends(get_db),
+                 perms: str = Depends(user_permissions)):
     """Paddy's board as it stood at `at`, in the feed's shape: each line's
     price and fair then (or its first after, when it had none yet), for every
     game not yet kicked off. Kept 14 days after kick-off (cards/history.py)."""
     from ..cards import history
     if at.tzinfo is not None:
         at = at.astimezone(timezone.utc).replace(tzinfo=None)
-    return history.board_at(db, at)
+    return for_caller(history.board_at(db, at), perms)
 
 
 def make_router(client_attr: str = "cards_client") -> APIRouter:
